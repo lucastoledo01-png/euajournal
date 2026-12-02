@@ -5,6 +5,7 @@ import { listProjects } from "@/lib/server/projects";
 import { capacidadesDeclaradas, CAPACIDADES } from "@/lib/server/capacidades";
 import { MOLDES_DO_FEED, moldesDeclarados } from "@/lib/server/social/moldes-do-feed";
 import { motorDoProjeto } from "@/lib/server/mcp/motor";
+import { ferramentasDoProjeto } from "@/lib/server/ferramentas-do-projeto";
 
 /**
  * Os projetos da plataforma, com o que cada um liga.
@@ -60,6 +61,8 @@ export async function GET(req: NextRequest) {
         moldes: moldesDeclarados(p),
         /* Quem faz o trabalho de modelo: a esteira com a OpenAI, ou o Claude Desktop pelo MCP. */
         motor: motorDoProjeto(p),
+        /* Atalhos para as ferramentas de fora (newsletter, automações), só endereço. */
+        ferramentas: ferramentasDoProjeto(p),
       })),
     });
   } catch (err) {

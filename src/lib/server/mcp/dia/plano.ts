@@ -55,6 +55,8 @@ export type PautaDoPlano = {
   prioritaria?: boolean;
   /** O fato liga o Brasil aos EUA. Ver `interesseDoPublico`. */
   brasil?: boolean;
+  /** O fato é só do Brasil, sem os EUA nele: não serve ao perfil. */
+  soBrasil?: boolean;
   /** Uma pessoa conhecida do grande público brasileiro está no fato. */
   famoso?: boolean;
 };
@@ -101,23 +103,42 @@ function semAcento(t: string): string {
   return t.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 }
 
-/** Pura: se o fato liga o Brasil aos EUA e se tem gente conhecida no centro. */
-export function interesseDoPublico(titulo: string, resumo = ""): { brasil: boolean; famoso: boolean } {
+/*
+ * O perfil é um jornal dos EUA (02/12/2026, regra do dono): o Brasil só vale
+ * quando o fato o liga aos Estados Unidos. Notícia só do Brasil (STF, briga
+ * política interna, Congresso) não entra, nem com gente conhecida no centro.
+ */
+const GANCHO_DOS_EUA =
+  /\b(eua|estados unidos|american[oa]s?|washington|casa branca|trump|vance|rubio|biden|obama|fed|federal reserve|wall street|nasdaq|nova york|nova iorque|miami|florida|california|texas|vale do silicio|dolar|musk|bezos|zuckerberg|tesla|spacex|nvidia|apple|google|amazon|meta|openai|microsoft)\b|us\$/;
+
+/** Pura: se o fato liga o Brasil aos EUA, se é só do Brasil, e se tem gente conhecida no centro. */
+export function interesseDoPublico(
+  titulo: string,
+  resumo = "",
+): { brasil: boolean; soBrasil: boolean; famoso: boolean } {
   const texto = semAcento(`${titulo} ${resumo.slice(0, 240)}`);
-  const brasil = GANCHO_DO_BRASIL.test(texto);
+  const doBrasil = GANCHO_DO_BRASIL.test(texto);
+  const dosEua = GANCHO_DOS_EUA.test(texto);
+  const soBrasil = doBrasil && !dosEua;
   // O nome inteiro da lista, ou o sobrenome que sozinho identifica ("Musk", "Trump").
   // Sobrenome solto da lista não vale: "Francisco" casaria "São Francisco".
+  // A régua de palavras não vê os EUA em todo fato que os tem ("Flávio abraça
+  // Jim Caviezel" foi nos EUA e rendeu 10 mil views): SÓ BRASIL é um alerta
+  // para o Claude conferir no resumo, e por isso desce pouco e não apaga a fama.
   const famoso =
     FAMOSOS_PARA_O_PUBLICO_BRASILEIRO.some((f) => texto.includes(semAcento(f))) || SOBRENOME_FAMOSO.test(texto);
-  return { brasil, famoso };
+  return { brasil: doBrasil && dosEua, soBrasil, famoso };
 }
 
 const SOBRENOME_FAMOSO =
   /\b(trump|biden|obama|musk|bezos|zuckerberg|buffett|putin|milei|zelensky|netanyahu|macron|lula|bolsonaro|moraes|haddad|alckmin|swift|altman|huang)\b/;
 
-/** Pura: o peso da pauta na ordem. Veículos contam até 6; o Brasil vale 4 e a gente conhecida, 2. */
-export function pesoDaPauta(p: Pick<PautaDoPlano, "veiculos" | "brasil" | "famoso">): number {
-  return Math.min(p.veiculos, 6) + (p.brasil ? 4 : 0) + (p.famoso ? 2 : 0);
+/**
+ * Pura: o peso da pauta na ordem. Veículos contam até 6; o Brasil ligado aos
+ * EUA vale 4, a gente conhecida 2, e o fato sem os EUA à vista perde 3.
+ */
+export function pesoDaPauta(p: Pick<PautaDoPlano, "veiculos" | "brasil" | "soBrasil" | "famoso">): number {
+  return Math.min(p.veiculos, 6) + (p.brasil ? 4 : 0) + (p.famoso ? 2 : 0) - (p.soBrasil ? 3 : 0);
 }
 
 /** Pura: a ordem das pautas no plano e no complemento. Fonte prioritária, depois o peso, depois a nota. */
@@ -131,7 +152,7 @@ export function ordemDasPautas(a: PautaDoPlano, b: PautaDoPlano): number {
 
 /** Pura: as marcas da pauta na lista que o Claude lê. */
 export function marcasDaPauta(p: PautaDoPlano): string {
-  return `${p.quente ? " | QUENTE" : ""}${p.brasil ? " | BRASIL" : ""}${p.famoso ? " | GENTE CONHECIDA" : ""}${p.prioritaria ? " | FONTE PRIORITÁRIA" : ""}`;
+  return `${p.quente ? " | QUENTE" : ""}${p.brasil ? " | BRASIL E EUA" : ""}${p.soBrasil ? " | SÓ BRASIL" : ""}${p.famoso ? " | GENTE CONHECIDA" : ""}${p.prioritaria ? " | FONTE PRIORITÁRIA" : ""}`;
 }
 /*
  * O feed é vídeo e carrossel (10/11/2026, decisão do dono): a imagem estática
@@ -187,6 +208,7 @@ export function pautaDoPlano(
     resumo: (c.summary ?? "").slice(0, 400),
     ...(prioritaria ? { prioritaria: true } : {}),
     ...(interesse.brasil ? { brasil: true } : {}),
+    ...(interesse.soBrasil ? { soBrasil: true } : {}),
     ...(interesse.famoso ? { famoso: true } : {}),
   };
 }
@@ -277,8 +299,9 @@ export function conferirPlano(itens: ItensDoPlano, material: MaterialDoPlano): s
 const SYSTEM = [
   "Você é o editor-chefe do eua.journal: notícias dos Estados Unidos para brasileiros que sonham em morar, trabalhar ou investir lá.",
   "Monte o plano de produção do dia a partir das pautas que a triagem aprovou e dos vídeos sugeridos para Reel.",
-  "Critérios, nesta ordem: 1) BRASIL NOS EUA, o fato que liga o Brasil aos Estados Unidos (brasileiro nos EUA, Trump ou o governo americano falando do Brasil, Lula e Washington, dólar e mercado brasileiro reagindo aos EUA), marcado BRASIL; 2) GENTE CONHECIDA do público brasileiro no centro (Trump, Musk, Bezos, Zuckerberg, Lula, Bolsonaro), marcado GENTE CONHECIDA; 3) o que está QUENTE (mais veículos contando o mesmo fato; as marcadas QUENTE têm 3 ou mais); 4) utilidade que dá vontade de mandar para alguém (o teste de alerta na TV, a taxa das compras até US$ 50). Variedade de editorias, nada de imigração.",
-  "O QUE O PERFIL NÃO QUER (auditoria de 02/12/2026): notícia de empresa americana sem rosto e sem ligação com o Brasil (balanço de varejista, índice de bolsa batendo recorde, investimento de outro país nos EUA, bilheteria) e vídeo de curiosidade sem notícia (bicho, óvni, desfile) ficaram entre 100 e 300 views, contra mais de 2 mil do Brasil nos EUA. Só entram para completar o dia, nunca na frente de uma pauta marcada BRASIL ou GENTE CONHECIDA.",
+  "O PERFIL É UM JORNAL DOS EUA. Notícia só do Brasil, sem os Estados Unidos no fato (STF, briga política interna, Congresso, polícia), não entra em canal nenhum, nem com gente conhecida no centro. A marca SÓ BRASIL quer dizer que o título não cita os EUA: confira no resumo. Se o fato acontece nos EUA ou envolve os EUA (Flávio nos EUA, americano no Brasil, Washington reagindo), ele serve; se não, fica de fora.",
+  "Critérios, nesta ordem: 1) BRASIL E EUA, o fato que liga o Brasil aos Estados Unidos (brasileiro nos EUA, Trump ou o governo americano falando do Brasil, Lula e Washington, dólar e mercado brasileiro reagindo aos EUA), marcado BRASIL E EUA; 2) GENTE CONHECIDA do público brasileiro no centro (Trump, Musk, Bezos, Zuckerberg, Lula, Bolsonaro), marcado GENTE CONHECIDA; 3) o que está QUENTE (mais veículos contando o mesmo fato; as marcadas QUENTE têm 3 ou mais); 4) utilidade que dá vontade de mandar para alguém (o teste de alerta na TV, a taxa das compras até US$ 50). Variedade de editorias, nada de imigração.",
+  "O QUE O PERFIL NÃO QUER (auditoria de 02/12/2026): notícia de empresa americana sem rosto e sem ligação com o Brasil (balanço de varejista, índice de bolsa batendo recorde, investimento de outro país nos EUA, bilheteria) e vídeo de curiosidade sem notícia (bicho, óvni, desfile) ficaram entre 100 e 300 views, contra mais de 2 mil do Brasil nos EUA. Só entram para completar o dia, nunca na frente de uma pauta marcada BRASIL E EUA ou GENTE CONHECIDA.",
   "Prefira NARRATIVAS: a história que está andando e rende capítulo (personagem conhecido, conflito, virada, número que surpreende, decisão com consequência), e não o comunicado frio ou a matéria de serviço. Pauta fria só completa o dia.",
   "Newsletter: as pautas mais fortes do dia, a mais forte primeiro. Matérias do portal: pautas com material para um texto completo e que alguém procuraria no Google. Posts: as mais quentes e visuais, com gente ou marca conhecida no centro. Reels sugeridos (vídeos de terceiros): só vídeo que conte uma notícia, sem humor.",
   "O INSTAGRAM É VÍDEO E CARROSSEL: imagem estática não sai mais. O dia leva todas as peças da cadência (posts e Reels de vídeo juntos), de 1 a 2 delas em carrossel e o resto em vídeo.",

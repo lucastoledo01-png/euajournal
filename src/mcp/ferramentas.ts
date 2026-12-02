@@ -72,6 +72,8 @@ const FOCO = z
 
 export const INSTRUCOES_DO_MCP = [
   "PARA FAZER O DIA INTEIRO SOZINHO: chame fazer_o_dia. Ele devolve UM passo: uma tarefa (faça e entregue com entregar_tarefa; a resposta já traz o passo seguinte em `proximo`), \"aguardar\" (chame aguardar e repita até mudar; é o dono aprovando o plano no painel) ou \"pronto\". Siga até \"pronto\" sem esperar nova ordem. Se a conversa encher, abra outra e chame fazer_o_dia: o dia continua de onde parou.",
+  "SE UMA FERRAMENTA DEMORAR OU ESGOTAR O TEMPO: chame de novo. Reenviar uma entrega é seguro: se ela já estava gravada, a resposta diz \"ja_registrada\" e traz o próximo passo. \"aguardar\" também quer dizer que a plataforma está montando a triagem: chame aguardar e siga. Nunca pule para outro dia por causa disso.",
+  "A NEWSLETTER ESPERA NO FIM: post, matéria e complemento andam antes dela, e nenhuma newsletter aberta segura o dia. Ela tem no máximo 3 redações; se não fechar, o dia segue sem ela, com aviso.",
   "Você faz o trabalho de modelo do eua.journal: escreve, audita e corrige os posts, e a plataforma confere com as mesmas guardas da esteira automática.",
   "Quando o dono pedir o dia, as pautas, o que produzir hoje ou \"faça o dia\", use SEMPRE fazer_o_dia: a triagem lê as notícias das últimas 24 horas. Não use pautas_disponiveis para isso.",
   "O DIA NÃO FECHA: depois do plano aprovado, e mesmo com o dia pronto, dá para pôr mais pautas. O alvo é 5 peças no Instagram por dia; quando o dono reprova ou cancela e o dia fica abaixo disso, chame fazer_o_dia de novo (ele abre o complemento sozinho) ou complementar_o_dia (com quantas e o pedido do dono). Vale para qualquer data, inclusive sábado e domingo: passe a data do dia pedido, nunca troque por outro dia.",

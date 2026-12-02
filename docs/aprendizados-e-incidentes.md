@@ -2446,3 +2446,61 @@ constante vale para `vagasDaTarde`.
 
 **Lição.** Regra de espaçamento na escolha da vaga não alcança quem muda o
 horário depois. Toda escrita de `scheduled_at` precisa da mesma régua.
+
+### 02/12/2026: as travas do MCP da Bruna, cinco causas e nenhuma no log
+
+A Bruna documentou quatro travas no motor Claude: a troca de foto com "erro de
+armazenamento", a newsletter que não saía, o post avulso que não andava com
+outra tarefa aberta, e o complemento parado atrás da newsletter. No dia 02/12 o
+"faça o dia" esgotou o tempo duas vezes e a triagem "trocou de lote sozinha".
+
+**1. A newsletter nunca passou da redação, desde 25/11.** O laço da newsletter
+acha a resposta do Claude pelo hash do prompt. `pautaDaCandidata` gravava
+`publicadoEm: ""`, a pauta avaliada completava com `new Date()`, e o prompt
+mudava a cada execução: a redação entregue nunca era achada, o laço pedia outra
+com chave nova, e o QA não rodou NENHUMA vez (zero tarefas `auditar_newsletter`
+em sete dias). Por isso "voltou para refazer sem dizer o motivo": não havia
+motivo. Medido no banco: três redações de 01/12 com o mesmo tamanho de prompt e
+só o `published_at` diferente. Corrigido na origem (a data gravada da
+candidata) e na chave (`chaveDe` ignora carimbo de hora). Teto de 3 redações, e
+no teto nenhuma tarefa da newsletter fica aberta.
+
+**2. A tarefa mais antiga mandava no dia.** O diretor devolvia a primeira
+tarefa aberta, e a newsletter presa ficava na frente do post do link e do
+complemento. Agora o post vem primeiro, depois triagem, plano e complemento,
+depois a matéria, e a newsletter por último. A pauta do link, e a da tarefa
+recém-entregue, andam antes de tudo (`prioridade`).
+
+**3. A triagem de 29/11 voltou em 02/12.** `proxima_tarefa` devolvia a tarefa
+aberta mais antiga de QUALQUER dia, e a triagem abandonada em 27/11 era a mais
+antiga. O `proximo` da entrega dela continuou o dia 29/11: daí o "lote que muda
+sozinho", com notícias de 26 e 27/11. Agora o dia mais recente vem primeiro, e
+o `fazer_o_dia` encerra a triagem, o plano e a newsletter abertos de dias
+anteriores.
+
+**4. Entrega repetida era recusada.** Quando a resposta demorava, o Claude
+reenviava; a primeira já tinha gravado, e a segunda recebia "a tarefa está
+entregue e não aceita entrega", que parecia falha de gravação. Agora responde
+`ja_registrada` com o próximo passo.
+
+**5. O "faça o dia" esperava a coleta inteira.** Abrir a triagem lê todas as
+fontes e busca os vídeos (até 60 s) antes de responder. Agora a abertura tem 25
+s; passou, a ferramenta responde "aguardar" e a abertura continua no processo.
+
+**A troca de foto não foi reproduzida.** O upload funcionou nos dois buckets em
+02/12, e nenhum registro guardava o motivo: o upload do Reel e do carrossel
+devolvia `null` e o texto do Storage ficava no log do contêiner. O upload agora
+tenta três vezes e devolve o motivo, a foto da web acima de 9 MB desce de
+qualidade (o `public_assets` aceita até 10 MB), e TODA chamada do MCP que falha
+ou passa de 20 s vira `platform_events` do tipo `mcp_chamada`, com a ferramenta,
+o tempo e o erro. A próxima falha se lê com uma consulta:
+
+```
+platform_events?event_type=eq.mcp_chamada&order=created_at.desc
+```
+
+**Lição.** Cache por hash de prompt exige prompt determinístico, e `new Date()`
+como valor padrão num campo que vai para o prompt é o jeito mais curto de
+quebrar isso sem erro nenhum. E "o Claude relata que a plataforma não grava" se
+investiga contando linhas no banco antes de mexer em código: as cinco causas
+estavam nas linhas de `tarefas_do_claude`.

@@ -524,7 +524,7 @@ export function criarGanchosDeProducao(mundo: MundoDosGanchos): GanchosDeRefazer
     if (cj.formato === "reel" && doReel) {
       if (!foto) return falha("o Reel de foto não tem foto gravada");
       const { congelarReelDeFoto } = await import("../social/reel-de-foto");
-      const { subirArquivoParaStorage } = await import("../social/instagram/armazenamento");
+      const { subirArquivoComMotivo } = await import("../social/instagram/armazenamento");
       const focoBruto = (doReel.foco ?? null) as { x?: unknown; y?: unknown } | null;
       const foco =
         focoBruto && typeof focoBruto.x === "number" && typeof focoBruto.y === "number" ? { x: focoBruto.x, y: focoBruto.y } : null;
@@ -535,7 +535,12 @@ export function criarGanchosDeProducao(mundo: MundoDosGanchos): GanchosDeRefazer
         destaque: typeof doReel.destaque === "string" ? doReel.destaque : String(copy.destaque ?? ""),
         foco,
         pasta: `${projeto.slug}/${String(l.edition_date ?? "")}/refeito-${String(l.id).slice(0, 8)}-${agora}`,
-        subir: (b, c, m) => subirArquivoParaStorage(b, c, m, "reels"),
+        // O motivo do Storage chega ao Claude e ao painel (02/12/2026).
+        subir: async (b, c, m) => {
+          const r = await subirArquivoComMotivo(b, c, m, "reels");
+          if ("erro" in r) throw new Error(r.erro);
+          return r.url;
+        },
       });
       if (!r.ok) return falha(r.motivo);
       const { error } = await client

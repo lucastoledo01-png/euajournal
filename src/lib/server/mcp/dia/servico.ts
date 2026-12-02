@@ -8,12 +8,12 @@ import { hashDoPlano } from "@/lib/server/aprovacao/hash";
 import { candidatosSupabase } from "@/lib/server/social/reels/candidatos";
 import { linkDoPainel } from "../dia";
 import { entregarEscritaDoReel, TIPO_DA_ESCRITA_DO_REEL } from "../reels/tarefa";
-import { tarefasSupabase, type Tarefa } from "../tarefas-store";
+import { TIPOS_DO_DIA_QUE_EXPIRAM, tarefasSupabase, type Tarefa } from "../tarefas-store";
 import type { AcessoDoMcp } from "../tokens";
 import { entregarTarefaDoArtigo } from "../artigo/fluxo";
 import { entregarTarefaDaNewsletter, TIPOS_DA_NEWSLETTER } from "../newsletter/fluxo";
 import { depsDaNewsletter, depsDoArtigo, depsDoDiretor } from "./deps";
-import { pedirComplemento, proximoPassoDoDia, type PassoDoDia } from "./diretor";
+import { pautaDaTarefa, pedirComplemento, proximoPassoDoDia, type PassoDoDia } from "./diretor";
 import { entregarComplemento, TIPO_DO_COMPLEMENTO } from "./complemento";
 import { adicionarLinkAoDia, candidataDoLinkSupabase, lerPedidoDoLink } from "./link";
 import { entregarFoto, TIPO_DA_FOTO, type MaterialDaFoto } from "./fotos";
@@ -89,6 +89,16 @@ async function passoParaOClaude(passo: PassoDoDia, acesso: AcessoDoMcp): Promise
 export async function fazerODia(acesso: AcessoDoMcp, args: { data?: unknown }, client: SupabaseClient): Promise<Resposta> {
   const data = dataOuHoje(args.data, acesso);
   if (!data) return { ok: false, status: 400, error: "data inválida: use AAAA-MM-DD" };
+  /*
+   * A triagem, o plano e a newsletter abandonados de dias que passaram são
+   * encerrados (02/12/2026): a triagem de 29/11 voltou no dia 02/12 com
+   * notícias velhas e misturou os dois dias. Só dias ANTES de hoje: o dia de
+   * amanhã pedido hoje não encerra nada do dia de hoje.
+   */
+  const hoje = projectToday(acesso.projeto);
+  await tarefasSupabase(client)
+    .cancelarAbandonadas(acesso.projeto.id, data < hoje ? data : hoje, TIPOS_DO_DIA_QUE_EXPIRAM, "dia que passou: tarefa abandonada encerrada pelo fazer_o_dia")
+    .catch((e: unknown) => console.error("[MCP DIA] limpeza das tarefas abandonadas:", e instanceof Error ? e.message : e));
   const passo = await proximoPassoDoDia(acesso.projeto, data, depsDoDiretor(client));
   return { ok: true, data, ...(await passoParaOClaude(passo, acesso)) };
 }
@@ -182,8 +192,16 @@ export async function entregarDoDia(
 
   // A tarefa de reparo volta com as fotos, quando é foto; o resto, como o diretor mandar.
   const { tarefa: _t, ...semTarefa } = desfecho as { tarefa?: Tarefa };
-  // A entrega não começa um dia que não começou: o post do link termina em "pronto" (10/11/2026).
-  const proximo = await proximoPassoDoDia(projeto, tarefa.editionDate, depsDoDiretor(client), { comecarODia: false });
+  /*
+   * A entrega não começa um dia que não começou: o post do link termina em
+   * "pronto" (10/11/2026). E a pauta da tarefa entregue continua andando
+   * primeiro (02/12/2026): depois da foto vem o post dela, depois a matéria,
+   * sem que outra tarefa aberta do dia passe na frente.
+   */
+  const proximo = await proximoPassoDoDia(projeto, tarefa.editionDate, depsDoDiretor(client), {
+    comecarODia: false,
+    prioridade: prioridadeDaEntrega(tarefa),
+  });
   return { ok: true, ...semTarefa, proximo: await passoParaOClaude(proximo, acesso) };
 }
 
@@ -191,10 +209,23 @@ export async function entregarDoDia(
  * O próximo passo do dia, só quando há um dia em produção (plano aprovado) ou
  * pauta avulsa andando: a entrega do post manual não puxa a triagem.
  */
-export async function proximoSeHouverDia(acesso: AcessoDoMcp, data: string, client: SupabaseClient): Promise<Record<string, unknown> | null> {
+export async function proximoSeHouverDia(
+  acesso: AcessoDoMcp,
+  data: string,
+  client: SupabaseClient,
+  tarefa?: Tarefa,
+): Promise<Record<string, unknown> | null> {
   const plano = await planosSupabase(client).doDia(acesso.projeto.id, data);
   if (plano.estado !== "aprovado" && !(plano.itens.extras ?? []).length) return null;
-  return passoParaOClaude(await proximoPassoDoDia(acesso.projeto, data, depsDoDiretor(client), { comecarODia: false }), acesso);
+  const prioridade = tarefa ? prioridadeDaEntrega(tarefa) : undefined;
+  return passoParaOClaude(await proximoPassoDoDia(acesso.projeto, data, depsDoDiretor(client), { comecarODia: false, prioridade }), acesso);
+}
+
+/** A pauta que segue primeiro depois de uma entrega: a das tarefas de uma pauta só (foto, fatos, post, matéria, Reel). */
+const TIPOS_DE_UMA_PAUTA = new Set(["escolher_foto", "extrair_pacote", "escrever_post", "auditar_post", "revisar_arte", "escrever_artigo", "auditar_artigo"]);
+
+export function prioridadeDaEntrega(tarefa: Pick<Tarefa, "tipo" | "chave">): string[] | undefined {
+  return TIPOS_DE_UMA_PAUTA.has(tarefa.tipo) ? [pautaDaTarefa(tarefa)] : undefined;
 }
 
 /**
@@ -228,7 +259,8 @@ export async function pautaDoLink(acesso: AcessoDoMcp, args: Record<string, unkn
   const pedido = lerPedidoDoLink(args);
   if ("erro" in pedido) return { ok: false, status: 400, error: pedido.erro };
   const r = await adicionarLinkAoDia(acesso.projeto, data, pedido, { planos: planosSupabase(client), candidataDoLink: candidataDoLinkSupabase(client) });
-  const passo = await proximoPassoDoDia(acesso.projeto, data, depsDoDiretor(client), { comecarODia: false });
+  // O link anda primeiro (02/12/2026): nenhuma tarefa aberta do dia passa na frente dele.
+  const passo = await proximoPassoDoDia(acesso.projeto, data, depsDoDiretor(client), { comecarODia: false, prioridade: [r.storyId] });
   return {
     ok: true,
     data,

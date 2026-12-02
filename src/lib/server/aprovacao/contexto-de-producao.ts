@@ -68,7 +68,13 @@ export function pautaDaCandidata(c: CandidataPersistida): PautaDoContexto {
     titulo: c.title,
     url: c.canonicalUrl || c.url,
     fonteNome: c.sourceDomain ?? "",
-    publicadoEm: "",
+    /*
+     * A data gravada da candidata, e nunca o relógio (02/12/2026). Vazio aqui
+     * virava `new Date()` na pauta avaliada, o prompt da newsletter mudava a
+     * cada execução, e a redação que o Claude entregava nunca era achada: o
+     * laço pedia outra, sem motivo, todo dia desde 25/11.
+     */
+    publicadoEm: c.classifiedAt ?? "",
     resumo: c.summary.slice(0, TETO_DO_RESUMO),
     categoria: String(k?.eixo ?? ""),
     eixo: String(k?.eixo ?? ""),

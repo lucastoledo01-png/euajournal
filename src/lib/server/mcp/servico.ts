@@ -110,9 +110,29 @@ export async function entregar(acesso: AcessoDoMcp, args: { id?: unknown; result
   if (!id || args.resultado === undefined) return recusa(400, "informe id e resultado");
   const tarefas = tarefasSupabase(client);
   const tarefa = await tarefas.porId(id);
+  if (tarefa && tarefa.projectId !== acesso.projeto.id) return recusa(422, "tarefa não encontrada neste projeto");
+  /*
+   * Entrega repetida não é erro (02/12/2026). Quando a resposta demora, o
+   * Claude reenvia; se a primeira já tinha sido gravada, a segunda era
+   * recusada e parecia que a plataforma não gravava nada. Agora ela confirma
+   * que estava registrada e devolve o próximo passo.
+   */
+  if (tarefa && tarefa.estado === "entregue") {
+    const proximo = await proximoSeHouverDia(acesso, tarefa.editionDate, client, tarefa).catch(() => null);
+    return {
+      ok: true,
+      ja_registrada: true,
+      nota: "esta entrega já estava registrada (provavelmente da tentativa anterior): não reenvie, siga o próximo passo",
+      ...(proximo ? { proximo } : {}),
+    };
+  }
+  if (tarefa && tarefa.estado === "cancelada") {
+    return recusa(
+      422,
+      `esta tarefa foi encerrada (${tarefa.motivos.slice(-1)[0] ?? "sem motivo"}): não reenvie; chame fazer_o_dia (ou estado_do_dia) para o passo atual`,
+    );
+  }
   if (tarefa && tarefa.tipo !== "escrever_post" && tarefa.tipo !== "auditar_post") {
-    if (tarefa.projectId !== acesso.projeto.id) return recusa(422, "tarefa não encontrada neste projeto");
-    if (tarefa.estado !== "aberta" && tarefa.estado !== "reparar") return recusa(422, `a tarefa está "${tarefa.estado}" e não aceita entrega`);
     // As tarefas do dia (29/10/2026): triagem, plano, fotos, pacotes, matéria, newsletter e Reel.
     const r = await entregarDoDia(acesso, tarefa, args.resultado, client);
     if (r) return r;
@@ -120,7 +140,7 @@ export async function entregar(acesso: AcessoDoMcp, args: { id?: unknown; result
   }
   const r = await entregarTarefaDoPost(acesso.projeto, { id, resultado: args.resultado, quem: acesso.quem }, depsDoPost(client));
   if (!r.ok) return recusa(422, r.error);
-  const proximo = tarefa ? await proximoSeHouverDia(acesso, tarefa.editionDate, client) : null;
+  const proximo = tarefa ? await proximoSeHouverDia(acesso, tarefa.editionDate, client, tarefa) : null;
   return { ...r, ...(proximo ? { proximo } : {}) };
 }
 

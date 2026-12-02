@@ -263,11 +263,11 @@ describe("limites", () => {
     }
   });
 
-  it("sem CTA o carrossel não reserva slide de fechamento", () => {
+  it("todo carrossel fecha com a arte da newsletter, com ou sem CTA (02/12/2026)", () => {
     const com = determinarFormatoEvergreen(item("explainer"), pacote(fatosDeVerdade(6)), COM_CTA);
     const sem = determinarFormatoEvergreen(item("explainer"), pacote(fatosDeVerdade(6)), SEM_CTA);
     expect(papeisPara(com.estrutura!, com.slides, true).some((p) => p.tipo === "cta")).toBe(true);
-    expect(papeisPara(sem.estrutura!, sem.slides, false).some((p) => p.tipo === "cta")).toBe(false);
+    expect(papeisPara(sem.estrutura!, sem.slides, false).some((p) => p.tipo === "cta")).toBe(true);
   });
 });
 

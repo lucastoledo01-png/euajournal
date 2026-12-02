@@ -214,8 +214,15 @@ export function minimoDaEstrutura(estrutura: EstruturaDoCarrossel): number {
  * que não depende de keyword para ser verdade: a newsletter existe com ou sem
  * listener. A keyword, quando há, só acrescenta a linha de como pedir o link.
  */
-export function fechamentoObrigatorio(estrutura: EstruturaDoCarrossel): boolean {
-  return ehEstruturaDaNoticia(estrutura);
+/*
+ * 02/12/2026, regra do dono: TODO carrossel fecha com a arte da newsletter
+ * ("Comente NEWS"), tenha ou não automação escutando. Até aqui só a notícia
+ * fechava sempre; as outras estruturas fechavam só com CTA. A assinatura
+ * continua recebendo a estrutura para os chamadores não mudarem.
+ */
+// eslint-disable-next-line @typescript-eslint/no-unused-vars
+export function fechamentoObrigatorio(_estrutura?: EstruturaDoCarrossel): boolean {
+  return true;
 }
 
 /**

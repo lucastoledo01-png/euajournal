@@ -63,6 +63,14 @@ async function main() {
     if (buffer.byteLength > LIMITE_INTERNO_DE_BYTES) throw new Error(`slide ${n} passa do limite interno`);
     prontos.push({ index: n, buffer, mime: usarJpg ? "image/jpeg" : "image/png", ext: usarJpg ? "jpg" : "png" });
   }
+  /*
+   * 02/12/2026, regra do dono: todo carrossel fecha com a arte da newsletter
+   * ("Comente NEWS"). Ela entra aqui como último slide, sempre; a pasta traz
+   * só a capa e o miolo. Pasta antiga com fechamento próprio sai com dois
+   * fechamentos: tire o último slide dela antes de rodar.
+   */
+  const cta = readFileSync(path.join(process.cwd(), "public/marca/cta-newsletter-carrossel.png"));
+  prontos.push({ index: prontos.length + 1, buffer: cta, mime: "image/png", ext: "png" });
   if (prontos.length < 2) throw new Error("carrossel precisa de pelo menos 2 slides");
   console.log(headline);
   console.log(`${prontos.length} slides, publicar em ${quando}, hashtags: ${hashtags.join(" ") || "nenhuma"}`);

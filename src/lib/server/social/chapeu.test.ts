@@ -87,7 +87,6 @@ describe("as peças do feed usam a marca do Instagram", () => {
     ["cover", "noticia_sem_foto"],
     ["content", "miolo_jornal"],
     ["content", "miolo_noticia"],
-    ["cta", "cta_assinatura"],
     ["cta", "cta_newsletter"],
   ] as const)("%s/%s", (tipo, chave) => {
     const variantes = SLIDE_VARIANTS[tipo] as Record<string, { render: (s: never, c: never) => { body: string } }>;
@@ -97,10 +96,13 @@ describe("as peças do feed usam a marca do Instagram", () => {
     expect(html).not.toContain(MARCA.logoClaro);
   });
 
-  it("o fundo preto do convite usa a versão branca, sem troca pelo brilho", () => {
-    const html = SLIDE_VARIANTS.cta.cta_assinatura.render(base, ctx as never).body;
-    expect(html).toContain(`src="${MARCA.logoInstagramEscuro}"`);
-    expect(html).not.toContain("data-claro");
+  it("o convite do carrossel é a arte da newsletter do dono, inteira e sem nada por cima (02/12/2026)", () => {
+    const html = SLIDE_VARIANTS.cta.cta_assinatura.render({ ...base, highlight_text: "OUTRA", bg_image_url: "https://x/foto.jpg" } as never, ctx as never).body;
+    expect(MARCA.ctaCarrossel).toContain("/marca/cta-newsletter-carrossel.png");
+    expect(html).toContain(`src="${MARCA.ctaCarrossel}"`);
+    expect(html).not.toContain("foto.jpg");
+    expect(html).not.toContain("OUTRA");
+    expect(html).not.toContain("Siga");
   });
 
   it("o e-mail e o site continuam com a assinatura horizontal", () => {

@@ -151,6 +151,13 @@ export const MARCA = {
    */
   avatar: `${ENDERECO_DO_SITE}/marca/eua-journal-avatar.png`,
   /*
+   * O último slide de TODO carrossel (02/12/2026, regra do dono, obrigatória):
+   * a arte do envelope com "Assine grátis a newsletter." e "Comente NEWS",
+   * entregue pelo dono e encaixada em 1080x1440 (recorte de 36 px dos lados).
+   * O comentário NEWS abre a coleta de e-mail no Direct do OpenReply.
+   */
+  ctaCarrossel: `${ENDERECO_DO_SITE}/marca/cta-newsletter-carrossel.png`,
+  /*
    * O perfil, perguntado à Graph API em 28/09/2026, não suposto.
    *
    * ```

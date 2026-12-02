@@ -33,7 +33,8 @@ const VARIANTE_POR_TIPO: Record<string, string> = {
   quote_highlight: "miolo_jornal",
   practical_impact: "miolo_jornal",
   tip: "miolo_jornal",
-  cta: "cta_newsletter",
+  // 02/12/2026, regra do dono: todo carrossel fecha com a arte da newsletter.
+  cta: "cta_assinatura",
 };
 
 /** O desenho do slide de notícia e do convite final, no método de 06/10/2026. */

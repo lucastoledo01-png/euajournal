@@ -82,15 +82,38 @@ export type TarefasStore = {
   anotar(id: string, resultado: unknown): Promise<Tarefa>;
   /** Encerra sem publicar, com o motivo: pauta que nenhuma reescrita resolve. */
   cancelar(id: string, motivos: string[]): Promise<Tarefa>;
+  /**
+   * Cancela as tarefas abertas destes tipos de dias ANTERIORES a `antesDe`
+   * (02/12/2026): a triagem e o plano abandonados de outro dia voltavam pelo
+   * `proxima_tarefa` com notícias velhas. Devolve quantas cancelou.
+   */
+  cancelarAbandonadas(projectId: string, antesDe: string, tipos: readonly TipoDeTarefa[], motivo: string): Promise<number>;
 };
+
+/**
+ * O trabalho que só faz sentido no próprio dia: a triagem, o plano, o
+ * complemento e a newsletter de um dia que passou não voltam no dia seguinte.
+ */
+export const TIPOS_DO_DIA_QUE_EXPIRAM: readonly TipoDeTarefa[] = [
+  "classificar",
+  "propor_plano",
+  "propor_complemento",
+  "escrever_newsletter",
+  "auditar_newsletter",
+];
 
 export function ehTipoDeTarefa(valor: unknown): valor is TipoDeTarefa {
   return typeof valor === "string" && (TIPOS_DE_TAREFA as readonly string[]).includes(valor);
 }
 
+/**
+ * O dia mais recente primeiro (02/12/2026), e dentro do dia, o trabalho
+ * começado antes do novo. Antes valia só a mais antiga de qualquer dia, e o
+ * Claude recebia a triagem de 29/11 no dia 02/12.
+ */
 function ordemDeEspera(a: Tarefa, b: Tarefa): number {
   const peso = (t: Tarefa) => (t.estado === "reparar" ? 0 : 1);
-  return peso(a) - peso(b) || a.criadaEm.localeCompare(b.criadaEm);
+  return b.editionDate.localeCompare(a.editionDate) || peso(a) - peso(b) || a.criadaEm.localeCompare(b.criadaEm);
 }
 
 /** Para os testes e para o ensaio: a mesma regra, sem banco. */
@@ -158,6 +181,16 @@ export function tarefasEmMemoria(agora: () => Date = () => new Date()): TarefasS
       const t = achar(id);
       Object.assign(t, { estado: "cancelada", motivos });
       return t;
+    },
+    async cancelarAbandonadas(projectId, antesDe, tipos, motivo) {
+      let n = 0;
+      for (const t of todas) {
+        if (t.projectId !== projectId || t.editionDate >= antesDe || !tipos.includes(t.tipo)) continue;
+        if (t.estado !== "aberta" && t.estado !== "reparar") continue;
+        Object.assign(t, { estado: "cancelada", motivos: [motivo] });
+        n += 1;
+      }
+      return n;
     },
   };
 }
@@ -247,7 +280,7 @@ export function tarefasSupabase(client: SupabaseClient): TarefasStore {
     async proxima(projectId, tipo) {
       let consulta = tabela().select(COLUNAS).eq("project_id", projectId).in("estado", ["aberta", "reparar"]);
       if (tipo) consulta = consulta.eq("tipo", tipo);
-      const { data, error } = await consulta.order("criada_em", { ascending: true }).limit(200);
+      const { data, error } = await consulta.order("edition_date", { ascending: false }).order("criada_em", { ascending: true }).limit(200);
       if (error) throw new Error(`tarefas_do_claude, leitura falhou: ${error.message}`);
       return ((data ?? []) as LinhaDaTarefa[]).map(daLinha).sort(ordemDeEspera)[0] ?? null;
     },
@@ -290,6 +323,17 @@ export function tarefasSupabase(client: SupabaseClient): TarefasStore {
     },
     async cancelar(id, motivos) {
       return atualizar(id, { estado: "cancelada", motivos });
+    },
+    async cancelarAbandonadas(projectId, antesDe, tipos, motivo) {
+      const { data, error } = await tabela()
+        .update({ estado: "cancelada", motivos: [motivo] })
+        .eq("project_id", projectId)
+        .lt("edition_date", antesDe)
+        .in("tipo", [...tipos])
+        .in("estado", ["aberta", "reparar"])
+        .select("id");
+      if (error) throw new Error(`tarefas_do_claude, cancelamento falhou: ${error.message}`);
+      return (data ?? []).length;
     },
   };
 }

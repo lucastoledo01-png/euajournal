@@ -46,8 +46,17 @@ export class PedidoAoClaude extends Error {
   }
 }
 
-function chaveDe(etapa: string, data: string, system: string, user: string): string {
-  return `nl-${data}-${etapa}-${createHash("sha256").update(`${system}\n\u0000\n${user}`).digest("hex").slice(0, 24)}`;
+/**
+ * A chave ignora data e hora com relógio (02/12/2026). A chave identifica o
+ * PEDIDO, e um carimbo de hora no material não muda o pedido: com ele dentro,
+ * cada execução do laço gerava uma chave nova, a redação entregue nunca era
+ * achada, e a newsletter voltava "para refazer" sem motivo nenhum.
+ */
+const CARIMBO_DE_HORA = /\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?/g;
+
+export function chaveDe(etapa: string, data: string, system: string, user: string): string {
+  const estavel = (t: string) => t.replace(CARIMBO_DE_HORA, "<hora>");
+  return `nl-${data}-${etapa}-${createHash("sha256").update(`${estavel(system)}\n\u0000\n${estavel(user)}`).digest("hex").slice(0, 24)}`;
 }
 
 const ESQUEMAS = {
@@ -108,7 +117,7 @@ export type PassoDaNewsletter =
   | { ok: true; desfecho: "descartado"; motivos: string[] };
 
 /** Roda o laço da redação com o que já foi entregue, e devolve o próximo passo. */
-export const TETO_DE_REDACOES = 4;
+export const TETO_DE_REDACOES = 3;
 
 export async function avancarNewsletter(projeto: Project, data: string, deps: DepsDaNewsletter): Promise<PassoDaNewsletter> {
   const lista = await deps.pautas(projeto, data);
@@ -154,6 +163,15 @@ export async function avancarNewsletter(projeto: Project, data: string, deps: De
      */
     const redacoes = feitas.filter((t) => t.tipo === "escrever_newsletter").length;
     if (erro.etapa === "redacao" && redacoes >= TETO_DE_REDACOES) {
+      /*
+       * Nenhuma tarefa da newsletter fica aberta depois do teto (02/12/2026):
+       * a quarta tarefa aberta e sem entrega segurava o resto do dia.
+       */
+      for (const t of await deps.tarefas.doDia(projeto.id, data)) {
+        if ((TIPOS_DA_NEWSLETTER as readonly string[]).includes(t.tipo) && (t.estado === "aberta" || t.estado === "reparar")) {
+          await deps.tarefas.cancelar(t.id, [`teto de ${TETO_DE_REDACOES} redações da newsletter`]);
+        }
+      }
       return {
         ok: true,
         desfecho: "descartado",
@@ -170,7 +188,10 @@ export async function avancarNewsletter(projeto: Project, data: string, deps: De
         user: erro.user,
         orientacao:
           erro.etapa === "redacao"
-            ? "Escreva a edição seguindo a instrução ao pé da letra. Responda SÓ com o JSON da edição."
+            ? "Escreva a edição seguindo a instrução ao pé da letra. Responda SÓ com o JSON da edição." +
+              (redacoes > 0
+                ? ` Esta é a redação ${redacoes + 1} de no máximo ${TETO_DE_REDACOES}: a anterior não passou na conferência, e o que corrigir está no fim do texto do user.`
+                : "")
             : "Audite como se não tivesse escrito o texto, só pelo pacote factual. Responda SÓ com o JSON do esquema.",
         etapa: erro.etapa,
       },

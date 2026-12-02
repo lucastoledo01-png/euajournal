@@ -256,7 +256,11 @@ async function assetDaWeb(
     largura = meta.width ?? 0;
     altura = meta.height ?? 0;
     if (largura < LARGURA_MINIMA_DA_WEB) return `a imagem tem ${largura}px de largura; o mínimo é ${LARGURA_MINIMA_DA_WEB}px (procure uma versão maior)`;
-    const out = await sharp(baixada.buffer).rotate().resize({ width: 2160, withoutEnlargement: true }).jpeg({ quality: 85 }).toBuffer({ resolveWithObject: true });
+    let out = await sharp(baixada.buffer).rotate().resize({ width: 2160, withoutEnlargement: true }).jpeg({ quality: 85 }).toBuffer({ resolveWithObject: true });
+    // O bucket aceita até 10 MB: a foto muito detalhada desce de qualidade antes de virar erro (02/12/2026).
+    if (out.data.byteLength > 9_000_000) {
+      out = await sharp(baixada.buffer).rotate().resize({ width: 2160, withoutEnlargement: true }).jpeg({ quality: 70 }).toBuffer({ resolveWithObject: true });
+    }
     jpeg = out.data;
     largura = out.info.width;
     altura = out.info.height;
@@ -267,16 +271,11 @@ async function assetDaWeb(
   const nome = createHash("sha256").update(jpeg).digest("hex").slice(0, 20);
   // O motivo do Storage vai inteiro na resposta (06/11/2026): o "não consegui guardar" sem porquê não deixava ninguém agir.
   const caminho = `mcp-imagens/${projectId}/${nome}.jpg`;
-  let publica = "";
-  try {
-    const storage = getSupabaseAdminClient().storage.from("public_assets");
-    const { error } = await storage.upload(caminho, jpeg, { contentType: "image/jpeg", upsert: true });
-    if (error) return `não consegui guardar a imagem no Storage (${jpeg.byteLength} bytes): ${error.message}`;
-    publica = storage.getPublicUrl(caminho).data.publicUrl;
-  } catch (e) {
-    return `não consegui guardar a imagem no Storage (${jpeg.byteLength} bytes): ${e instanceof Error ? e.message : String(e)}`;
-  }
-  if (!publica) return "o Storage não devolveu o endereço público da imagem";
+  // Três tentativas com o motivo (02/12/2026): a falha passageira do Storage derrubava a troca de foto.
+  const { subirArquivoComMotivo } = await import("@/lib/server/social/instagram/armazenamento");
+  const subida = await subirArquivoComMotivo(jpeg, caminho, "image/jpeg", "public_assets");
+  if ("erro" in subida) return `não consegui guardar a imagem no Storage: ${subida.erro}`;
+  const publica = subida.url;
   const agora = new Date().toISOString();
   const pagina = args.pagina || args.url;
   return {

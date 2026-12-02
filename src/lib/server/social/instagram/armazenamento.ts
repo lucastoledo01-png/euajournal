@@ -29,26 +29,45 @@ export async function subirArquivoParaStorage(
   mime: string,
   bucket: string,
 ): Promise<string | null> {
-  try {
-    const supabase = getSupabaseAdminClient();
+  const r = await subirArquivoComMotivo(buffer, filepath, mime, bucket);
+  return "url" in r ? r.url : null;
+}
 
-    const { error: uploadErr } = await supabase.storage
-      .from(bucket)
-      .upload(filepath, buffer, {
-        contentType: mime,
-        upsert: true,
-      });
-
-    if (uploadErr) {
-      console.warn("[STORAGE UPLOAD WARN]", uploadErr.message);
-      return null;
+/**
+ * O upload que diz por que falhou, e tenta de novo (02/12/2026).
+ *
+ * A troca de foto da Bruna falhava com "erro de armazenamento" e mais nada: o
+ * motivo do Storage ia para o log do contêiner, que ninguém alcança. Agora a
+ * falha volta com o texto do Storage, e a falha passageira (rede, tempo
+ * esgotado, 5xx) é tentada mais duas vezes antes de virar erro.
+ */
+export async function subirArquivoComMotivo(
+  buffer: Buffer,
+  filepath: string,
+  mime: string,
+  bucket: string,
+  tentativas = 3,
+): Promise<{ url: string } | { erro: string }> {
+  let ultimo = "";
+  for (let i = 0; i < tentativas; i++) {
+    if (i > 0) await new Promise((r) => setTimeout(r, 1_500 * i));
+    try {
+      const supabase = getSupabaseAdminClient();
+      const { error } = await supabase.storage.from(bucket).upload(filepath, buffer, { contentType: mime, upsert: true });
+      if (error) {
+        ultimo = error.message;
+        console.warn("[STORAGE UPLOAD WARN]", bucket, filepath, error.message);
+        // Recusa de regra (tamanho, tipo) não muda tentando de novo.
+        if (/size|exceed|mime|type|not allowed|invalid/i.test(error.message)) break;
+        continue;
+      }
+      const url = supabase.storage.from(bucket).getPublicUrl(filepath).data.publicUrl;
+      if (url) return { url };
+      ultimo = "o Storage não devolveu o endereço público";
+    } catch (err) {
+      ultimo = err instanceof Error ? err.message : String(err);
+      console.warn("[STORAGE EXCEPTION]", bucket, filepath, ultimo);
     }
-
-    const { data: publicUrlData } = supabase.storage.from(bucket).getPublicUrl(filepath);
-
-    return publicUrlData.publicUrl;
-  } catch (err) {
-    console.warn("[STORAGE EXCEPTION]", err);
-    return null;
   }
+  return { erro: `${bucket}: ${ultimo || "falha sem motivo"} (${(buffer.byteLength / 1024 / 1024).toFixed(1)} MB)` };
 }

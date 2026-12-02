@@ -286,7 +286,12 @@ export async function congelarReelDeFoto(e: {
   const sha256 = createHash("sha256").update(reel.video).digest("hex");
   const filename = `reel-${sha256.slice(0, 12)}.mp4`;
   const caminho = `${e.pasta}/${filename}`;
-  const url = await e.subir(reel.video, caminho, "video/mp4");
+  let url: string | null;
+  try {
+    url = await e.subir(reel.video, caminho, "video/mp4");
+  } catch (erro) {
+    return { ok: false, motivo: `o Storage recusou o Reel em ${caminho}: ${erro instanceof Error ? erro.message : String(erro)}` };
+  }
   if (!url) return { ok: false, motivo: `o Storage recusou o Reel em ${caminho}` };
   const foco = e.foco && (e.foco.x !== undefined || e.foco.y !== undefined) ? { x: e.foco.x ?? 0.5, y: e.foco.y ?? 0.2 } : null;
   return {

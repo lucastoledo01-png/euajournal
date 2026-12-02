@@ -3,6 +3,7 @@ import type { CandidataPersistida } from "@/lib/server/editorial/candidatos-stor
 import type { CandidatoDeReel } from "@/lib/server/social/reels/candidatos";
 import type { ResultadoVisual } from "@/lib/server/visual/tipos";
 import type { Tarefa, TarefasStore } from "../tarefas-store";
+import { abrirComPrazo } from "./triagem-com-prazo";
 import { COMPLEMENTOS_AUTOMATICOS, COMPLEMENTOS_POR_DIA, TIPO_DO_COMPLEMENTO } from "./complemento";
 import { volumesDoProjeto } from "./plano";
 import {
@@ -52,6 +53,8 @@ export type DepsDoDiretor = {
   planos: PlanosStore;
   /** `rodada` separa a triagem do complemento (chaves `triagem-c1-1`...) da triagem da manhã. */
   abrirTriagem: (projeto: Project, data: string, rodada?: string) => Promise<Tarefa[]>;
+  /** Quanto a abertura da triagem pode segurar a ferramenta antes de responder "aguarde" (padrão 25 s). */
+  prazoDaTriagemMs?: number;
   abrirPlano: (projeto: Project, plano: PlanoDoDia) => Promise<Tarefa>;
   /** Abre `propor_complemento`; sem pauta nova no pool, devolve null. */
   abrirComplemento: (projeto: Project, plano: PlanoDoDia, rodada: number, faltam: number, pedido?: string) => Promise<Tarefa | null>;
@@ -89,7 +92,46 @@ export type OpcoesDoDiretor = {
    * de uma tarefa avulsa (o post do link) não puxa a triagem do dia inteiro.
    */
   comecarODia?: boolean;
+  /**
+   * As pautas que andam primeiro (02/12/2026): o link que o dono mandou e a
+   * pauta da tarefa recém-entregue. A produção delas (fatos, foto, post,
+   * matéria) vem antes de qualquer outra tarefa aberta do dia, para que nada
+   * (a newsletter presa, a triagem pela metade) segure o post avulso.
+   */
+  prioridade?: string[];
 };
+
+/**
+ * A ordem do trabalho aberto (02/12/2026). O post vem primeiro, porque é a
+ * peça que o dia mede; a triagem, o plano e o complemento depois; a matéria
+ * em seguida; a newsletter por último. Antes valia a mais antiga, e uma
+ * newsletter aberta segurava o complemento e o post avulso atrás dela.
+ */
+const PESO_DO_TIPO: Partial<Record<Tarefa["tipo"], number>> = {
+  escolher_foto: 0,
+  extrair_pacote: 0,
+  escrever_post: 0,
+  auditar_post: 0,
+  revisar_arte: 0,
+  escrever_reel: 0,
+  classificar: 1,
+  classificar_corpo: 1,
+  julgar_repeticao: 1,
+  verificar_finalistas: 1,
+  propor_plano: 1,
+  propor_complemento: 1,
+  escrever_artigo: 2,
+  auditar_artigo: 2,
+  escrever_newsletter: 3,
+  auditar_newsletter: 3,
+};
+
+export const ehDaNewsletter = (t: Tarefa) => t.tipo === "escrever_newsletter" || t.tipo === "auditar_newsletter";
+
+/** A pauta de uma tarefa: a chave é o storyId, e a auditoria leva `#n` no fim. */
+export function pautaDaTarefa(t: Pick<Tarefa, "chave">): string {
+  return t.chave.split("#")[0];
+}
 
 /** Tarefa que a escrita marcou como pronta (o post passou na guarda). */
 function postPronto(t: Tarefa | undefined): boolean {
@@ -106,10 +148,15 @@ export async function proximoPassoDoDia(projeto: Project, data: string, deps: De
   const comecarODia = opcoes.comecarODia ?? true;
   let plano = await deps.planos.doDia(projeto.id, data);
   const doDia = await deps.tarefas.doDia(projeto.id, data);
-  const aberta = (tipo?: string) =>
-    doDia
-      .filter((t) => (t.estado === "aberta" || t.estado === "reparar") && (!tipo || t.tipo === tipo))
-      .sort((a, b) => (a.estado === "reparar" ? -1 : 0) - (b.estado === "reparar" ? -1 : 0) || a.criadaEm.localeCompare(b.criadaEm))[0];
+  const abertas = doDia
+    .filter((t) => t.estado === "aberta" || t.estado === "reparar")
+    .sort(
+      (a, b) =>
+        (PESO_DO_TIPO[a.tipo] ?? 1) - (PESO_DO_TIPO[b.tipo] ?? 1) ||
+        (a.estado === "reparar" ? -1 : 0) - (b.estado === "reparar" ? -1 : 0) ||
+        a.criadaEm.localeCompare(b.criadaEm),
+    );
+  const prioridade = new Set(opcoes.prioridade ?? []);
   const tarefa = (t: Tarefa, resumo: string): PassoDoDia => ({ tipo: "tarefa", etapa: plano.etapa, tarefa: t, resumo });
   const avisos: string[] = [];
   const comAvisos = (p: PassoDoDia): PassoDoDia => (avisos.length ? { ...p, avisos: [...(p.avisos ?? []), ...avisos] } : p);
@@ -119,8 +166,29 @@ export async function proximoPassoDoDia(projeto: Project, data: string, deps: De
   if (plano.estado === "aprovado") await deps.verificarPeloPlano(projeto, postsDoPlano(plano.itens));
   else if (extras.length) await deps.verificarPeloPlano(projeto, extras);
 
-  // Trabalho começado vem antes de trabalho novo, em qualquer etapa.
-  const pendente = aberta();
+  // A pauta prioritária anda primeiro: a tarefa aberta dela, antes de qualquer outra.
+  const daPrioridade = abertas.find((t) => prioridade.has(pautaDaTarefa(t)));
+  if (daPrioridade) return tarefa(daPrioridade, `continuando: ${daPrioridade.tipo}`);
+
+  // A pauta prioritária que ainda não abriu nada: a produção dela começa agora.
+  if (prioridade.size) {
+    // Só o que a pauta já tem direito de ser: post e matéria do plano aprovado, ou extra.
+    const aprovado = plano.estado === "aprovado";
+    const posts = new Set([...extras, ...(aprovado ? postsDoPlano(plano.itens) : [])]);
+    const artigos = new Set([...extras, ...(aprovado ? artigosDoPlano(plano.itens) : [])]);
+    const p = await produzir(
+      { posts: [...prioridade].filter((id) => posts.has(id)), artigos: [...prioridade].filter((id) => artigos.has(id)), newsletter: [] },
+      false,
+    );
+    if (p) return comAvisos(p);
+  }
+
+  /*
+   * Trabalho começado vem antes de trabalho novo, em qualquer etapa. A
+   * newsletter aberta é a exceção (02/12/2026): ela espera no fim, depois do
+   * post, da matéria e do complemento, e nunca segura o resto do dia.
+   */
+  const pendente = abertas.find((t) => !ehDaNewsletter(t));
   if (pendente) return tarefa(pendente, `continuando: ${pendente.tipo}`);
 
   /**
@@ -128,7 +196,7 @@ export async function proximoPassoDoDia(projeto: Project, data: string, deps: De
    * matéria e a newsletter. Devolve a próxima tarefa, ou null quando não há
    * nada a abrir; o que ficou de fora vira aviso.
    */
-  async function produzir(alvos: Alvos): Promise<PassoDoDia | null> {
+  async function produzir(alvos: Alvos, comNewsletter = true): Promise<PassoDoDia | null> {
     const pautas = [...new Set([...alvos.newsletter, ...alvos.artigos, ...alvos.posts])];
     const candidatas = await deps.candidatas(projeto, pautas);
     const nome = (id: string) => candidatas.get(id)?.title.slice(0, 80) ?? id;
@@ -240,7 +308,7 @@ export async function proximoPassoDoDia(projeto: Project, data: string, deps: De
     }
 
     // A newsletter que não fecha NÃO para o resto do dia (06/11/2026): vira aviso.
-    if (alvos.newsletter.length) {
+    if (comNewsletter && alvos.newsletter.length) {
       try {
         if (!(await deps.newsletterGravada(projeto, data))) {
           const r = await deps.avancarNewsletter(projeto, data);
@@ -270,7 +338,14 @@ export async function proximoPassoDoDia(projeto: Project, data: string, deps: De
       if (!comecarODia) {
         return comAvisos({ tipo: "pronto", etapa: "pronto", resumo: "as pautas avulsas estão na fila de aprovação do painel; para produzir o dia inteiro, chame fazer_o_dia" });
       }
-      const novas = await deps.abrirTriagem(projeto, data);
+      const novas = await abrirComPrazo(`${projeto.id}:${data}:manha`, () => deps.abrirTriagem(projeto, data), deps.prazoDaTriagemMs);
+      if (novas === "andando") {
+        return comAvisos({
+          tipo: "aguardar",
+          etapa: "triagem",
+          motivo: "a plataforma está lendo as notícias e os vídeos do dia para montar a triagem: chame aguardar (ou fazer_o_dia de novo) em seguida",
+        });
+      }
       if (novas.length) return tarefa(novas[0], `triagem: ${novas.length} lote(s) de notícias para classificar`);
     }
     plano = await deps.planos.atualizar(plano.id, { etapa: "plano" });
@@ -315,7 +390,9 @@ export async function proximoPassoDoDia(projeto: Project, data: string, deps: De
 
   // "pronto" é relido (10/11/2026): o dia que ganhou extra ou perdeu peça volta a produzir.
   const maximoDaNewsletter = volumesDoProjeto(projeto).newsletter.maximo;
-  const p = await produzir({ posts: postsDoPlano(itens), artigos: artigosDoPlano(itens), newsletter: newsletterDoPlano(itens, maximoDaNewsletter) });
+  const alvosDoDia = { posts: postsDoPlano(itens), artigos: artigosDoPlano(itens), newsletter: newsletterDoPlano(itens, maximoDaNewsletter) };
+  // Post e matéria primeiro; a newsletter depois do complemento (02/12/2026).
+  const p = await produzir(alvosDoDia, false);
   if (p) return comAvisos(p);
 
   // Reels: o worker baixa e abre a tarefa de texto; aqui só se espera o que ainda está andando.
@@ -336,6 +413,12 @@ export async function proximoPassoDoDia(projeto: Project, data: string, deps: De
     }
     avisos.push(`o Instagram do dia tem ${vivas} de ${alvo} peças: chame complementar_o_dia para pedir mais pautas, ou pauta_do_link com uma notícia`);
   }
+
+  // A newsletter por último: a tarefa dela que já está aberta, ou o próximo passo do laço.
+  const daNewsletter = abertas.find(ehDaNewsletter);
+  if (daNewsletter) return comAvisos(tarefa(daNewsletter, "newsletter"));
+  const n = await produzir({ posts: [], artigos: [], newsletter: alvosDoDia.newsletter });
+  if (n) return comAvisos(n);
 
   if (plano.etapa !== "pronto") plano = await deps.planos.atualizar(plano.id, { etapa: "pronto" });
   return comAvisos({
@@ -364,7 +447,10 @@ async function abrirOComplemento(
   if (t) return { tipo: "tarefa", etapa: plano.etapa, tarefa: t, resumo: `complemento do dia: faltam ${faltam} peça(s) no Instagram` };
   const prefixo = `c${rodada}`;
   if (doDia.some((x) => x.tipo === "classificar" && x.chave.startsWith(`triagem-${prefixo}-`))) return null;
-  const novas = await deps.abrirTriagem(projeto, plano.data, prefixo);
+  const novas = await abrirComPrazo(`${projeto.id}:${plano.data}:${prefixo}`, () => deps.abrirTriagem(projeto, plano.data, prefixo), deps.prazoDaTriagemMs);
+  if (novas === "andando") {
+    return { tipo: "aguardar", etapa: plano.etapa, motivo: "a plataforma está lendo as notícias novas para o complemento: chame aguardar em seguida" };
+  }
   if (!novas.length) return null;
   return { tipo: "tarefa", etapa: plano.etapa, tarefa: novas[0], resumo: `triagem nova para o complemento: ${novas.length} lote(s) de notícias para classificar` };
 }

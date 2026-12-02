@@ -3141,3 +3141,27 @@ notícia de empresa americana sem rosto, com mediana de 265.
   todo dia.
 - **O Not Journal agora é `@thenotjournal`** (386 mil seguidores em 02/12). O
   `@notjournal.ai` não existe mais; `settings.reels.perfis_ig` foi corrigido.
+
+## Todo post de notícia é carrossel, e a capa é o protagonista em close (02/12/2026)
+
+Benchmark de 150 posts do `@thenotjournal` (13/11 a 02/12): 74% carrossel de 5
+slides (mediana de 1.203 curtidas), 25% vídeo de verdade (1.059), nenhum Reel de
+foto com música. As 8 capas de mais curtidas são o protagonista em close, rosto
+e ombros ocupando dois terços da peça, fundo escuro. A gramática da peça é a
+nossa; a diferença é o formato e a foto.
+
+- **Post de notícia é sempre `carrossel`** no plano, no complemento, no link e
+  no post avulso fora do plano (`motivosDeFormato`, em `mcp/dia/plano.ts`).
+  `"reel"` e `"estatico"` em `posts` são recusados com o motivo. A pauta de
+  pouco material vira o carrossel curto (capa, um passo e o fechamento), então
+  não há pauta que exija o Reel de foto.
+- **O Reel é o vídeo de verdade**, em `reels`, como antes. O Reel de foto só
+  aparece como rede, quando o carrossel não fecha (`agendar.ts`), e quando o
+  dono pede `formato: "reel"` no post avulso.
+- **O teto de 2 carrosséis por dia saiu.** O que limita é o volume da cadência.
+- **Capa em close** (`CAPA_EM_CLOSE`, em `mcp/dia/fotos.ts`): com pessoa na
+  manchete, ela em close e recente; com empresa ou órgão, quem fala por ela em
+  close ou a marca legível; cena só sem ninguém nomeado. É instrução, não
+  régua: o Claude que escolhe a foto é quem olha o enquadramento.
+- Plano gravado antes desta data sem `formatos` continua saindo em Reel de foto
+  (`formatoDoPost`), para não mudar o dia já aprovado.

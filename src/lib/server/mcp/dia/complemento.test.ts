@@ -93,7 +93,7 @@ describe("o complemento do dia", () => {
     noDia: ["d1"],
     jaUsadasNoInstagram: ["s3"],
   };
-  const bom = { posts: ["s1"], reels: ["r1"], formatos: { s1: "reel" as const }, cenas: { s1: { consulta: "court building", objeto: "" } }, porque: { s1: "quente", r1: "fala do CEO" } };
+  const bom = { posts: ["s1"], reels: ["r1"], formatos: { s1: "carrossel" as const }, cenas: { s1: { consulta: "court building", objeto: "" } }, porque: { s1: "quente", r1: "fala do CEO" } };
 
   it("aceita o complemento dentro das regras, e o vazio também", () => {
     expect(conferirComplemento(bom, material)).toEqual([]);
@@ -107,6 +107,8 @@ describe("o complemento do dia", () => {
     expect(m).toContain("s3 já saiu no Instagram");
     expect(m).toContain("falta o formato do post s3");
     expect(m).toContain("falta a busca da foto de contexto de s1");
+    const reelDeFoto = conferirComplemento({ ...bom, formatos: { s1: "reel" } }, material).join(" | ");
+    expect(reelDeFoto).toContain("s1 está em \"reel\"");
   });
 
   it("os posts entram como extras, com formato e cena, e o dia volta ao preparo", async () => {
@@ -120,7 +122,7 @@ describe("o complemento do dia", () => {
     expect(depois.etapa).toBe("preparo");
     expect(depois.itens.extras).toEqual(["s1"]);
     expect(depois.itens.reels).toEqual(["r1"]);
-    expect(depois.itens.formatos?.s1).toBe("reel");
+    expect(depois.itens.formatos?.s1).toBe("carrossel");
     expect(itensComComplemento(depois.itens, bom).extras).toEqual(["s1"]);
   });
 
@@ -168,7 +170,7 @@ describe("a pauta do link, fora do plano", () => {
     expect(lerPedidoDoLink({ url: "ftp://x" })).toHaveProperty("erro");
     expect(lerPedidoDoLink({ url: "https://cnbc.com/a" })).toHaveProperty("erro");
     const p = lerPedidoDoLink({ url: "https://cnbc.com/a", titulo: "Nvidia bate recorde de valor", eixo: "tecnologia", atores: ["Jensen Huang", 3] });
-    expect(p).toMatchObject({ eixo: "tecnologia", pais: "EUA", formato: "reel", atores: ["Jensen Huang"], cena: "Nvidia bate recorde de valor" });
+    expect(p).toMatchObject({ eixo: "tecnologia", pais: "EUA", formato: "carrossel", atores: ["Jensen Huang"], cena: "Nvidia bate recorde de valor" });
   });
 
   it("entra como extra uma vez, e o dia aprovado que já tinha produzido volta ao preparo", () => {

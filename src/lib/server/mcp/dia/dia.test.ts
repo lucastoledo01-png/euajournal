@@ -107,7 +107,7 @@ describe("o plano", () => {
     reels: ["r1"],
     porque: { p1: "quente", p2: "visual", r1: "vídeo forte" },
     cenas: { p1: { consulta: "steel factory", objeto: "fábrica" }, p2: { consulta: "white house", objeto: "Casa Branca" } },
-    formatos: { p1: "carrossel" as const, p2: "reel" as const },
+    formatos: { p1: "carrossel" as const, p2: "carrossel" as const },
   };
 
   it("passa quando respeita volume, pool, cena e porquê", () => {
@@ -131,7 +131,7 @@ describe("o plano", () => {
     expect(conferirPlano(motivoVazio, material).some((m) => m.startsWith("reels:"))).toBe(true);
   });
 
-  it("vídeo e carrossel: estático não sai, e o dia leva de 1 a 2 carrosséis (10/11/2026)", () => {
+  it("todo post de notícia é carrossel; o Reel é só de vídeo (02/12/2026, benchmark do Not Journal)", () => {
     const tres = {
       ...bom,
       posts: ["p1", "p2", "p4"],
@@ -139,17 +139,13 @@ describe("o plano", () => {
       cenas: { ...bom.cenas, p4: { consulta: "x y", objeto: "" } },
     };
     const m = { ...material, pautas: [...material.pautas, { ...material.pautas[0], storyId: "p4", titulo: "p4" }] };
-    const semFormato = conferirPlano({ ...tres, formatos: { p1: "reel" } }, m);
+    const semFormato = conferirPlano({ ...tres, formatos: { p1: "carrossel" } }, m);
     expect(semFormato.some((x) => x.includes("falta o formato do post p2"))).toBe(true);
-    const comEstatico = conferirPlano({ ...tres, formatos: { p1: "carrossel", p2: "reel", p4: "estatico" } }, m);
+    const comEstatico = conferirPlano({ ...tres, formatos: { p1: "carrossel", p2: "carrossel", p4: "estatico" } }, m);
     expect(comEstatico.some((x) => x.includes("p4 está em \"estatico\""))).toBe(true);
-    const tresCarrosseis = conferirPlano({ ...tres, formatos: { p1: "carrossel", p2: "carrossel", p4: "carrossel" } }, m);
-    expect(tresCarrosseis.some((x) => x.includes("no máximo 2 carrosséis"))).toBe(true);
-    const semCarrossel = conferirPlano({ ...tres, formatos: { p1: "reel", p2: "reel", p4: "reel" } }, m);
-    expect(semCarrossel.some((x) => x.includes("porque.carrossel"))).toBe(true);
-    const semCarrosselComMotivo = { ...tres, formatos: { p1: "reel" as const, p2: "reel" as const, p4: "reel" as const }, porque: { ...tres.porque, carrossel: "nenhuma pauta tem material para slides hoje" } };
-    expect(conferirPlano(semCarrosselComMotivo, m)).toEqual([]);
-    expect(conferirPlano({ ...tres, formatos: { p1: "carrossel", p2: "reel", p4: "carrossel" } }, m)).toEqual([]);
+    const reelDeFoto = conferirPlano({ ...tres, formatos: { p1: "carrossel", p2: "reel", p4: "carrossel" } }, m);
+    expect(reelDeFoto.some((x) => x.includes("p2 está em \"reel\"") && x.includes("vídeo de verdade"))).toBe(true);
+    expect(conferirPlano({ ...tres, formatos: { p1: "carrossel", p2: "carrossel", p4: "carrossel" } }, m)).toEqual([]);
   });
 
   it("o Instagram leva o dia inteiro da cadência quando há pauta e vídeo para isso (10/11/2026)", () => {

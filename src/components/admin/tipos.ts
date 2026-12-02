@@ -24,6 +24,11 @@ export type ProjetoDoPainel = {
   moldes: Partial<Record<string, boolean>>;
   /** Quem faz o trabalho de modelo. Ver `lib/server/mcp/motor.ts`. */
   motor: MotorDoProjeto;
+  /**
+   * Atalhos para Listmonk e OpenReply, só no card da home. Ausente é nenhum.
+   * Ver `lib/server/ferramentas-do-projeto.ts`.
+   */
+  ferramentas?: { rotulo: string; url: string }[];
 };
 
 /** Espelho de `MOTORES` em `lib/server/mcp/motor.ts`, para o cliente não importar código de servidor. */

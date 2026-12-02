@@ -7,6 +7,7 @@ import {
   ROTULO_DA_CAPACIDADE,
   ROTULO_DO_ESTADO,
   ROTULO_DO_MOTOR,
+  type EstadoDeCapacidade,
   type ProjetoDoPainel,
   type RespostaDeProjetos,
 } from "@/components/admin/tipos";
@@ -104,10 +105,46 @@ function CardDoProjeto({ projeto }: { projeto: ProjetoDoPainel }) {
     .filter(([, estado]) => estado && estado !== "off")
     .slice(0, 3);
 
+  const ferramentas = projeto.ferramentas ?? [];
+
+  /*
+   * Os atalhos das ferramentas de fora ficam FORA do link do card: link dentro
+   * de link é HTML inválido, e o clique no botão abriria o projeto. Eles só
+   * existem aqui, na escolha do projeto; dentro do projeto a tela é do dia.
+   */
+  return (
+    <div className="admin-glass overflow-hidden">
+      <CorpoDoCard projeto={projeto} ligadas={ligadas} />
+      {ferramentas.length > 0 ? (
+        <div className="flex flex-wrap gap-2 border-t border-slate-100 px-6 py-3">
+          {ferramentas.map((f) => (
+            <a
+              key={f.url}
+              href={f.url}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="admin-botao-secundario text-[12px]"
+            >
+              {f.rotulo} ↗
+            </a>
+          ))}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+function CorpoDoCard({
+  projeto,
+  ligadas,
+}: {
+  projeto: ProjetoDoPainel;
+  ligadas: [string, EstadoDeCapacidade | undefined][];
+}) {
   return (
     <Link
       href={`/admin/${projeto.slug}`}
-      className="admin-glass block p-6 transition-colors hover:bg-slate-50"
+      className="block p-6 transition-colors hover:bg-slate-50"
     >
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">

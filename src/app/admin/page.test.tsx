@@ -29,6 +29,10 @@ const PROJETOS = {
       capacidades: { coleta: "enforce", newsletter: "enforce", social: "dry_run" },
       moldes: {},
       motor: "openai",
+      ferramentas: [
+        { rotulo: "Newsletter", url: "https://listmonk.euajournal.com/admin" },
+        { rotulo: "Automações", url: "https://openreply.euajournal.com/" },
+      ],
     },
     {
       id: "00000000-0000-4000-8000-000000000002",
@@ -106,5 +110,22 @@ describe("home do painel", () => {
     expect(automatico).toHaveTextContent("Motor: OpenAI (automático)");
     const claude = await screen.findByRole("link", { name: /teste claude/i });
     expect(claude).toHaveTextContent("Motor: Claude via MCP");
+  });
+
+  it("o card leva às ferramentas de fora, sem link dentro de link", async () => {
+    vi.stubGlobal("fetch", responderPor(true));
+
+    render(<AdminPage />);
+
+    const newsletter = await screen.findByRole("link", { name: /^newsletter ↗$/i });
+    expect(newsletter).toHaveAttribute("href", "https://listmonk.euajournal.com/admin");
+    expect(newsletter).toHaveAttribute("target", "_blank");
+    expect(screen.getByRole("link", { name: /automações/i })).toHaveAttribute(
+      "href",
+      "https://openreply.euajournal.com/",
+    );
+    const card = screen.getByRole("link", { name: /eua\.journal/i });
+    expect(card.querySelector("a")).toBeNull();
+    expect(screen.getByRole("link", { name: /teste claude/i }).parentElement?.querySelectorAll("a")).toHaveLength(1);
   });
 });

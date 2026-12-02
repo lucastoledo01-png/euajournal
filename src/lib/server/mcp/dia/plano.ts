@@ -2,6 +2,7 @@ import { z } from "zod";
 import type { Project } from "@/lib/server/projects";
 import { cadenciaDoProjeto } from "@/lib/server/cadencia";
 import { nomesDoTitulo } from "@/lib/server/editorial/termometro";
+import { FAMOSOS_PARA_O_PUBLICO_BRASILEIRO } from "@/lib/server/social/manchete-com-contexto";
 import type { CandidataPersistida } from "@/lib/server/editorial/candidatos-store";
 import type { CandidatoDeReel } from "@/lib/server/social/reels/candidatos";
 import type { Tarefa, TarefasStore } from "../tarefas-store";
@@ -52,6 +53,10 @@ export type PautaDoPlano = {
   resumo: string;
   /** De uma fonte que o dono pôs na frente (`settings.fontes_prioritarias`). */
   prioritaria?: boolean;
+  /** O fato liga o Brasil aos EUA. Ver `interesseDoPublico`. */
+  brasil?: boolean;
+  /** Uma pessoa conhecida do grande público brasileiro está no fato. */
+  famoso?: boolean;
 };
 
 export type MaterialDoPlano = {
@@ -78,6 +83,56 @@ export function veiculosLexicos(titulo: string, doDia: Array<{ titulo: string; d
 }
 
 export const VEICULOS_DA_PAUTA_QUENTE = 3;
+
+/*
+ * O que o público do perfil quer ver (auditoria do Instagram de 02/12/2026).
+ * Medido em 124 posts de 26/10 a 02/12: o Brasil nos EUA (Flávio e Eduardo
+ * nos EUA, Trump falando do Brasil, Rubio e Lula, dólar) tinha mediana de
+ * 2.266 views e era 52% do feed; depois de 10/11 virou 9%, e o lugar foi
+ * para notícia de empresa americana sem rosto, com mediana de 265. A conta
+ * caiu de 8 a 22 mil de alcance por dia para menos de 2 mil. Contar veículos
+ * favorece justamente a notícia de mercado americano, que todo veículo dá;
+ * por isso o peso da pauta passou a somar o Brasil e a gente conhecida.
+ */
+const GANCHO_DO_BRASIL =
+  /\b(brasil|brasileir[oa]s?|lula|bolsonaro|moraes|stf|planalto|itamaraty|ibovespa|petrobras|embraer|bradesco|haddad|alckmin|tarcisio|caiado|pix|reais)\b|r\$/;
+
+function semAcento(t: string): string {
+  return t.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+}
+
+/** Pura: se o fato liga o Brasil aos EUA e se tem gente conhecida no centro. */
+export function interesseDoPublico(titulo: string, resumo = ""): { brasil: boolean; famoso: boolean } {
+  const texto = semAcento(`${titulo} ${resumo.slice(0, 240)}`);
+  const brasil = GANCHO_DO_BRASIL.test(texto);
+  // O nome inteiro da lista, ou o sobrenome que sozinho identifica ("Musk", "Trump").
+  // Sobrenome solto da lista não vale: "Francisco" casaria "São Francisco".
+  const famoso =
+    FAMOSOS_PARA_O_PUBLICO_BRASILEIRO.some((f) => texto.includes(semAcento(f))) || SOBRENOME_FAMOSO.test(texto);
+  return { brasil, famoso };
+}
+
+const SOBRENOME_FAMOSO =
+  /\b(trump|biden|obama|musk|bezos|zuckerberg|buffett|putin|milei|zelensky|netanyahu|macron|lula|bolsonaro|moraes|haddad|alckmin|swift|altman|huang)\b/;
+
+/** Pura: o peso da pauta na ordem. Veículos contam até 6; o Brasil vale 4 e a gente conhecida, 2. */
+export function pesoDaPauta(p: Pick<PautaDoPlano, "veiculos" | "brasil" | "famoso">): number {
+  return Math.min(p.veiculos, 6) + (p.brasil ? 4 : 0) + (p.famoso ? 2 : 0);
+}
+
+/** Pura: a ordem das pautas no plano e no complemento. Fonte prioritária, depois o peso, depois a nota. */
+export function ordemDasPautas(a: PautaDoPlano, b: PautaDoPlano): number {
+  return (
+    Number(Boolean(b.prioritaria)) - Number(Boolean(a.prioritaria)) ||
+    pesoDaPauta(b) - pesoDaPauta(a) ||
+    (b.relevancia ?? 0) - (a.relevancia ?? 0)
+  );
+}
+
+/** Pura: as marcas da pauta na lista que o Claude lê. */
+export function marcasDaPauta(p: PautaDoPlano): string {
+  return `${p.quente ? " | QUENTE" : ""}${p.brasil ? " | BRASIL" : ""}${p.famoso ? " | GENTE CONHECIDA" : ""}${p.prioritaria ? " | FONTE PRIORITÁRIA" : ""}`;
+}
 /*
  * O feed é vídeo e carrossel (10/11/2026, decisão do dono): a imagem estática
  * saiu, e o dia leva de 1 a 2 carrosséis quando há pauta com material para
@@ -118,6 +173,7 @@ export function pautaDoPlano(
   prioritaria = false,
 ): PautaDoPlano {
   const v = veiculosLexicos(c.title, doDia);
+  const interesse = interesseDoPublico(c.title, c.summary ?? "");
   return {
     storyId: c.storyId,
     titulo: c.title,
@@ -130,6 +186,8 @@ export function pautaDoPlano(
     ...(v >= VEICULOS_DA_PAUTA_QUENTE ? { quente: true } : {}),
     resumo: (c.summary ?? "").slice(0, 400),
     ...(prioritaria ? { prioritaria: true } : {}),
+    ...(interesse.brasil ? { brasil: true } : {}),
+    ...(interesse.famoso ? { famoso: true } : {}),
   };
 }
 
@@ -219,7 +277,8 @@ export function conferirPlano(itens: ItensDoPlano, material: MaterialDoPlano): s
 const SYSTEM = [
   "Você é o editor-chefe do eua.journal: notícias dos Estados Unidos para brasileiros que sonham em morar, trabalhar ou investir lá.",
   "Monte o plano de produção do dia a partir das pautas que a triagem aprovou e dos vídeos sugeridos para Reel.",
-  "Critérios: o que está mais QUENTE (mais veículos contando o mesmo fato; as marcadas QUENTE têm 3 ou mais), o que mais importa para o leitor, gente conhecida no centro, variedade de editorias, nada de imigração.",
+  "Critérios, nesta ordem: 1) BRASIL NOS EUA, o fato que liga o Brasil aos Estados Unidos (brasileiro nos EUA, Trump ou o governo americano falando do Brasil, Lula e Washington, dólar e mercado brasileiro reagindo aos EUA), marcado BRASIL; 2) GENTE CONHECIDA do público brasileiro no centro (Trump, Musk, Bezos, Zuckerberg, Lula, Bolsonaro), marcado GENTE CONHECIDA; 3) o que está QUENTE (mais veículos contando o mesmo fato; as marcadas QUENTE têm 3 ou mais); 4) utilidade que dá vontade de mandar para alguém (o teste de alerta na TV, a taxa das compras até US$ 50). Variedade de editorias, nada de imigração.",
+  "O QUE O PERFIL NÃO QUER (auditoria de 02/12/2026): notícia de empresa americana sem rosto e sem ligação com o Brasil (balanço de varejista, índice de bolsa batendo recorde, investimento de outro país nos EUA, bilheteria) e vídeo de curiosidade sem notícia (bicho, óvni, desfile) ficaram entre 100 e 300 views, contra mais de 2 mil do Brasil nos EUA. Só entram para completar o dia, nunca na frente de uma pauta marcada BRASIL ou GENTE CONHECIDA.",
   "Prefira NARRATIVAS: a história que está andando e rende capítulo (personagem conhecido, conflito, virada, número que surpreende, decisão com consequência), e não o comunicado frio ou a matéria de serviço. Pauta fria só completa o dia.",
   "Newsletter: as pautas mais fortes do dia, a mais forte primeiro. Matérias do portal: pautas com material para um texto completo e que alguém procuraria no Google. Posts: as mais quentes e visuais, com gente ou marca conhecida no centro. Reels sugeridos (vídeos de terceiros): só vídeo que conte uma notícia, sem humor.",
   "O INSTAGRAM É VÍDEO E CARROSSEL: imagem estática não sai mais. O dia leva todas as peças da cadência (posts e Reels de vídeo juntos), de 1 a 2 delas em carrossel e o resto em vídeo.",
@@ -245,7 +304,7 @@ export function blocoDoPerfil(noPerfil: string[] | undefined): string {
 
 function userDoPlano(m: MaterialDoPlano): string {
   const pautas = m.pautas
-    .map((p) => `- ${p.storyId} | ${p.titulo} | ${p.fonte ?? "?"} | ${p.eixo ?? "?"}/${p.pais ?? "?"} | relevância ${p.relevancia ?? "?"} | ${p.veiculos} veículo(s)${p.quente ? " | QUENTE" : ""}${p.prioritaria ? " | FONTE PRIORITÁRIA" : ""}\n  ${p.resumo}`)
+    .map((p) => `- ${p.storyId} | ${p.titulo} | ${p.fonte ?? "?"} | ${p.eixo ?? "?"}/${p.pais ?? "?"} | relevância ${p.relevancia ?? "?"} | ${p.veiculos} veículo(s)${marcasDaPauta(p)}\n  ${p.resumo}`)
     .join("\n");
   const reels = m.reels.map(linhaDoReel).join("\n");
   return [

@@ -19,7 +19,7 @@ import type { DepsDoDiretor } from "./diretor";
 import { abrirFoto, candidatasDaFoto } from "./fotos";
 import { abrirPacote } from "./pacotes";
 import { abrirComplemento as abrirTarefaDoComplemento, type MaterialDoComplemento } from "./complemento";
-import { abrirPlano, pautaDoPlano, reelsDoPlano, veiculosLexicos, volumesDoProjeto, type MaterialDoPlano } from "./plano";
+import { abrirPlano, interesseDoPublico, ordemDasPautas, pautaDoPlano, pesoDaPauta, reelsDoPlano, veiculosLexicos, volumesDoProjeto, type MaterialDoPlano } from "./plano";
 import { artigosDoPlano, formatoDoPost, newsletterDoPlano, planosSupabase, postsDoPlano, type PlanoDoDia } from "./plano-store";
 import { abrirTriagem, preFiltrar, type Coletada } from "./triagem";
 import { ehPrioritaria, fontesPrioritarias } from "./fontes-prioritarias";
@@ -221,7 +221,10 @@ export function depsDoDiretor(client: SupabaseClient): DepsDoDiretor {
       const prioritaria = (d: string | null) => ehPrioritaria(d, prioritarias);
       // A ordem é a do calor (09/11/2026): o fato que mais veículos contam entra primeiro.
       const doDia = lista.map((c) => ({ titulo: c.title, dominio: c.sourceDomain ?? "" }));
-      const calores = new Map(lista.map((c) => [c.storyId, veiculosLexicos(c.title, doDia)]));
+      // Desde 02/12/2026 o calor soma o Brasil nos EUA e a gente conhecida (auditoria do Instagram).
+      const calores = new Map(
+        lista.map((c) => [c.storyId, pesoDaPauta({ veiculos: veiculosLexicos(c.title, doDia), ...interesseDoPublico(c.title, c.summary ?? "") })]),
+      );
       const calor = (c: { storyId: string }) => calores.get(c.storyId) ?? 0;
       return abrirTriagem(projeto, data, preFiltrar(lista, jaClassificadas, { agoraMs: agora, prioritaria, calor }), {
         tarefas,
@@ -246,12 +249,7 @@ export function depsDoDiretor(client: SupabaseClient): DepsDoDiretor {
         volumes: volumesDoProjeto(projeto),
         pautas: janela
           .map((c) => pautaDoPlano(c, doDia, null, ehPrioritaria(c.sourceDomain, prioritarias)))
-          .sort(
-            (a, b) =>
-              Number(Boolean(b.prioritaria)) - Number(Boolean(a.prioritaria)) ||
-              Math.min(b.veiculos, 6) - Math.min(a.veiculos, 6) ||
-              (b.relevancia ?? 0) - (a.relevancia ?? 0),
-          )
+          .sort(ordemDasPautas)
           .slice(0, 40),
         reels: reelsDoPlano(await reels.sugeridos(projeto.id, 10)),
         noPerfil: await manchetesDoPerfil(client, projeto.id, new Date(agora - DIAS_DO_PERFIL_NO_PLANO * 86_400_000).toISOString().slice(0, 10)),
@@ -279,7 +277,7 @@ export function depsDoDiretor(client: SupabaseClient): DepsDoDiretor {
       const prioritarias = fontesPrioritarias(projeto);
       const pautas = janela
         .map((c) => pautaDoPlano(c, doDia, null, ehPrioritaria(c.sourceDomain, prioritarias)))
-        .sort((a, b) => Math.min(b.veiculos, 6) - Math.min(a.veiculos, 6) || (b.relevancia ?? 0) - (a.relevancia ?? 0))
+        .sort(ordemDasPautas)
         .slice(0, 30);
       const sugeridos = reelsDoPlano(await reels.sugeridos(projeto.id, 10)).filter((r) => !plano.itens.reels.includes(r.id));
       if (pautas.length === 0 && sugeridos.length === 0) return null;

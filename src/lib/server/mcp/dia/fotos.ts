@@ -132,6 +132,18 @@ export type MaterialDaFoto = {
   fotosDoCarrossel?: number;
 };
 
+/*
+ * A capa do Not Journal (benchmark de 02/12/2026, as 8 capas de mais curtidas):
+ * o protagonista em close, rosto e ombros ocupando dois terços da peça,
+ * expressão forte, fundo escuro. As nossas saíam em plano aberto, palco com a
+ * pessoa pequena, cena genérica ou cartão com logotipo.
+ */
+export const CAPA_EM_CLOSE =
+  "CAPA: quando a manchete nomeia uma pessoa, a capa é ELA EM CLOSE, rosto e ombros ocupando a maior parte da foto, expressão forte (falando, reagindo), fundo sem distração. " +
+  "Plano aberto, palco com a pessoa pequena, multidão, foto de grupo ou retrato antigo só quando não houver close; entre um retrato de anos atrás e uma foto de imprensa recente em close, a recente. " +
+  "Quando a manchete nomeia empresa ou órgão, a capa é quem fala por ela em close (CEO, presidente, ministro) ou a marca legível; cena genérica só quando a manchete não nomeia ninguém. " +
+  "Se nenhuma candidata é close do protagonista, procure um antes de aceitar o plano aberto. ";
+
 export async function abrirFoto(projeto: Project, data: string, material: MaterialDaFoto, tarefas: TarefasStore): Promise<Tarefa> {
   const lista = material.candidatas
     .map((c) => `[${c.indice}] ${c.papel === "cena" ? "CONTEXTO" : "ASSUNTO"} · ${c.fonte} · ${c.credito || "sem crédito"}`)
@@ -152,7 +164,8 @@ export async function abrirFoto(projeto: Project, data: string, material: Materi
         "Se nenhuma serve, NÃO deixe a pauta sem foto: procure você mesmo na web (site ou sala de imprensa da empresa, agência, Wikipedia, Flickr) " +
         "ou com a ferramenta buscar_imagens, confira com ver_imagem, e entregue escolha null com imagem_url (link direto do arquivo), autor e fonte, " +
         "ou com imagem_id de buscar_imagens. Pauta sem foto não vira post. " +
-        "O post sai em Reel vertical (9:16): prefira foto em que o assunto caiba num recorte vertical, e diga em `foco` onde está o rosto ou o assunto (x e y de 0 a 1). " +
+        CAPA_EM_CLOSE +
+        "A capa sai em 3:4 (e em Reel 9:16 se o carrossel não fechar): prefira foto em que o assunto caiba num recorte vertical, e diga em `foco` onde está o rosto ou o assunto (x e y de 0 a 1). " +
         (material.fotosDoCarrossel
           ? `ESTE POST É CARROSSEL: além da foto da capa, entregue em \`extras\` ${material.fotosDoCarrossel} fotos DIFERENTES para os slides, na ordem ` +
             "(outro ângulo, outra pessoa citada, o lugar, o produto, o número em contexto), pelo índice de uma candidata ou com imagem_url, autor e fonte. Slide sem foto sai do carrossel. " +

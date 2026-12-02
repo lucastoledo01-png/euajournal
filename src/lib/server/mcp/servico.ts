@@ -147,6 +147,8 @@ export async function entregar(acesso: AcessoDoMcp, args: { id?: unknown; result
 /**
  * O formato e o foco do post avulso (09/11/2026). Sem `formato`, vale o do
  * plano aprovado; fora do plano, o Reel de foto, que é o padrão desde 30/10.
+ * Desde 02/12/2026 o padrão fora do plano é o carrossel (benchmark do Not
+ * Journal); o carrossel que não fecha cai no Reel de foto em `agendar.ts`.
  */
 async function pedidoDeMontagem(args: Record<string, unknown>, acesso: AcessoDoMcp, client: SupabaseClient): Promise<PedidoDoPost | null> {
   const base = pedidoDePost(args, acesso);
@@ -158,7 +160,7 @@ async function pedidoDeMontagem(args: Record<string, unknown>, acesso: AcessoDoM
   if (args.formato === "reel" || args.formato === "estatico" || args.formato === "carrossel") formato = args.formato;
   else {
     const plano = await planosSupabase(client).doDia(acesso.projeto.id, base.data);
-    formato = postsDoPlano(plano.itens).includes(base.storyId) ? formatoDoPost(plano.itens, base.storyId) : "reel";
+    formato = postsDoPlano(plano.itens).includes(base.storyId) ? formatoDoPost(plano.itens, base.storyId) : "carrossel";
   }
   return { ...base, formato, ...(foco && (foco.x !== undefined || foco.y !== undefined) ? { foco } : {}) };
 }

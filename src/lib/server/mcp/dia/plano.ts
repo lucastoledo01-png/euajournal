@@ -34,7 +34,7 @@ export const ItensDoPlanoSchema = z.object({
   formatos: z
     .record(z.string(), z.enum(FORMATOS_DO_POST))
     .default({})
-    .describe("Para cada storyId de `posts`: \"reel\" (Reel de foto de 10 s) ou \"carrossel\" (notícia em slides com fotos, de 1 a 2 por dia). Imagem estática não sai mais."),
+    .describe("Para cada storyId de `posts`: \"carrossel\" (notícia em slides com fotos). Desde 02/12/2026 todo post de notícia é carrossel; o Reel é só de vídeo de verdade, em `reels`."),
 });
 
 const ESQUEMA = z.toJSONSchema(ItensDoPlanoSchema, { io: "input" }) as Record<string, unknown>;
@@ -156,12 +156,31 @@ export function marcasDaPauta(p: PautaDoPlano): string {
 }
 /*
  * O feed é vídeo e carrossel (10/11/2026, decisão do dono): a imagem estática
- * saiu, e o dia leva de 1 a 2 carrosséis quando há pauta com material para
- * eles. Sem pauta que renda carrossel, o plano diz por quê em
- * `porque.carrossel` e o dia sai só em vídeo.
+ * saiu, e o dia levava de 1 a 2 carrosséis, com o resto em Reel de foto.
+ *
+ * 02/12/2026, depois do benchmark do Not Journal (150 posts: 74% carrossel,
+ * 25% vídeo de verdade, nenhum Reel de foto com música): todo post de notícia
+ * é carrossel, e o Reel fica para o vídeo de verdade, em `reels`. O carrossel
+ * mais curto (capa, um passo e o fechamento) serve à pauta de pouco material,
+ * então não há pauta que exija o Reel de foto. Ele só aparece como rede,
+ * quando o carrossel não fecha (`agendar.ts`).
  */
-export const MAXIMO_DE_CARROSSEIS = 2;
-export const MINIMO_DE_CARROSSEIS = 1;
+export const FORMATO_DO_POST_DE_NOTICIA = "carrossel" as const;
+
+/** Pura: todo post de notícia é carrossel (02/12/2026). Vale no plano e no complemento. */
+export function motivosDeFormato(posts: string[], formatos: Record<string, string>): string[] {
+  const motivos: string[] = [];
+  for (const id of posts) {
+    const f = formatos[id];
+    if (!f) motivos.push(`formatos: falta o formato do post ${id} ("carrossel")`);
+    else if (f !== FORMATO_DO_POST_DE_NOTICIA) {
+      motivos.push(
+        `formatos: ${id} está em "${f}"; todo post de notícia sai em "carrossel" (o carrossel curto, capa, um passo e o fechamento, serve à pauta de pouco material). O Reel é só de vídeo de verdade, em \`reels\``,
+      );
+    }
+  }
+  return motivos;
+}
 
 /*
  * Vídeo primeiro (09/11/2026, pedido do dono): o Reel de vídeo, a fala da
@@ -266,18 +285,8 @@ export function conferirPlano(itens: ItensDoPlano, material: MaterialDoPlano): s
   }
 
   const formatos = itens.formatos ?? {};
-  for (const id of itens.posts) if (!formatos[id]) motivos.push(`formatos: falta o formato do post ${id} ("reel" ou "carrossel")`);
   for (const id of Object.keys(formatos)) if (!itens.posts.includes(id)) motivos.push(`formatos: ${id} não está em posts`);
-  for (const id of itens.posts) {
-    if (formatos[id] === "estatico") motivos.push(`formatos: ${id} está em "estatico"; o perfil não publica mais imagem estática, use "reel" ou "carrossel"`);
-  }
-  const emCarrossel = itens.posts.filter((id) => formatos[id] === "carrossel").length;
-  if (emCarrossel > MAXIMO_DE_CARROSSEIS) motivos.push(`formatos: no máximo ${MAXIMO_DE_CARROSSEIS} carrosséis por dia, o plano tem ${emCarrossel}`);
-  if (itens.posts.length && emCarrossel < MINIMO_DE_CARROSSEIS && (itens.porque?.carrossel ?? "").trim().length < 15) {
-    motivos.push(
-      `formatos: o dia leva de ${MINIMO_DE_CARROSSEIS} a ${MAXIMO_DE_CARROSSEIS} carrosséis, na pauta com mais material (números, quem disse o quê, desdobramento). Se nenhuma pauta rende carrossel, diga por quê em porque.carrossel`,
-    );
-  }
+  motivos.push(...motivosDeFormato(itens.posts, formatos));
   // O vídeo que o plano recusou com motivo (velho, repetido) não conta para o mínimo do dia.
   const videosRecusados = (itens.porque?.reels ?? "").trim().length >= 15;
   const minimoDoDia = minimoDoInstagram(material, videosRecusados ? itens.reels.length : material.reels.length);
@@ -304,8 +313,8 @@ const SYSTEM = [
   "O QUE O PERFIL NÃO QUER (auditoria de 02/12/2026): notícia de empresa americana sem rosto e sem ligação com o Brasil (balanço de varejista, índice de bolsa batendo recorde, investimento de outro país nos EUA, bilheteria) e vídeo de curiosidade sem notícia (bicho, óvni, desfile) ficaram entre 100 e 300 views, contra mais de 2 mil do Brasil nos EUA. Só entram para completar o dia, nunca na frente de uma pauta marcada BRASIL E EUA ou GENTE CONHECIDA.",
   "Prefira NARRATIVAS: a história que está andando e rende capítulo (personagem conhecido, conflito, virada, número que surpreende, decisão com consequência), e não o comunicado frio ou a matéria de serviço. Pauta fria só completa o dia.",
   "Newsletter: as pautas mais fortes do dia, a mais forte primeiro. Matérias do portal: pautas com material para um texto completo e que alguém procuraria no Google. Posts: as mais quentes e visuais, com gente ou marca conhecida no centro. Reels sugeridos (vídeos de terceiros): só vídeo que conte uma notícia, sem humor.",
-  "O INSTAGRAM É VÍDEO E CARROSSEL: imagem estática não sai mais. O dia leva todas as peças da cadência (posts e Reels de vídeo juntos), de 1 a 2 delas em carrossel e o resto em vídeo.",
-  "Formato de cada post, em `formatos`: \"carrossel\" é a notícia em slides (capa, de 1 a 4 passos com foto cada e o fechamento \"Siga @eua.journal\"), para as 1 ou 2 pautas do dia com mais material: números, quem disse o quê, desdobramento, gente conhecida com foto; \"reel\" é o Reel de foto de 10 segundos (foto vertical com zoom lento, chapéu e manchete com destaque em vermelho, trilha), para todo o resto. Sem pauta que renda carrossel, todos em \"reel\" e o motivo em `porque.carrossel`.",
+  "O INSTAGRAM É CARROSSEL E VÍDEO DE VERDADE, como o Not Journal (74% carrossel, o resto vídeo, nenhum Reel de foto com música). O dia leva todas as peças da cadência: os posts de notícia em `posts` e os Reels de vídeo em `reels`.",
+  "Formato de cada post, em `formatos`: SEMPRE \"carrossel\", a notícia em slides (capa com o protagonista em close, de 1 a 4 passos com foto cada e o fechamento \"Siga @eua.journal\"). A pauta de pouco material vira o carrossel curto (capa, um passo e o fechamento). \"reel\" e \"estatico\" são recusados em `posts`: o Reel é só o vídeo de verdade, em `reels`.",
   "SÓ O QUE ESTÁ QUENTE AGORA, de hoje ou de ontem: notícia que requenta fato de dias atrás (mesmo publicada hoje por outro veículo) não entra, vídeo publicado antes de ontem não entra, e nada que já saiu no perfil volta, nem como pauta nem como vídeo. Desdobramento só com fato NOVO de hoje. Sem vídeo novo que sirva, deixe `reels` vazio: não complete com vídeo velho.",
   "VÍDEO PRIMEIRO: os Reels de vídeo (a fala da pessoa, legendada em português) são o formato que mais rende. Havendo vídeo sugerido que conte notícia, ponha em `reels` até 2 por dia, os mais quentes primeiro (CEO, presidente, autoridade falando do assunto do dia). Se nenhum sugerido serve (velho, já saiu no perfil, não conta notícia), leve menos ou nenhum e diga por quê em `porque.reels`.",
   "A HISTÓRIA MAIS QUENTE DO DIA pode sair em dois formatos no Instagram: o carrossel dela em `posts` e um Reel de vídeo sobre ela em `reels` (a fala de quem está no centro da história). É variação, não repetição: cada peça conta um lado.",

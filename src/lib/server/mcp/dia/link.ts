@@ -38,7 +38,7 @@ export function lerPedidoDoLink(args: Record<string, unknown>): PedidoDoLink | {
   const eixo = (EIXOS_DO_LINK as readonly string[]).includes(texto(args.eixo)) ? (texto(args.eixo) as PedidoDoLink["eixo"]) : "outro";
   const pais = args.pais === "Brasil" || args.pais === "outro" ? args.pais : "EUA";
   const atores = Array.isArray(args.atores) ? args.atores.filter((a): a is string => typeof a === "string" && a.trim().length > 1).map((a) => a.trim()).slice(0, 8) : [];
-  const formato = (FORMATOS_DO_POST as readonly string[]).includes(texto(args.formato)) ? (texto(args.formato) as FormatoDoPostDoClaude) : "reel";
+  const formato = (FORMATOS_DO_POST as readonly string[]).includes(texto(args.formato)) ? (texto(args.formato) as FormatoDoPostDoClaude) : "carrossel";
   return { url, titulo: titulo.slice(0, 300), resumo: texto(args.resumo).slice(0, 2000), eixo, pais, atores, formato, cena: texto(args.cena) || titulo };
 }
 

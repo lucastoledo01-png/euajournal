@@ -160,6 +160,7 @@ export const REGRAS_DO_DONO_PARA_A_MANCHETE = `REGRAS DO DONO, que valem sobre q
 3. FALA ENTRE ASPAS CARREGA O ASSUNTO. Fala que só faz sentido com a matéria do lado é proibida: "tal padrão", "isso", "esse acordo", "eles", "ele" dentro das aspas exigem que a manchete nomeie, FORA das aspas, do que se trata. Sem como nomear, corte a fala com reticências ou escolha outra fala conferida.
 4. ${REGRA_DO_MES_COM_ANO}
 5. VARIAÇÃO DIZ O QUE VARIOU. "Sobe", "cai", "avança", "recua", "dispara", "despenca" com percentual ou valor nomeiam a métrica: as ações, o valor de mercado, a avaliação, a receita, o índice. Vale para a manchete e para o lide da legenda.
+6. QUEM, O QUE FEZ, QUANTO. A manchete abre por quem o público brasileiro reconhece (pessoa conhecida, empresa famosa, o governo, o Brasil) e traz o número que o pacote dá. Quando o fato liga o Brasil aos EUA, a ligação aparece na manchete. Nunca invente ligação com o Brasil nem número que o pacote não traz: sem eles, o fato com o sujeito nomeado basta.
 
 Pares reais da fila de 07/10/2026 (o errado foi devolvido pelo dono; o certo foi escrito com o pacote factual da mesma pauta):
   Errado: "Bret Taylor: “É uma espécie de caos até que tal padrão exista”"

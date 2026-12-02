@@ -3117,3 +3117,27 @@ carrossel, só vídeo.
 - **Mais de 5 por dia** é cadência, não código: o painel
   `/admin/<projeto>/cadencia` (volume e horários do Instagram).
 
+
+## O feed volta ao Brasil nos EUA (02/12/2026)
+
+Auditoria do Instagram, 129 posts de 14/10 a 02/12, com os números da Graph
+API: o alcance diário caiu de 8 a 22 mil (4 a 9/11) para menos de 2 mil, e os
+seguidores novos, de 300 a 425 por dia para 0 a 5. A queda foi igual nos três
+formatos, então não era o formato: era a pauta. O Brasil nos EUA (Flávio e
+Eduardo nos EUA, Trump falando do Brasil, Rubio e Lula, dólar) era 52% do
+feed com mediana de 2.266 views; depois de 10/11 virou 9%, e o lugar foi para
+notícia de empresa americana sem rosto, com mediana de 265.
+
+- **A ordem das pautas no MCP soma o Brasil e a gente conhecida ao calor**
+  (`interesseDoPublico`, `pesoDaPauta`, em `mcp/dia/plano.ts`): veículos
+  valem até 6, o Brasil 4 e a gente conhecida 2. Contar veículos sozinho
+  favorecia a notícia de mercado americano, que todo veículo dá. O plano e o
+  complemento recebem as marcas BRASIL e GENTE CONHECIDA e a lista do que o
+  perfil não quer.
+- **Manchete: quem, o que fez, quanto** (regra 6 do dono em
+  `social/manchete.ts`), sem inventar ligação com o Brasil nem número.
+- **O Instagram publica todos os dias**: `cadencia.instagram.dias` passou de
+  terça a sexta para domingo a sábado. O Not Journal publica de 6 a 7 por dia,
+  todo dia.
+- **O Not Journal agora é `@thenotjournal`** (386 mil seguidores em 02/12). O
+  `@notjournal.ai` não existe mais; `settings.reels.perfis_ig` foi corrigido.

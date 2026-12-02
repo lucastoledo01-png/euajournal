@@ -1,7 +1,7 @@
 import { z } from "zod";
 import type { Project } from "@/lib/server/projects";
 import type { Tarefa, TarefasStore } from "../tarefas-store";
-import { MAXIMO_DE_CARROSSEIS, blocoDoPerfil, linhaDoReel, type MaterialDoPlano, type PautaDoPlano } from "./plano";
+import { MAXIMO_DE_CARROSSEIS, blocoDoPerfil, linhaDoReel, marcasDaPauta, type MaterialDoPlano, type PautaDoPlano } from "./plano";
 import { FORMATOS_DO_POST, postsDoPlano, type ItensDoPlano, type PlanoDoDia, type PlanosStore } from "./plano-store";
 
 /**
@@ -101,7 +101,8 @@ export function itensComComplemento(itens: ItensDoPlano, c: Complemento): ItensD
 
 const SYSTEM = [
   "Você é o editor-chefe do eua.journal. O plano do dia já foi aprovado e produzido, e o Instagram ficou abaixo do alvo: algumas peças foram reprovadas, canceladas ou não fecharam.",
-  "Escolha MAIS pautas para completar o dia, das listadas, com os mesmos critérios do plano: o que está mais QUENTE (mais veículos contando o mesmo fato), narrativas com gente ou marca conhecida no centro, variedade de editorias, nada de imigração.",
+  "Escolha MAIS pautas para completar o dia, das listadas, com os mesmos critérios do plano, nesta ordem: o Brasil nos EUA (marcado BRASIL), gente conhecida do público brasileiro no centro (marcado GENTE CONHECIDA), o que está QUENTE (mais veículos contando o mesmo fato), utilidade que dá vontade de mandar para alguém. Variedade de editorias, nada de imigração.",
+  "Notícia de empresa americana sem rosto e sem ligação com o Brasil, e vídeo de curiosidade sem notícia, só entram se não houver nada marcado BRASIL ou GENTE CONHECIDA (auditoria de 02/12/2026: 100 a 300 views, contra mais de 2 mil).",
   "Não repita assunto que o dia já tem (a lista JÁ NO DIA): a mesma história por outra fonte não conta como pauta nova.",
   "Havendo vídeo sugerido que conte notícia, um Reel de vídeo em `reels` vale como uma das peças.",
   "Cada post escolhido vira também matéria do blog e entra na newsletter, se ainda couber: escolha pauta com material para isso.",
@@ -111,7 +112,7 @@ const SYSTEM = [
 
 function userDoComplemento(m: MaterialDoComplemento, noDia: Array<{ id: string; titulo: string }>): string {
   const pautas = m.pautas
-    .map((p) => `- ${p.storyId} | ${p.titulo} | ${p.fonte ?? "?"} | ${p.eixo ?? "?"}/${p.pais ?? "?"} | relevância ${p.relevancia ?? "?"} | ${p.veiculos} veículo(s)${p.quente ? " | QUENTE" : ""}\n  ${p.resumo}`)
+    .map((p) => `- ${p.storyId} | ${p.titulo} | ${p.fonte ?? "?"} | ${p.eixo ?? "?"}/${p.pais ?? "?"} | relevância ${p.relevancia ?? "?"} | ${p.veiculos} veículo(s)${marcasDaPauta(p)}\n  ${p.resumo}`)
     .join("\n");
   const reels = m.reels.map(linhaDoReel).join("\n");
   return [

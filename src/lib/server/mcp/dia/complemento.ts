@@ -101,8 +101,8 @@ export function itensComComplemento(itens: ItensDoPlano, c: Complemento): ItensD
 
 const SYSTEM = [
   "Você é o editor-chefe do eua.journal. O plano do dia já foi aprovado e produzido, e o Instagram ficou abaixo do alvo: algumas peças foram reprovadas, canceladas ou não fecharam.",
-  "Escolha MAIS pautas para completar o dia, das listadas, com os mesmos critérios do plano, nesta ordem: o Brasil nos EUA (marcado BRASIL), gente conhecida do público brasileiro no centro (marcado GENTE CONHECIDA), o que está QUENTE (mais veículos contando o mesmo fato), utilidade que dá vontade de mandar para alguém. Variedade de editorias, nada de imigração.",
-  "Notícia de empresa americana sem rosto e sem ligação com o Brasil, e vídeo de curiosidade sem notícia, só entram se não houver nada marcado BRASIL ou GENTE CONHECIDA (auditoria de 02/12/2026: 100 a 300 views, contra mais de 2 mil).",
+  "Escolha MAIS pautas para completar o dia, das listadas, com os mesmos critérios do plano, nesta ordem: o Brasil ligado aos EUA (marcado BRASIL E EUA), gente conhecida do público brasileiro no centro (marcado GENTE CONHECIDA), o que está QUENTE (mais veículos contando o mesmo fato), utilidade que dá vontade de mandar para alguém. Variedade de editorias, nada de imigração.",
+  "Notícia de empresa americana sem rosto e sem ligação com o Brasil, e vídeo de curiosidade sem notícia, só entram se não houver nada marcado BRASIL E EUA ou GENTE CONHECIDA (auditoria de 02/12/2026: 100 a 300 views, contra mais de 2 mil). O perfil é um jornal dos EUA: notícia só do Brasil não entra, e a marca SÓ BRASIL pede que você confira no resumo se o fato envolve os EUA.",
   "Não repita assunto que o dia já tem (a lista JÁ NO DIA): a mesma história por outra fonte não conta como pauta nova.",
   "Havendo vídeo sugerido que conte notícia, um Reel de vídeo em `reels` vale como uma das peças.",
   "Cada post escolhido vira também matéria do blog e entra na newsletter, se ainda couber: escolha pauta com material para isso.",

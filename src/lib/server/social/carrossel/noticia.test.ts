@@ -98,7 +98,8 @@ describe("a decisão de formato da notícia", () => {
 describe("as estruturas da notícia", () => {
   it("o convite de assinatura existe mesmo sem CTA de keyword", () => {
     expect(fechamentoObrigatorio("noticia")).toBe(true);
-    expect(fechamentoObrigatorio("explainer")).toBe(false);
+    // 02/12/2026: todo carrossel fecha com a arte da newsletter.
+    expect(fechamentoObrigatorio("explainer")).toBe(true);
     const curta = papeisPara("noticia_curta", 3, false);
     expect(curta.map((p) => p.tipo)).toEqual(["cover", "content", "cta"]);
     const longa = papeisPara("noticia", 6, false);
@@ -291,16 +292,14 @@ describe("os desenhos novos", () => {
 
   it("o convite chama para seguir o perfil, e não pede comentário sem palavra escutada", () => {
     const sem = SLIDE_VARIANTS.cta.cta_assinatura.render(slide({ type: "cta" }), ctx()).body;
-    expect(sem).toContain("Siga<em>@eua.journal</em>");
-    // Desenho aprovado pelo dono: chamada no centro, sem botão.
-    expect(sem).not.toContain("Siga o perfil");
-    expect(sem).not.toContain("js-fundo");
-    expect(sem).not.toContain("newsletter");
-    expect(sem).not.toContain("Comente");
+    // 02/12/2026: o convite é sempre a arte da newsletter do dono, a mesma
+    // com ou sem foto e palavra; o "Siga @eua.journal" saiu.
+    expect(sem).toContain("cta-newsletter-carrossel.png");
+    expect(sem).not.toContain("Siga");
     const comFoto = SLIDE_VARIANTS.cta.cta_assinatura.render(slide({ type: "cta", bg_image_url: "data:image/png;base64,AAA" }), ctx()).body;
-    expect(comFoto).toContain('class="js-fundo"');
     const com = SLIDE_VARIANTS.cta.cta_assinatura.render(slide({ type: "cta", highlight_text: "news" }), ctx()).body;
-    expect(com).toContain("Comente NEWS e receba o link");
+    expect(comFoto).toBe(sem);
+    expect(com).toBe(sem);
     expect(com).not.toMatch(/\u2014/);
   });
 });

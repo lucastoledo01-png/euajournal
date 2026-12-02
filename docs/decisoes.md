@@ -3165,3 +3165,26 @@ nossa; a diferença é o formato e a foto.
   régua: o Claude que escolhe a foto é quem olha o enquadramento.
 - Plano gravado antes desta data sem `formatos` continua saindo em Reel de foto
   (`formatoDoPost`), para não mudar o dia já aprovado.
+
+## REGRA: todo carrossel fecha com a arte da newsletter (02/12/2026)
+
+Obrigatório, nas palavras do dono: "regra pra não se perder nunca". O último
+slide de TODO carrossel é a arte do envelope que o dono entregou ("Assine
+grátis a newsletter.", "eua. Os Estados Unidos no seu e-mail.", "Comente NEWS"),
+em `public/marca/cta-newsletter-carrossel.png` (`MARCA.ctaCarrossel`),
+encaixada em 1080x1440 com recorte de 36 px dos lados.
+
+- A variante `cta_assinatura` desenha só a arte, inteira, sem nada por cima:
+  foto, palavra e CTA da copy não mudam o desenho. Isto substitui o "Siga
+  @eua.journal" de 09/11/2026.
+- `fechamentoObrigatorio` vale para TODA estrutura: o fechamento existe com ou
+  sem automação escutando, e o tipo `cta` de qualquer carrossel usa a mesma
+  variante.
+- O carrossel feito à mão (`_agendar-carrossel-manual.ts`) acrescenta a arte
+  como último slide sozinho; a pasta traz só a capa e o miolo.
+- "Comente NEWS" funciona porque a automação do OpenReply escuta a palavra em
+  todos os posts e coleta e-mail, nome e telefone no Direct (OpenReply,
+  `lib/lead-capture`, desde 02/12/2026). Trocar a palavra da automação exige
+  trocar a arte.
+- Há teste que quebra se o desenho voltar a depender do slide ou se a arte
+  sair do fechamento.

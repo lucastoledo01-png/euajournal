@@ -720,27 +720,22 @@ ${bolha ? bolhaDoMiolo(bolha, slide.inset_position) : ""}
  * divórcio de Jensen Huang: a foto da capa desfocada ao fundo, "Siga
  * @eua.journal" e a tagline no CENTRO, sem botão e sem avatar. Sem foto, o
  * fundo é preto. A linha do comentário só aparece com palavra escutada.
+ *
+ * REGRA DO DONO, 02/12/2026, obrigatória em todo carrossel: o último slide é
+ * a arte do envelope ("Assine grátis a newsletter." e "Comente NEWS"),
+ * `MARCA.ctaCarrossel`, inteira e sem nada por cima. Nada do que o slide traz
+ * (foto, palavra, CTA da copy) muda o desenho: o comentário NEWS é o que abre
+ * a coleta de e-mail no Direct, e o convite é sempre o mesmo. O desenho de
+ * "Siga @eua.journal" acima fica só como histórico.
  */
 const ctaAssinatura: SlideVariant = {
   key: "cta_assinatura",
-  label: "Notícia: convite para seguir o perfil",
-  render: (slide): VariantOutput => {
-    const palavra = (slide.highlight_text ?? "").trim().toUpperCase();
-    const foto = (slide.bg_image_url ?? "").trim();
-    return {
-      full: true,
-      onDark: true,
-      body: `
-<div class="ja-fundo"></div>
-${foto ? `<img class="js-fundo" src="${esc(foto)}" alt="" />` : ""}
-<img class="j-marca" src="${esc(MARCA.logoInstagramEscuro)}" alt="" />
-<div class="js-centro">
-  <div class="js-titulo">Siga<em>${esc(MARCA.instagramHandle)}</em></div>
-  <div class="js-apoio">${esc(MARCA.tagline)}</div>
-  ${palavra ? `<div class="js-palavra">Comente ${esc(palavra)} e receba o link</div>` : ""}
-</div>`,
-    };
-  },
+  label: "Carrossel: convite da newsletter (Comente NEWS)",
+  render: (): VariantOutput => ({
+    full: true,
+    onDark: false,
+    body: `<img src="${esc(MARCA.ctaCarrossel)}" alt="Assine grátis a newsletter. Comente NEWS." style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:5" />`,
+  }),
 };
 
 const coverBrandCard: SlideVariant = {

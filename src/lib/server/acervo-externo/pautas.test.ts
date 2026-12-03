@@ -2,7 +2,7 @@ import { mkdtemp, readFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { registrarConsultasDoPlano } from "./pautas";
 
 /** Só o que `pautasComTermo` lê: news_candidates filtrado por story_id. */
@@ -41,6 +41,27 @@ describe("o plano aprovado vira termos no queries.txt", () => {
 
   it("sem ACERVO_PATH não lê o banco nem escreve", async () => {
     const r = await registrarConsultasDoPlano(clienteCom([], "não devia ler"), "p", { posts: ["x"] }, {});
-    expect(r).toEqual({ ok: false, motivo: "ACERVO_PATH não configurado" });
+    expect(r).toEqual({ ok: false, motivo: "ACERVO_PATH e ACERVO_WORKER_URL não configurados" });
+  });
+
+  it("com o Acervo Worker, as pautas aprovadas vão para a fila do coletor (nível 1)", async () => {
+    const pedidos: Array<{ url: string; corpo: unknown }> = [];
+    vi.stubGlobal("fetch", async (url: string, init: RequestInit) => {
+      pedidos.push({ url, corpo: JSON.parse(String(init.body)) });
+      return new Response(JSON.stringify({ ok: true, novos: 1 }), { status: 200 });
+    });
+    const client = clienteCom([{ story_id: "huang", title: "CEO da Nvidia depõe", actors: ["Jensen Huang", "Nvidia"] }]);
+    const r = await registrarConsultasDoPlano(client, "p", { posts: ["huang"] }, { ACERVO_WORKER_URL: "http://worker", ACERVO_API_TOKEN: "t" });
+    expect(r).toMatchObject({ ok: true, acrescentados: ["Jensen Huang Nvidia"] });
+    expect(pedidos).toEqual([{ url: "http://worker/fila", corpo: { termos: [{ termo: "Jensen Huang Nvidia", story_id: "huang" }] } }]);
+  });
+
+  it("fila do worker fora do ar não derruba a aprovação", async () => {
+    vi.stubGlobal("fetch", async () => new Response("x", { status: 502 }));
+    const client = clienteCom([{ story_id: "huang", title: "t", actors: ["Jensen Huang"] }]);
+    const r = await registrarConsultasDoPlano(client, "p", { posts: ["huang"] }, { ACERVO_WORKER_URL: "http://worker", ACERVO_API_TOKEN: "t" });
+    expect(r).toMatchObject({ ok: false });
   });
 });
+
+afterEach(() => vi.unstubAllGlobals());

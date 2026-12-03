@@ -141,6 +141,9 @@ export type MaterialDaFoto = {
   assets: AssetVisual[];
   /** O post desta pauta é carrossel: quantas fotos de slide pedir além da capa. */
   fotosDoCarrossel?: number;
+  /** Os quatro níveis da foto (03/12/2026): o termo do acervo e o estado de cada nível, já em texto. */
+  termoDoAcervo?: string;
+  niveis?: string;
 };
 
 /*
@@ -169,12 +172,13 @@ export async function abrirFoto(projeto: Project, data: string, material: Materi
       user:
         `MANCHETE: ${material.titulo}\nRESUMO: ${material.resumo}\nEDITORIA: ${material.categoria}\n\n` +
         `As fotos candidatas vêm como imagens, na ordem dos índices:\n${lista}\n\n` +
+        (material.niveis ?? "") +
         (material.candidatas.length
           ? "Escolha UMA que sustenta a manchete pelo critério acima (foto de CONTEXTO só precisa ambientar o assunto). "
           : "A busca automática não achou candidata. ") +
         "Se nenhuma serve, NÃO deixe a pauta sem foto: procure você mesmo na web (site ou sala de imprensa da empresa, agência, Wikipedia, Flickr) " +
         "ou com a ferramenta buscar_imagens, confira com ver_imagem, e entregue escolha null com imagem_url (link direto do arquivo), autor e fonte, " +
-        "ou com imagem_id de buscar_imagens. Pauta sem foto não vira post. " +
+        "ou com imagem_id de buscar_imagens ou de fotos_do_acervo. Pauta sem foto não vira post. " +
         CAPA_EM_CLOSE +
         "A capa sai em 3:4 (e em Reel 9:16 se o carrossel não fechar): prefira foto em que o assunto caiba num recorte vertical, e diga em `foco` onde está o rosto ou o assunto (x e y de 0 a 1). " +
         (material.fotosDoCarrossel

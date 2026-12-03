@@ -34,3 +34,18 @@ describe("candidatasDaFoto com o Acervo Worker", () => {
     }
   });
 });
+
+describe("o id da foto do acervo (w:)", () => {
+  it("volta como asset com o crédito da agência, e id adulterado é recusado", async () => {
+    process.env.NEXT_PUBLIC_SITE_URL = "https://euajournal.com";
+    process.env.CRON_SECRET = process.env.CRON_SECRET || "segredo-de-teste";
+    const { idDoWorker, assetDoId } = await import("../imagem");
+    const id = idDoWorker(
+      { hash_url: "0123456789abcdef", url_materia: "https://www.reuters.com/x", credito: "REUTERS/Fulano", largura: 4000, altura: 3000, pauta: "Jensen Huang", data_coleta: "2026-12-03" },
+      "Jensen Huang",
+    );
+    const lido = assetDoId(id);
+    expect(lido).toMatchObject({ tipo: "banco", asset: { imageUrl: "https://euajournal.com/api/acervo-worker/imagem/0123456789abcdef", attribution: "REUTERS/Fulano", source: "acervo_worker" } });
+    expect(assetDoId(id.slice(0, -2) + "xx")).toBeNull();
+  });
+});

@@ -3214,3 +3214,24 @@ web. O código está em `src/lib/server/acervo-externo/`.
 - **Nunca segura a aprovação.** Sem `ACERVO_PATH`, é no-op. Com falha, o plano
   continua aprovado e o motivo vai para `platform_events`
   (`acervo_externo_falhou`).
+
+## Os quatro níveis da foto, e quem desce é o Claude (03/12/2026)
+
+Decisão do dono: a foto da pauta tem quatro níveis, nesta ordem.
+
+1. **O coletor no computador** de quem produz o dia. A aprovação do plano põe
+   as pautas na fila do Acervo Worker (`POST /fila`, pelo mesmo termo de
+   `termoDaPauta`); o coletor lê a fila em `/api/admin/acervo-worker/fila`,
+   relata cada pauta em `/fila/estado` (`coletando`, `ok`, `sem_resultado`,
+   `captcha`, `bloqueado`, `erro`) e sobe as fotos por `/enviar`. Ler a fila é
+   o sinal de vida: sem sinal há mais de 120 s, o coletor conta como offline.
+2. **O banco** do worker, exato e de reserva.
+3. **O Apify**, pago e raro, chamado na hora. O laço automático do worker só
+   roda com `APIFY_AUTOMATICO=1`.
+4. **Commons, bancos oficiais e web**, pelo caminho de sempre.
+
+**Quem decide a descida é o Claude, e não um prazo.** A tarefa `escolher_foto`
+traz o estado dos quatro níveis em texto e a regra; a ferramenta
+`fotos_do_acervo` (`estado`, `banco`, `apify`) relê e busca, e a foto volta
+com um id `w:` assinado que a entrega aceita em `imagem_id`. O contrato do
+coletor está no README do repositório do worker.

@@ -6,7 +6,7 @@ import { aguardar, complementarODia, fazerODia, pautaDoLink } from "./dia/servic
 import { getSupabaseAdminClient } from "@/lib/server/supabase-admin";
 import type { Resposta } from "./servico";
 import type { AcessoDoMcp } from "./tokens";
-import { buscarImagens, imagensDaPagina, trocarImagem, verImagem } from "./imagem";
+import { buscarImagens, fotosDoAcervo, imagensDaPagina, trocarImagem, verImagem } from "./imagem";
 
 /**
  * O MCP online (27/10/2026): o caminho do produto.
@@ -40,6 +40,7 @@ const CHAMADAS: Record<NomeDaFerramenta, (acesso: AcessoDoMcp, args: Record<stri
   complementar_o_dia: (a, args) => complementarODia(a, args, getSupabaseAdminClient()),
   pauta_do_link: (a, args) => pautaDoLink(a, args, getSupabaseAdminClient()),
   buscar_imagens: (a, args) => buscarImagens(a, args),
+  fotos_do_acervo: (a, args) => fotosDoAcervo(a, args),
   ver_imagem: (a, args) => verImagem(a, args),
   imagens_da_pagina: (a, args) => imagensDaPagina(a, args),
   trocar_imagem: (a, args) => trocarImagem(a, args),

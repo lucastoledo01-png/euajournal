@@ -17,6 +17,8 @@ import { gravarMateriaDoClaude, iniciarArtigo, type DepsDoArtigo } from "../arti
 import { avancarNewsletter, gravarNewsletterDoClaude, type DepsDaNewsletter } from "../newsletter/fluxo";
 import type { DepsDoDiretor } from "./diretor";
 import { abrirFoto, candidatasDaFoto } from "./fotos";
+import { termoDaPauta } from "@/lib/server/acervo-externo/consultas";
+import { niveisDoWorker, textoDosNiveis, workerConfigurado } from "@/lib/server/acervo-externo/worker";
 import { abrirPacote } from "./pacotes";
 import { abrirComplemento as abrirTarefaDoComplemento, type MaterialDoComplemento } from "./complemento";
 import { abrirPlano, interesseDoPublico, ordemDasPautas, pautaDoPlano, pesoDaPauta, reelsDoPlano, veiculosLexicos, volumesDoProjeto, type MaterialDoPlano } from "./plano";
@@ -317,6 +319,9 @@ export function depsDoDiretor(client: SupabaseClient): DepsDoDiretor {
         { consulta: cena?.consulta ?? "", objeto: cena?.objeto ?? "", falhou: !cena, motivo: cena ? "cena do Claude, no plano" : "sem cena no plano", custoUsd: 0 },
         { env: process.env, client, bancosOficiais: true },
       );
+      // Os quatro níveis (03/12/2026): o Claude lê o estado e decide a descida.
+      const termoDoAcervo = termoDaPauta({ storyId: c.storyId, atores: (c.classificacao?.atores ?? []).map(String), cena: cena?.consulta });
+      const niveis = termoDoAcervo && workerConfigurado() ? textoDosNiveis(termoDoAcervo, await niveisDoWorker(termoDoAcervo)) : "";
       // Sem candidata, a tarefa abre assim mesmo: o Claude acha a foto na web (06/11/2026).
       return abrirFoto(
         projeto,
@@ -328,6 +333,7 @@ export function depsDoDiretor(client: SupabaseClient): DepsDoDiretor {
           categoria: String(c.classificacao?.eixo ?? ""),
           candidatas: lista.map(({ asset: _a, ...resto }) => resto),
           assets: lista.map((x) => x.asset),
+          ...(niveis ? { termoDoAcervo, niveis } : {}),
           // O post em carrossel pede as fotos dos slides junto com a da capa (09/11/2026).
           ...(postsDoPlano(plano.itens).includes(c.storyId) && formatoDoPost(plano.itens, c.storyId) === "carrossel" ? { fotosDoCarrossel: 4 } : {}),
         },

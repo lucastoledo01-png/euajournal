@@ -4,6 +4,7 @@ import type { CenaDaPauta } from "@/lib/server/visual/cena-da-pauta";
 import { SISTEMA_DA_CONFERENCIA, paraConferir } from "@/lib/server/visual/conferencia-visual";
 import { resolveVisualAsset, type Conferente, type OpcoesDeResolucao, type PautaParaImagem } from "@/lib/server/visual/resolver";
 import type { AssetVisual, ResultadoVisual } from "@/lib/server/visual/tipos";
+import { imagemDoWorker } from "@/lib/server/visual/acervo/worker-remoto";
 import type { Tarefa, TarefasStore } from "../tarefas-store";
 
 /**
@@ -57,8 +58,18 @@ export async function candidatasDaFoto(
   cena: CenaDaPauta,
   opcoes: Omit<OpcoesDeResolucao, "conferenciaVisual" | "cenaPronta" | "somenteLeitura">,
   resolver: typeof resolveVisualAsset = resolveVisualAsset,
+  doWorker: typeof imagemDoWorker = imagemDoWorker,
 ): Promise<CandidataDeFoto[]> {
   const { conferente, anotadas } = conferenteQueAnota();
+  /*
+   * O Acervo Worker (fotos da Reuters) entra como PRIMEIRA candidata
+   * (03/12/2026). O motor claude_mcp nunca passava por `imagemDaPauta`, onde o
+   * worker foi ligado no PR #184, então a foto da Reuters não chegava ao
+   * Claude. A trava é a mesma de lá: sem ACERVO_WORKER_LICENSE_APPROVED=true o
+   * worker devolve null e a lista é a de antes. Falha do worker também é null.
+   */
+  const doAcervo = await doWorker(pauta, opcoes).catch(() => null);
+  if (doAcervo?.asset?.imageUrl) anotadas.push({ asset: doAcervo.asset, papel: "acervo_worker" });
   await resolver(pauta, { ...opcoes, conferenciaVisual: conferente, cenaPronta: cena, somenteLeitura: true });
   return anotadas.slice(0, MAXIMO_DE_CANDIDATAS).map(({ asset, papel }, i) => ({
     indice: i,

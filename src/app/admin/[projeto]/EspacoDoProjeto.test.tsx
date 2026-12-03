@@ -119,7 +119,7 @@ describe("área do projeto", () => {
         "href",
         "/admin/desbuguei/perfis-de-referencia",
       );
-      expect(nav.getByRole("link", { name: "Acervo de imagens" })).toHaveAttribute("href", "/admin/desbuguei/acervo");
+      expect(nav.getByRole("link", { name: "Acervo" })).toHaveAttribute("href", "/admin/desbuguei/acervo-worker");
       expect(nav.getByRole("link", { name: "Autores" })).toHaveAttribute("href", "/admin/desbuguei/autores");
     }
   });

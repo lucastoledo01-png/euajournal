@@ -35,6 +35,7 @@ export const NOMES_DAS_FERRAMENTAS = [
   "complementar_o_dia",
   "pauta_do_link",
   "buscar_imagens",
+  "fotos_do_acervo",
   "ver_imagem",
   "imagens_da_pagina",
   "trocar_imagem",
@@ -424,6 +425,24 @@ export function criarServidorMcp(backend: Backend, versao = "0.4.0"): McpServer 
       annotations: { readOnlyHint: true },
     },
     ({ consulta, fonte, quantas }) => chamar("buscar_imagens", { consulta, fonte, quantas }),
+  );
+
+  servidor.registerTool(
+    "fotos_do_acervo",
+    {
+      title: "Fotos do acervo (níveis 1 a 3)",
+      description:
+        "Os níveis da foto da pauta, em ordem: 1 o coletor no computador de quem produz o dia, 2 o banco de fotos (Reuters), 3 o Apify (pago). " +
+        "nivel \"estado\" relê o coletor, o banco e o Apify; \"banco\" devolve as fotos do banco; \"apify\" busca agora no Apify (pago: só quando o banco falhou, uma vez por pauta). " +
+        "O Apify leva de 30 s a alguns minutos: se a chamada esgotar o tempo, as fotos continuam chegando ao banco; releia com nivel \"banco\". " +
+        "Você decide a descida pelo estado, sem esperar prazo. A foto volta com id: entregue com imagem_id (escolher_foto, extras ou trocar_imagem). Nada serve: nível 4, buscar_imagens e a web.",
+      inputSchema: {
+        termo: z.string().min(2).describe("O termo de busca da pauta, como a tarefa da foto mostra (o nome de quem está na pauta)."),
+        nivel: z.enum(["estado", "banco", "apify"]).optional().describe("Padrão: estado."),
+        quantas: z.number().int().min(1).max(6).optional(),
+      },
+    },
+    ({ termo, nivel, quantas }) => chamar("fotos_do_acervo", { termo, nivel, quantas }),
   );
 
   servidor.registerTool(

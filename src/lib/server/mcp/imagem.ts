@@ -1,3 +1,5 @@
+import { assetDoRegistro } from "@/lib/server/visual/acervo/worker-remoto";
+import { apifyNoWorker, bancoDoWorker, niveisDoWorker, registroPublicavel, textoDosNiveis, workerConfigurado, type RegistroDoWorker } from "@/lib/server/acervo-externo/worker";
 import { createHmac, timingSafeEqual } from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { creditoDoAsset, htmlDoCredito, legendaNeutra } from "@/lib/credito-da-capa";
@@ -65,7 +67,32 @@ export function idDoBanco(asset: AssetVisual): string {
   return `b:${corpo}.${assinar(corpo)}`;
 }
 
+/** O id da foto do Acervo Worker (03/12/2026): o registro assinado, como no banco. */
+export function idDoWorker(r: RegistroDoWorker, termo: string): string {
+  const corpo = Buffer.from(
+    JSON.stringify({ h: r.hash_url, u: r.url_materia, c: r.credito ?? "", w: r.largura, a: r.altura, p: r.pauta, t: termo, d: r.data_coleta }),
+  ).toString("base64url");
+  return `w:${corpo}.${assinar(corpo)}`;
+}
+
 export function assetDoId(id: string): { tipo: "commons"; arquivo: string } | { tipo: "banco"; asset: AssetVisual } | null {
+  if (id.startsWith("w:")) {
+    const [corpo, assinatura] = id.slice(2).split(".");
+    if (!corpo || !assinatura) return null;
+    const esperada = Buffer.from(assinar(corpo));
+    const recebida = Buffer.from(assinatura);
+    if (esperada.length !== recebida.length || !timingSafeEqual(esperada, recebida)) return null;
+    try {
+      const d = JSON.parse(Buffer.from(corpo, "base64url").toString()) as Record<string, string | number>;
+      const asset = assetDoRegistro(
+        { hash_url: String(d.h), url_materia: String(d.u), credito: String(d.c), largura: Number(d.w), altura: Number(d.a), pauta: String(d.p), data_coleta: String(d.d) },
+        String(d.t),
+      );
+      return asset ? { tipo: "banco", asset } : null;
+    } catch {
+      return null;
+    }
+  }
   if (id.startsWith("c:")) {
     const arquivo = id.slice(2).trim();
     return arquivo ? { tipo: "commons", arquivo } : null;
@@ -462,7 +489,7 @@ export function fotoIndicadaPeloClaude(projectId: string) {
 
 async function assetEscolhido(id: string): Promise<AssetVisual | string> {
   const lido = assetDoId(id);
-  if (!lido) return "id de imagem inválido: use um id que buscar_imagens devolveu, sem alterar";
+  if (!lido) return "id de imagem inválido: use um id que buscar_imagens ou fotos_do_acervo devolveu, sem alterar";
   if (lido.tipo === "banco") return lido.asset;
   const c = await arquivoDoCommons(lido.arquivo, { tempoLimiteMs: 15_000 });
   if (!c) return `o arquivo "${lido.arquivo}" não foi encontrado no Commons`;
@@ -609,5 +636,86 @@ export async function trocarImagem(
     fila: desfecho.filaAtualizada ? "continua aguardando a aprovação do dono, com a versão nova" : desfecho.motivo,
     painel: linkDoPainel(acesso.projeto.slug),
     imagens: img ? [img] : [],
+  };
+}
+
+/**
+ * `fotos_do_acervo` (03/12/2026): os níveis 1 a 3 da foto, pelo Claude.
+ *
+ * `estado` relê o coletor, o banco e o Apify; `banco` devolve as fotos do
+ * catálogo do worker; `apify` chama o Apify agora (pago) e devolve o que ele
+ * trouxe. A foto volta com um id `w:` assinado, que a entrega de
+ * `escolher_foto` e `trocar_imagem` aceitam em `imagem_id`.
+ */
+async function previaDoWorker(hash: string): Promise<Imagem | null> {
+  const base = process.env.ACERVO_WORKER_URL?.replace(/\/$/, "");
+  const token = process.env.ACERVO_API_TOKEN;
+  if (!base || !token || !/^[a-f0-9]{16}$/.test(hash)) return null;
+  try {
+    const r = await fetch(`${base}/thumbs/${hash}`, { headers: { Authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(10_000), cache: "no-store" });
+    if (!r.ok) return null;
+    return { mime: "image/jpeg", base64: Buffer.from(await r.arrayBuffer()).toString("base64") };
+  } catch {
+    return null;
+  }
+}
+
+export async function fotosDoAcervo(
+  _acesso: AcessoDoMcp,
+  args: { termo?: unknown; nivel?: unknown; quantas?: unknown },
+): Promise<Resposta> {
+  const termo = typeof args.termo === "string" ? args.termo.replace(/\s+/g, " ").trim() : "";
+  if (termo.length < 2 || termo.length > 120) return recusa(400, "informe o termo: o mesmo da tarefa da foto (o nome de quem está na pauta)");
+  const nivel = args.nivel === "banco" || args.nivel === "apify" ? args.nivel : "estado";
+  const quantas = Math.min(6, Math.max(1, Number(args.quantas ?? 4) || 4));
+  if (!workerConfigurado()) return recusa(503, "o Acervo Worker não está configurado neste serviço; siga pelo nível 4 (buscar_imagens, web)");
+
+  if (nivel === "estado") {
+    const estado = await niveisDoWorker(termo);
+    return { ok: true, termo, nivel, estado, leitura: textoDosNiveis(termo, estado) };
+  }
+
+  const r = nivel === "banco" ? await bancoDoWorker(termo) : await apifyNoWorker(termo, quantas);
+  if (!r.ok) {
+    return {
+      ok: true,
+      termo,
+      nivel,
+      candidatas: [],
+      falhou: r.motivo,
+      orientacao: nivel === "banco" ? "O banco falhou: desça para o Apify (nivel \"apify\") ou para o nível 4." : "O Apify falhou: desça para o nível 4 (buscar_imagens, web).",
+    };
+  }
+  const registros = r.imagens.filter(registroPublicavel).slice(0, quantas);
+  const imagens: Imagem[] = [];
+  const lista = [];
+  for (const reg of registros) {
+    const img = await previaDoWorker(reg.hash_url);
+    if (!img) continue;
+    imagens.push(img);
+    lista.push({
+      indice: lista.length,
+      id: idDoWorker(reg, termo),
+      fonte: "Reuters (acervo)",
+      autor: reg.credito ?? "Reuters",
+      pagina: reg.url_materia,
+      legenda: (reg.legenda_completa ?? "").slice(0, 240),
+      data: reg.data_coleta,
+      tamanho: `${reg.largura}x${reg.altura}`,
+    });
+  }
+  return {
+    ok: true,
+    termo,
+    nivel,
+    ...("reserva" in r && r.reserva ? { reserva: true } : {}),
+    ...("gastoHoje" in r ? { apify: { gastoHoje: r.gastoHoje, teto: r.teto } } : {}),
+    candidatas: lista,
+    orientacao: lista.length
+      ? "As imagens anexadas seguem a ordem dos índices. Confira pela legenda e pela imagem que é a pessoa ou o assunto da manchete, e entregue com imagem_id."
+      : nivel === "banco"
+        ? "O banco não tem foto que sirva: desça para o Apify (nivel \"apify\") ou para o nível 4."
+        : "O Apify não trouxe foto que sirva: desça para o nível 4 (buscar_imagens, web).",
+    imagens,
   };
 }

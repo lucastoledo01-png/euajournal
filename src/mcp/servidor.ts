@@ -29,6 +29,7 @@ const ROTAS: Record<NomeDaFerramenta, { caminho: string; metodo: "GET" | "POST" 
   complementar_o_dia: { caminho: "dia/complementar", metodo: "POST" },
   pauta_do_link: { caminho: "dia/link", metodo: "POST" },
   buscar_imagens: { caminho: "imagem/buscar", metodo: "POST" },
+  fotos_do_acervo: { caminho: "imagem/acervo", metodo: "POST" },
   ver_imagem: { caminho: "imagem/ver", metodo: "POST" },
   imagens_da_pagina: { caminho: "imagem/pagina", metodo: "POST" },
   trocar_imagem: { caminho: "imagem/trocar", metodo: "POST" },

@@ -1,11 +1,26 @@
 import type { PautaParaImagem, OpcoesDeResolucao } from "../resolver";
-import type { ResultadoVisual } from "../tipos";
+import type { AssetVisual, ResultadoVisual } from "../tipos";
+import { termoDaPauta } from "@/lib/server/acervo-externo/consultas";
+import type { RegistroDoWorker as Registro } from "@/lib/server/acervo-externo/worker";
 
-type Registro = {
-  hash_url: string; caminho_relativo: string; pauta: string; titulo_materia?: string;
-  legenda_completa?: string; credito?: string; url_materia: string;
-  data_coleta: string; largura: number; altura: number;
-};
+/** O registro do catálogo do worker vira asset, com o crédito da agência. */
+export function assetDoRegistro(imagem: Registro, termo: string, env: Record<string, string | undefined> = process.env): AssetVisual | null {
+  const site = (env.NEXT_PUBLIC_SITE_URL || "").replace(/\/$/, "");
+  if (!site) return null;
+  const agora = new Date().toISOString();
+  return {
+    entityName: termo, entityNormalized: termo.toLowerCase(), entityType: "conceptual",
+    source: "acervo_worker", sourceAssetId: imagem.hash_url, imageUrl: `${site}/api/acervo-worker/imagem/${imagem.hash_url}`,
+    sourcePageUrl: imagem.url_materia, author: imagem.credito || "Reuters",
+    license: "Reuters editorial", licenseUrl: imagem.url_materia,
+    attribution: imagem.credito || "Reuters", rightsStatement: "Foto Reuters; uso sujeito aos direitos da agência",
+    rightsStatus: "verified", rightsCheckedAt: agora,
+    sourceLastCheckedAt: agora, width: imagem.largura, height: imagem.altura,
+    mimeType: "image/jpeg", storagePath: null, perceptualHash: null,
+    imageRelevanceScore: 80, imageContextType: "conceptual",
+    metadata: { pauta: imagem.pauta, tituloMateria: imagem.titulo_materia, dataColeta: imagem.data_coleta },
+  } as AssetVisual;
+}
 
 export async function imagemDoWorker(
   pauta: PautaParaImagem,
@@ -22,8 +37,9 @@ export async function imagemDoWorker(
    * eles, o título da fonte. A trava ACERVO_WORKER_LICENSE_APPROVED saiu por
    * decisão do dono na mesma data.
    */
-  const atores = (pauta.classificacao?.atores ?? []).filter(Boolean).slice(0, 2);
-  const query = (atores.length ? atores.join(" ") : pauta.titulo || pauta.manchete || "").trim();
+  // O mesmo termo que a aprovação do plano põe na fila do coletor (03/12/2026).
+  const atores = (pauta.classificacao?.atores ?? []).filter(Boolean).map(String);
+  const query = (termoDaPauta({ storyId: pauta.storyId, atores }) || pauta.titulo || pauta.manchete || "").trim();
   if (!query) return null;
   const urls = [
     ...(opcoes.jaUsadasRecentemente ?? []),
@@ -45,27 +61,15 @@ export async function imagemDoWorker(
       !exclude.includes(r.hash_url),
     );
     if (!imagem) return null;
-    const site = (env.NEXT_PUBLIC_SITE_URL || "").replace(/\/$/, "");
-    if (!site) return null;
-    const url = `${site}/api/acervo-worker/imagem/${imagem.hash_url}`;
+    const asset = assetDoRegistro(imagem, query, env);
+    if (!asset) return null;
     return {
       storyId: pauta.storyId, entidade: null,
       status: "SELECTED", motivo: null, assetSecundario: null, recusados: [],
       fontesConsultadas: [{ fonte: "acervo_worker", encontrados: dados.images?.length ?? 0, nota: imagem.pauta }],
       legenda: imagem.legenda_completa || imagem.credito || "",
-      asset: {
-        entityName: query, entityNormalized: query.toLowerCase(), entityType: "conceptual",
-        source: "acervo_worker", sourceAssetId: imagem.hash_url, imageUrl: url,
-        sourcePageUrl: imagem.url_materia, author: imagem.credito || "Reuters",
-        license: "Reuters editorial", licenseUrl: imagem.url_materia,
-        attribution: imagem.credito || "Reuters", rightsStatement: "Foto Reuters; uso sujeito aos direitos da agência",
-        rightsStatus: "verified", rightsCheckedAt: new Date().toISOString(),
-        sourceLastCheckedAt: new Date().toISOString(), width: imagem.largura, height: imagem.altura,
-        mimeType: "image/jpeg", storagePath: null, perceptualHash: null,
-        imageRelevanceScore: 80, imageContextType: "conceptual",
-        metadata: { pauta: imagem.pauta, tituloMateria: imagem.titulo_materia, dataColeta: imagem.data_coleta },
-      },
-    };
+      asset,
+    } as ResultadoVisual;
   } catch {
     return null;
   }

@@ -1,6 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { pautasDoPlano, type ItensDoPlano } from "@/lib/server/mcp/dia/plano-store";
 import { acrescentarConsultas, termoDaPauta, type ResultadoDasConsultas } from "./consultas";
+import { enfileirarNoWorker, workerConfigurado } from "./worker";
 
 export type PautaDoAcervo = { storyId: string; titulo: string; termo: string };
 
@@ -32,8 +33,8 @@ export async function pautasComTermo(
 }
 
 /**
- * O que a aprovação do plano chama: escreve os termos no `queries.txt` do
- * acervo. Nunca derruba a aprovação: sem ACERVO_PATH ou com falha, devolve o
+ * O que a aprovação do plano chama: põe os termos na fila do Acervo Worker
+ * e, com ACERVO_PATH, no `queries.txt` do acervo. Nunca derruba a aprovação: sem ACERVO_PATH ou com falha, devolve o
  * motivo e o plano segue aprovado.
  */
 export async function registrarConsultasDoPlano(
@@ -42,9 +43,22 @@ export async function registrarConsultasDoPlano(
   itens: Partial<ItensDoPlano>,
   env: NodeJS.ProcessEnv = process.env,
 ): Promise<ResultadoDasConsultas> {
-  if (!(env.ACERVO_PATH ?? "").trim()) return { ok: false, motivo: "ACERVO_PATH não configurado" };
+  const temPasta = Boolean((env.ACERVO_PATH ?? "").trim());
+  if (!temPasta && !workerConfigurado(env)) return { ok: false, motivo: "ACERVO_PATH e ACERVO_WORKER_URL não configurados" };
   try {
     const pautas = await pautasComTermo(client, projectId, itens);
+    /*
+     * Nível 1 dos quatro (03/12/2026): as pautas aprovadas vão para a fila do
+     * coletor no Acervo Worker, que o computador de quem produz o dia lê.
+     */
+    if (workerConfigurado(env)) {
+      const fila = await enfileirarNoWorker(pautas.map((p) => ({ termo: p.termo, storyId: p.storyId })), env);
+      if (!temPasta) {
+        return fila.ok
+          ? { ok: true, acrescentados: pautas.map((p) => p.termo).filter(Boolean), arquivo: "fila do Acervo Worker" }
+          : { ok: false, motivo: `a fila do Acervo Worker falhou: ${fila.motivo}` };
+      }
+    }
     return await acrescentarConsultas(
       pautas.map((p) => p.termo),
       env,

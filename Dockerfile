@@ -67,6 +67,11 @@ RUN apt-get update \
 RUN groupadd --system --gid 1001 nodejs \
   && useradd --system --uid 1001 --gid nodejs nextjs
 
+# A pasta do acervo externo (02/12/2026, `ACERVO_PATH`). Nasce aqui com dono
+# `nextjs` porque o volume nomeado do EasyPanel herda o dono da pasta da imagem
+# na primeira montagem; sem isto ela nasce do root e o `queries.txt` não grava.
+RUN mkdir -p /var/data/acervo && chown nextjs:nodejs /var/data/acervo
+
 COPY --from=builder /app/public ./public
 COPY --from=builder --chown=nextjs:nodejs /app/.next/standalone ./
 COPY --from=builder --chown=nextjs:nodejs /app/.next/static ./.next/static

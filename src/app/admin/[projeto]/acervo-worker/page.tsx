@@ -90,8 +90,10 @@ export default async function GaleriaDoWorker({
               />
             </a>
             <figcaption style={{ padding: 10, fontSize: 13, lineHeight: 1.4 }}>
-              <strong>{f.pauta}</strong>
-              <div style={{ color: "#555" }}>{f.legenda_completa ?? f.titulo_materia}</div>
+              {/* O título é o da matéria; a busca que trouxe a foto fica embaixo, menor (03/12/2026). */}
+              <strong>{f.titulo_materia ?? f.pauta}</strong>
+              <div style={{ color: "#555" }}>{f.legenda_completa}</div>
+              <div style={{ color: "#888", marginTop: 4 }}>busca: {f.pauta}</div>
               <div style={{ color: "#888", marginTop: 4 }}>
                 {f.credito} · {f.largura}x{f.altura} · {(f.data_coleta ?? "").slice(0, 10)}
               </div>

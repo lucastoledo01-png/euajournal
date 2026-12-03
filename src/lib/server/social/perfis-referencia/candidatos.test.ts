@@ -7,7 +7,7 @@ import type { NewsSourceConfig } from "../../newsroom/news-sources";
 import { candidatosDosPerfisDeReferencia, lerPerfisDeReferencia, type DependenciasDosPerfis } from "./candidatos";
 import type { LeituraDoPerfil, PostDoPerfil } from "./graph";
 import type { LeituraParaGravar, PerfilDeReferencia, PerfisStore } from "./store";
-import { ETAPA_DO_TOPICO, RAMO } from "./topico";
+import { ETAPA_DO_TOPICO, RAMO, type ResultadoDaExtracao } from "./topico";
 
 const AGORA = new Date("2026-10-05T18:00:00Z");
 const config = carregarConfigEditorial({});
@@ -140,7 +140,7 @@ function deps(over: Partial<DependenciasDosPerfis> = {}, perfis = [perfil("brazi
     store,
     credencial: async () => ({ accountId: "1", accessToken: "t" }),
     lerPerfil: vi.fn(async (h: string) => leituraOk(h)),
-    extrair: vi.fn(async () => ({
+    extrair: vi.fn(async (): Promise<ResultadoDaExtracao> => ({
       topicos: [
         { postId: "viral1", assunto: "Fed mantém juros", eixo: "economia", consulta: "Fed holds rates", idioma: "en" as const, descartado: null },
         { postId: "viral2", assunto: "Loteria do H-1B muda", eixo: "trabalho", consulta: "H-1B lottery", idioma: "en" as const, descartado: "imigração está fora da linha editorial desde 05/10/2026" },
@@ -324,7 +324,7 @@ describe("perfis de referência, do sinal à pauta", () => {
   });
 
   it("respeita o teto de buscas somando todos os perfis", async () => {
-    const extrair = vi.fn(async (h: string) => ({
+    const extrair = vi.fn(async (h: string): Promise<ResultadoDaExtracao> => ({
       topicos: [
         { postId: "viral1", assunto: "a", eixo: "economia", consulta: `consulta um ${h}`, idioma: "en" as const, descartado: null },
         { postId: "viral2", assunto: "b", eixo: "economia", consulta: `consulta dois ${h}`, idioma: "en" as const, descartado: null },

@@ -65,7 +65,7 @@ const ARTIGO_BOM: ResultadoDoArtigo = {
     secoes: [{ intertitulo: "", paragrafos: ["O Fed cortou os juros."] }],
     perguntas: [],
   },
-  veredicto: { aprovado: true, bloqueios: [], avisos: [], ancoragem: { conferidos: 1, naoSustentadas: [] }, conclusoesSemLastro: [] },
+  veredicto: { aprovado: true, bloqueios: [], avisos: [], ancoragem: { conferidos: 1, naoSustentadas: [] }, conclusoesSemLastro: [], unidadesReprovadas: [] },
   tentativas: 1,
   erro: null,
 };

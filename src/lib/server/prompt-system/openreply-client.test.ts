@@ -41,7 +41,7 @@ describe("openreply-client", () => {
   it("cria automação enviando o contrato completo, incluindo o upsell (etapa 9b)", async () => {
     withEnv();
     const fetchMock = vi.fn(
-      async () =>
+      async (..._args: Parameters<typeof fetch>) =>
         new Response(JSON.stringify({ automationId: "auto_1", trackedLinkUrl: "https://desbuguei.ia/u/gta26" }), {
           status: 200,
         }),

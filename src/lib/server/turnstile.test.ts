@@ -7,7 +7,7 @@ describe("turnstile", () => {
   });
 
   it("exige sucesso, action esperada e hostname permitido", async () => {
-    const fetcher = vi.fn(async () =>
+    const fetcher = vi.fn(async (..._args: Parameters<typeof fetch>) =>
       new Response(
         JSON.stringify({
           success: true,

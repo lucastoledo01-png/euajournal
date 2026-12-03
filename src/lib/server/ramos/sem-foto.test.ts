@@ -274,8 +274,8 @@ describe("portal: a sem foto não é escrita, e a próxima vira matéria", () =>
       timezone: "America/Sao_Paulo",
       horarios: ["06:07", "12:00", "18:00"],
       fotos,
-      escrever: vi.fn(async (p: PautaAvaliada) => {
-        escritas.push(p.grupo.primary.title);
+      escrever: vi.fn(async (p) => {
+        escritas.push((p as unknown as PautaAvaliada).grupo.primary.title);
         return escrito();
       }),
     });

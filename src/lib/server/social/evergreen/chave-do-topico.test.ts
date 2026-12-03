@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { pautaDoEvergreen } from "./adaptador";
 import { topicoDoItem } from "./tipos";
 import type { ItemEvergreen } from "./tipos";
-import type { PacoteFactual } from "../../editorial/tipos-pacote";
+import type { PacoteFactual } from "../../editorial/pacote-factual";
 
 /**
  * A chave gravada tem que ser a chave que a régua lê.

@@ -46,7 +46,7 @@ describe("listmonk integration", () => {
    * e o reconhecimento de que ele guardava a regra errada.
    */
   it("usa a API quando ha token, porque ela aceita lista privada", async () => {
-    const fetchMock = vi.fn(async () => new Response(JSON.stringify({ data: { id: 42 } }), { status: 200 }));
+    const fetchMock = vi.fn(async (..._args: Parameters<typeof fetch>) => new Response(JSON.stringify({ data: { id: 42 } }), { status: 200 }));
     const client = createListmonkClient(
       {
         LISTMONK_URL: "https://listmonk.casaloti.ia.br",
@@ -70,7 +70,7 @@ describe("listmonk integration", () => {
 
   /** Sem token nao ha escolha: o formulario publico e o unico caminho. */
   it("cai no formulario publico quando nao ha token", async () => {
-    const fetchMock = vi.fn(async () => new Response("ok", { status: 200 }));
+    const fetchMock = vi.fn(async (..._args: Parameters<typeof fetch>) => new Response("ok", { status: 200 }));
     const client = createListmonkClient(
       {
         LISTMONK_URL: "https://listmonk.casaloti.ia.br",

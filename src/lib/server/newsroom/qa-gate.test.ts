@@ -37,7 +37,8 @@ describe("portão do envio automático", () => {
   });
 
   it("retém quando há risco de alucinação", () => {
-    expect(retemEnvio({ ...BASE, hallucination_risk: true })).toBe(true);
+    const contraditorio = { ...BASE, passed: true, hallucination_risk: true };
+    expect(retemEnvio(contraditorio)).toBe(true);
   });
 
   it("NÃO retém por gramática, tom ou nota baixa", () => {
@@ -49,7 +50,7 @@ describe("portão do envio automático", () => {
 
   it("retém mesmo quando o veredito genérico diz que passou", () => {
     // Se a IA se contradiz, o campo específico manda.
-    expect(retemEnvio({ ...BASE, passed: true, hallucination_risk: true })).toBe(true);
+    expect(retemEnvio({ ...BASE, hallucination_risk: true })).toBe(true);
   });
 });
 

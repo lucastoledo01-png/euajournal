@@ -82,6 +82,7 @@ const PAGINAS: Array<{ caminho: string; rotulo: string }> = [
   { caminho: "cadencia", rotulo: "Cadência" },
   { caminho: "perfis-de-referencia", rotulo: "Perfis de referência" },
   { caminho: "acervo", rotulo: "Acervo de imagens" },
+  { caminho: "acervo-externo", rotulo: "Acervo externo" },
   { caminho: "autores", rotulo: "Autores" },
   { caminho: "claude", rotulo: "Conectar ao Claude" },
 ];

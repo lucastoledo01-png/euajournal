@@ -3188,3 +3188,29 @@ encaixada em 1080x1440 com recorte de 36 px dos lados.
   trocar a arte.
 - Há teste que quebra se o desenho voltar a depender do slide ou se a arte
   sair do fechamento.
+
+## O acervo externo conversa com a plataforma só por arquivo (02/12/2026)
+
+Decisão do dono: uma coleta de fotos que mora fora deste repositório (hoje, a
+da Reuters) roda na VPS, e a plataforma não a importa nem a chama. As duas
+pontas se falam por uma pasta, `ACERVO_PATH`, montada como volume no serviço
+web. O código está em `src/lib/server/acervo-externo/`.
+
+- **A plataforma escreve `queries.txt`.** Quando o plano do dia é aprovado no
+  painel, cada pauta do plano vira uma linha. O termo é o NOME de quem está na
+  pauta (até dois atores de `news_candidates.actors`), e não a consulta da cena
+  do plano: aquela é escrita para banco de foto ("computer chip semiconductor
+  closeup") e não acha notícia. Sem ator, vale a cena. Só acrescenta no fim,
+  sem repetir linha (sem caixa) e sem começar com "#", que a coleta lê como
+  comentário.
+- **A plataforma lê `catalogo_geral.json`.** A tela
+  `/admin/<projeto>/acervo-externo` cruza o catálogo com o termo de cada pauta
+  do plano do dia e mostra miniatura, título, legenda e crédito. Casa por TODAS
+  as palavras do termo, não por uma solta. As imagens saem por
+  `/api/admin/acervo-externo/imagem`, só com sessão do painel e só arquivo de
+  imagem dentro da pasta.
+- **Nada daqui publica.** A tela avisa que foto de agência só vai ao ar com
+  licença comercial vigente para Instagram e site.
+- **Nunca segura a aprovação.** Sem `ACERVO_PATH`, é no-op. Com falha, o plano
+  continua aprovado e o motivo vai para `platform_events`
+  (`acervo_externo_falhou`).

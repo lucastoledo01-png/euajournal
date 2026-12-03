@@ -98,7 +98,7 @@ function contexto(over: Record<string, unknown> = {}) {
     keyword: "VISA",
     fechamentoDaNewsletter: "Até amanhã. Equipe imigra.us.",
     ...over,
-  } as never;
+  } as unknown as Parameters<typeof avaliarPostSocial>[1];
 }
 
 describe("post bem escrito passa", () => {

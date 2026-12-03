@@ -2,15 +2,6 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NewsletterSignup } from "./NewsletterSignup";
 
-declare global {
-  interface Window {
-    turnstile?: {
-      render: ReturnType<typeof vi.fn>;
-      remove: ReturnType<typeof vi.fn>;
-    };
-  }
-}
-
 function scriptDoTurnstile(): Element | null {
   return document.querySelector('script[src*="challenges.cloudflare.com"]');
 }

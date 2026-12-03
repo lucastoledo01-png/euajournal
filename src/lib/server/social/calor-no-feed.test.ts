@@ -3,6 +3,7 @@ import { carregarConfigSocial } from "./selecao";
 import { calorNaAberturaDaNewsletter, calorNoPoolDoInstagram } from "./calor-no-feed";
 import type { FontesDoCalor } from "../editorial/calor-do-dia";
 import { pautaDeTeste } from "../editorial/calor.fixture";
+import type { SupabaseClient } from "@supabase/supabase-js";
 
 /**
  * O interruptor do calor (06/10/2026): `off` não chama nada, `dry_run` grava
@@ -47,7 +48,7 @@ function cliente() {
         inseridos.push(linha);
         return { error: null };
       },
-    })),
+    })) as unknown as SupabaseClient["from"],
   };
 }
 

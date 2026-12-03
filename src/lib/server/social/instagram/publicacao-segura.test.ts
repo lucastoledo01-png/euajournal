@@ -266,7 +266,7 @@ describe("publicação com registro de intenção", () => {
     const { fetcher } = metaFalsa({ status: "FINISHED" });
 
     await expect(publicarComRegistro(client, "post1", "c1", ENV, fetcher)).rejects.toThrow(
-      /PUBLICADO NO INSTAGRAM E NÃO GRAVADO.*media_novo/s,
+      /PUBLICADO NO INSTAGRAM E NÃO GRAVADO[\s\S]*media_novo/,
     );
     expect(n).toBeGreaterThan(1);
   });

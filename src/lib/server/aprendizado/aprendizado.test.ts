@@ -243,7 +243,7 @@ function visual(url: string | null): ResultadoVisual {
   return {
     storyId: "s",
     entidade: null,
-    asset: url ? ({ imageUrl: url, source: "pexels" } as ResultadoVisual["asset"]) : null,
+    asset: url ? ({ imageUrl: url, source: "pexels" } as unknown as NonNullable<ResultadoVisual["asset"]>) : null,
     assetSecundario: null,
     status: url ? "SELECTED" : "NO_VALID_IMAGE",
     motivo: null,
@@ -427,7 +427,7 @@ describe("o resumo semanal das edições", () => {
       edicao("b", "post", "Confira o que muda no aluguel!", "O aluguel subiu 4%."),
       edicao("c", "newsletter", "Assunto A", "Assunto A curto"),
     );
-    const chamarModelo = vi.fn(async () => ({
+    const chamarModelo = vi.fn(async (..._args: unknown[]) => ({
       regras: [
         { ramo: "post", regra: "Abra a legenda pelo fato, nunca por 'Confira'.", exemplos: ["a", "b", "c"] },
         // Citação cruzada: a edição "c" é da newsletter e não sustenta regra de post.

@@ -6,6 +6,7 @@ import { acervoDoProjeto, type Acervo } from "./acervo";
 import { capacidadeDoAcervo } from "./modo";
 import type { ProjetoComCapacidades } from "../../capacidades";
 import { bancosOficiaisLigados } from "../bancos-oficiais/modo";
+import { imagemDoWorker } from "./worker-remoto";
 
 /**
  * A imagem de uma pauta, resolvida UMA vez e reusada por todos os ramos.
@@ -120,6 +121,8 @@ export async function imagemDaPauta(
   ctx: ContextoDaImagemDaPauta = {},
 ): Promise<ResultadoVisual> {
   const resolver = ctx.resolver ?? resolveVisualAsset;
+  const resolverComWorker: typeof resolveVisualAsset = async (pauta, opcoes) =>
+    (ctx.resolver ? null : await imagemDoWorker(pauta, opcoes ?? {})) ?? resolver(pauta, opcoes);
   /*
    * Os bancos oficiais (06/10/2026) são do projeto, como o acervo: quem chama
    * passa o projeto, e o interruptor é lido aqui. Quem já decidiu nas opções
@@ -134,11 +137,11 @@ export async function imagemDaPauta(
   const acervo = ctx.acervo !== undefined ? ctx.acervo : acervoDoProjeto(ctx.client, ctx.projeto);
 
   // Capacidade desligada: o caminho de antes, sem memória e sem tabela.
-  if (modo === "off") return resolver(pauta, opcoes);
+  if (modo === "off") return resolverComWorker(pauta, opcoes);
 
   // Ensaio: o acervo é consultado e anotado, mas nada é reusado nem gravado.
   if (modo !== "enforce" || !ctx.projeto?.id || !pauta.storyId) {
-    return resolver(pauta, { ...opcoes, acervo });
+    return resolverComWorker(pauta, { ...opcoes, acervo });
   }
 
   const chave = `${ctx.projeto.id}:${pauta.storyId}`;
@@ -154,7 +157,7 @@ export async function imagemDaPauta(
    * só da peça que pediu; quem grava é a refação, na linha dessa peça.
    */
   if (ctx.ignorarReuso) {
-    const resultado = await resolver(pauta, { ...opcoes, acervo });
+    const resultado = await resolverComWorker(pauta, { ...opcoes, acervo });
     return reaproveitar(resultado, opcoes);
   }
 
@@ -172,7 +175,7 @@ export async function imagemDaPauta(
       }
     }
 
-    const resultado = await resolver(pauta, { ...opcoes, acervo });
+    const resultado = await resolverComWorker(pauta, { ...opcoes, acervo });
 
     /*
      * Só grava quando a execução publica. O dry-run da redação passa
@@ -232,7 +235,7 @@ export async function confirmarImagemPublicada(
   if (!asset || resultado.status !== "SELECTED") return notas;
 
   const fonte = asset.source;
-  if (ctx.biblioteca && fonte !== "banco_conceitual" && fonte !== "acervo_proprio" && fonte !== "ultimo_recurso") {
+  if (ctx.biblioteca && fonte !== "banco_conceitual" && fonte !== "acervo_proprio" && fonte !== "acervo_worker" && fonte !== "ultimo_recurso") {
     try {
       if (asset.id) {
         await ctx.biblioteca.registrarUso(asset.id);

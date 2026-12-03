@@ -29,7 +29,7 @@ function fetcherFalso(conteudo: unknown, foto: Buffer) {
       corpos.push(JSON.parse(String(init?.body)));
       return respostaDoModelo(conteudo);
     }
-    return new Response(foto, { status: 200, headers: { "content-type": "image/jpeg" } });
+    return new Response(new Uint8Array(foto), { status: 200, headers: { "content-type": "image/jpeg" } });
   }) as unknown as typeof fetch;
   return { fetcher, corpos };
 }
@@ -131,7 +131,7 @@ describe("a detecção", () => {
     const foto = await fotoDeitada();
     let chamadas = 0;
     const fetcher = vi.fn(async (url: string | URL | Request) => {
-      if (!String(url).includes("api.openai.com")) return new Response(foto, { status: 200, headers: { "content-type": "image/jpeg" } });
+      if (!String(url).includes("api.openai.com")) return new Response(new Uint8Array(foto), { status: 200, headers: { "content-type": "image/jpeg" } });
       chamadas += 1;
       if (chamadas === 1) return new Response("Unsupported value: 'temperature'", { status: 400 });
       return respostaDoModelo({ rostos: [] });

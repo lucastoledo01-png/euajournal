@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const getProjectCredentials = vi.fn();
-const upsertProjectCredentials = vi.fn(async () => {});
-const sendAlert = vi.fn(async () => true);
+const upsertProjectCredentials = vi.fn(async (..._args: unknown[]) => {});
+const sendAlert = vi.fn(async (..._args: unknown[]) => true);
 
 vi.mock("../../projects", () => ({
   DEFAULT_PROJECT_ID: "proj-1",

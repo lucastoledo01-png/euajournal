@@ -207,7 +207,7 @@ describe("ramo do portal", () => {
       timezone: "America/Sao_Paulo",
       horarios: ["06:07", "12:00", "18:00"],
       escrever: async (pauta) => {
-        escritas.push(pauta.storyId);
+        escritas.push(comPacote.storyId);
         return {
           artigo: INVENTADO,
           tentativas: 2,
@@ -218,6 +218,7 @@ describe("ramo do portal", () => {
             avisos: [],
             ancoragem: { conferidos: 1, naoSustentadas: [] },
             conclusoesSemLastro: [],
+            unidadesReprovadas: [],
           },
         };
       },

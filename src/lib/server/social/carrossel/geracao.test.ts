@@ -88,6 +88,8 @@ const ITEM: ItemEvergreen = {
     id: "dar-entrada-dentro-ou-fora",
     nome: "Dar entrada dentro ou fora",
     familia: "comparison",
+    editoria: "governo",
+    temas: ["green-card"],
     resumo: "A diferença entre pedir o green card dentro dos EUA e no consulado.",
     fontesCanonicas: ["https://www.uscis.gov/green-card"],
     angulos: [{ id: "esperar-nos-eua-ou-no-brasil", pergunta: "Qual a diferença entre esperar nos EUA e no Brasil?" }],

@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 // O login agora registra a sessão no banco para que ela possa ser revogada.
 // O teste isola essa gravação: o que está sob teste é a decisão de autorizar,
 // não a disponibilidade do Supabase.
-const persistAdminSession = vi.fn(async () => true);
+const persistAdminSession = vi.fn(async (..._args: unknown[]) => true);
 
 vi.mock("@/lib/server/admin-session", () => ({
   persistAdminSession: (...args: unknown[]) => persistAdminSession(...args),

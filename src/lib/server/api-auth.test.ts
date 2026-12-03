@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { requireAdmin, requireCron } from "./api-auth";
 import { createAdminSessionPayload, signAdminSession } from "./admin-auth";
 
-const isAdminSessionActive = vi.fn(async () => true);
+const isAdminSessionActive = vi.fn(async (..._args: unknown[]) => true);
 
 vi.mock("./admin-session", () => ({
   isAdminSessionActive: (...args: unknown[]) => isAdminSessionActive(...args),

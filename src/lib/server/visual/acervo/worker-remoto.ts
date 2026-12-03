@@ -14,8 +14,16 @@ export async function imagemDoWorker(
   const env = opcoes.env ?? process.env;
   const base = env.ACERVO_WORKER_URL?.replace(/\/$/, "");
   const token = env.ACERVO_API_TOKEN;
-  if (!base || !token || env.ACERVO_WORKER_LICENSE_APPROVED !== "true") return null;
-  const query = (pauta.manchete || pauta.titulo).trim();
+  if (!base || !token) return null;
+  /*
+   * A busca no worker é pela Reuters, em inglês, via Apify (03/12/2026): a
+   * manchete da peça é em português e não acha nada. Os dois primeiros atores
+   * da classificação são nomes próprios e funcionam nos dois idiomas; sem
+   * eles, o título da fonte. A trava ACERVO_WORKER_LICENSE_APPROVED saiu por
+   * decisão do dono na mesma data.
+   */
+  const atores = (pauta.classificacao?.atores ?? []).filter(Boolean).slice(0, 2);
+  const query = (atores.length ? atores.join(" ") : pauta.titulo || pauta.manchete || "").trim();
   if (!query) return null;
   const urls = [
     ...(opcoes.jaUsadasRecentemente ?? []),

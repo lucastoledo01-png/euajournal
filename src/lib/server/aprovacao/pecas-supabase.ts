@@ -231,9 +231,21 @@ export function criarAdaptadorSupabase(
           .update({ estado: "aprovado", etapa: "preparo", motivo: null, atualizado_em: agora.toISOString() })
           .eq("id", pecaId)
           .eq("project_id", projeto.id)
-          .select("id");
+          .select("id, itens");
         if (error) return { ok: false, motivo: error.message };
         if (!data || data.length === 0) return { ok: false, motivo: "o plano não existe mais" };
+        // As pautas aprovadas viram termos de busca do acervo externo (02/12/2026). Nunca segura a aprovação.
+        const { registrarConsultasDoPlano } = await import("@/lib/server/acervo-externo/pautas");
+        const consultas = await registrarConsultasDoPlano(client, projeto.id, (data[0].itens ?? {}) as Record<string, never>);
+        if (!consultas.ok && consultas.motivo !== "ACERVO_PATH não configurado") {
+          await client
+            .from("platform_events")
+            .insert({ project_id: projeto.id, event_type: "acervo_externo_falhou", payload: { plano: pecaId, motivo: consultas.motivo } })
+            .then(
+              () => undefined,
+              () => undefined,
+            );
+        }
         return { ok: true, detalhe: "plano aprovado: o Claude segue para a produção" };
       }
 

@@ -81,10 +81,20 @@ const SECOES: Array<{ id: Secao; rotulo: string; descricao: string }> = [
 const PAGINAS: Array<{ caminho: string; rotulo: string }> = [
   { caminho: "cadencia", rotulo: "Cadência" },
   { caminho: "perfis-de-referencia", rotulo: "Perfis de referência" },
-  { caminho: "acervo", rotulo: "Acervo de imagens" },
-  { caminho: "acervo-externo", rotulo: "Acervo externo" },
+  /*
+   * 03/12/2026: um item só de acervo, o do worker (fotos da Reuters), que é o
+   * que o dono quer alimentar. O acervo próprio e o externo continuam nos seus
+   * endereços e têm link a partir da galeria.
+   */
+  { caminho: "acervo-worker", rotulo: "Acervo" },
   { caminho: "autores", rotulo: "Autores" },
   { caminho: "claude", rotulo: "Conectar ao Claude" },
+];
+
+/* As ferramentas que rodam em serviço próprio no EasyPanel (03/12/2026), cada uma com o seu login. */
+const FERRAMENTAS: Array<{ href: string; rotulo: string }> = [
+  { href: "https://listmonk.euajournal.com/admin", rotulo: "Listmonk" },
+  { href: "https://openreply.euajournal.com", rotulo: "OpenReply" },
 ];
 
 function secaoDaUrl(): Secao {
@@ -224,6 +234,19 @@ function AreaDoProjeto({ slug }: { slug: string }) {
               </Link>
             ))}
           </div>
+          <div className="mt-3 border-t border-slate-100 pt-3">
+            {FERRAMENTAS.map((f) => (
+              <a
+                key={f.href}
+                href={f.href}
+                target="_blank"
+                rel="noreferrer"
+                className="admin-sidebar-link flex w-full items-center px-4 py-2.5 text-left text-[13px]"
+              >
+                {f.rotulo} ↗
+              </a>
+            ))}
+          </div>
         </nav>
 
         <div className="border-t border-slate-200 p-3">
@@ -290,6 +313,17 @@ function AreaDoProjeto({ slug }: { slug: string }) {
             >
               {p.rotulo}
             </Link>
+          ))}
+          {FERRAMENTAS.map((f) => (
+            <a
+              key={f.href}
+              href={f.href}
+              target="_blank"
+              rel="noreferrer"
+              className="admin-sidebar-link shrink-0 px-3 py-1.5 text-[12px]"
+            >
+              {f.rotulo} ↗
+            </a>
           ))}
         </nav>
 

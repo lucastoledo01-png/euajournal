@@ -41,7 +41,14 @@ async function lerCatalogo(): Promise<{ fotos: Foto[]; erro: string | null }> {
   }
 }
 
-export default async function GaleriaDoWorker({ searchParams }: { searchParams?: Promise<{ q?: string }> }) {
+export default async function GaleriaDoWorker({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ projeto: string }>;
+  searchParams?: Promise<{ q?: string }>;
+}) {
+  const { projeto } = await params;
   if (!(await sessaoDoPainelValida())) {
     return <p style={{ padding: 32 }}>Sessão do painel expirada. Entre no painel e abra este link de novo.</p>;
   }
@@ -55,7 +62,14 @@ export default async function GaleriaDoWorker({ searchParams }: { searchParams?:
 
   return (
     <main style={{ padding: 24, fontFamily: "system-ui, sans-serif" }}>
-      <h1 style={{ fontSize: 22, margin: "0 0 4px" }}>Acervo Worker</h1>
+      <p style={{ margin: "0 0 12px", fontSize: 13 }}>
+        <a href={`/admin/${projeto}`}>← Painel</a>
+        {" · "}
+        <a href={`/admin/${projeto}/acervo`}>Acervo próprio</a>
+        {" · "}
+        <a href={`/admin/${projeto}/acervo-externo`}>Acervo externo</a>
+      </p>
+      <h1 style={{ fontSize: 22, margin: "0 0 4px" }}>Acervo</h1>
       <p style={{ margin: "0 0 16px", color: "#555" }}>
         {erro ?? `${visiveis.length} de ${fotos.length} foto(s), mais recentes primeiro.`}
       </p>

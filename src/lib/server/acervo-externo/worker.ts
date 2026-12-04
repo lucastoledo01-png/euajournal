@@ -99,6 +99,23 @@ export async function niveisDoWorker(termo: string, env: NodeJS.ProcessEnv = pro
   return r.ok ? (r.corpo as EstadoDosNiveis) : { erro: r.motivo };
 }
 
+/** Quanto a foto espera o coletor, no máximo, desde a última notícia da pauta. */
+export const ESPERA_MAXIMA_DO_COLETOR_MS = 30 * 60_000;
+
+/**
+ * O coletor ligado ainda está trazendo a foto desta pauta: pendente ou
+ * coletando, com notícia nos últimos 30 minutos. Erro, coletor desligado ou
+ * estado final (ok, sem resultado, captcha, bloqueado, erro) não seguram.
+ */
+export function coletorAindaBuscando(n: EstadoDosNiveis | { erro: string } | null, agora: Date = new Date()): boolean {
+  if (!n || "erro" in n) return false;
+  const c = n.nivel1_coletor;
+  if (!c?.online || !c.pauta) return false;
+  if (c.pauta.estado !== "pendente" && c.pauta.estado !== "coletando") return false;
+  const desde = Date.parse(c.pauta.atualizada);
+  return Number.isFinite(desde) && agora.getTime() - desde < ESPERA_MAXIMA_DO_COLETOR_MS;
+}
+
 /** Nível 2: as fotos do banco para o termo, as exatas primeiro e depois as de reserva. */
 export async function bancoDoWorker(
   termo: string,

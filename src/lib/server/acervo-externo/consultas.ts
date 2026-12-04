@@ -36,7 +36,13 @@ export type PautaParaConsulta = {
  * coleta procura notícia. Nome próprio vale nas duas línguas. Até dois atores,
  * porque a busca com muitos nomes devolve nada. Sem ator, vale a cena.
  */
-const MAXIMO_DE_ATORES = 2;
+/*
+ * UM ator, o protagonista (04/12/2026). Com dois, o termo virava "Elon Musk
+ * Jensen Huang": o banco e a coleta exigem todas as palavras na legenda, e só
+ * a foto dos dois juntos casava. O banco tinha fotos de cada um e devolveu
+ * zero, e a pauta foi para o Commons.
+ */
+const MAXIMO_DE_ATORES = 1;
 
 export function termoDaPauta(p: PautaParaConsulta): string {
   const atores = p.atores.map((a) => limparTermo(a)).filter(Boolean).slice(0, MAXIMO_DE_ATORES);

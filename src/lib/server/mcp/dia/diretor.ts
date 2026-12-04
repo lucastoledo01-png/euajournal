@@ -64,6 +64,12 @@ export type DepsDoDiretor = {
   foto: (projeto: Project, storyId: string) => Promise<ResultadoVisual | null>;
   /** Abre `escolher_foto`; sem candidata nenhuma, grava a pauta sem foto e devolve null. */
   abrirFoto: (projeto: Project, plano: PlanoDoDia, candidata: CandidataPersistida) => Promise<Tarefa | null>;
+  /**
+   * O coletor está buscando a foto desta pauta agora (04/12/2026)? Sim: a
+   * tarefa da foto espera, para o banco chegar antes de o Claude descer para
+   * o Commons. Ausente, nunca espera.
+   */
+  fotoChegando?: (projeto: Project, candidata: CandidataPersistida) => Promise<boolean>;
   /** Abre `extrair_pacote`; matéria ilegível devolve null (a pauta sai do plano). */
   abrirPacote: (projeto: Project, data: string, candidata: CandidataPersistida) => Promise<Tarefa | null>;
   reels: (projeto: Project, ids: string[]) => Promise<CandidatoDeReel[]>;
@@ -370,19 +376,34 @@ export async function proximoPassoDoDia(projeto: Project, data: string, deps: De
 
   if (plano.etapa === "preparo") {
     const candidatas = await deps.candidatas(projeto, pautas);
+    const esperandoOColetor: string[] = [];
     for (const id of pautas) {
       const c = candidatas.get(id);
       if (!c) continue; // vira aviso na produção
       const jaTemFoto = doDia.some((t) => t.tipo === "escolher_foto" && t.chave === id) || (await deps.foto(projeto, id)) !== null;
       if (!jaTemFoto) {
-        const t = await deps.abrirFoto(projeto, plano, c);
-        if (t) return tarefa(t, `foto da pauta: ${c.title.slice(0, 80)}`);
+        if (deps.fotoChegando && (await deps.fotoChegando(projeto, c).catch(() => false))) {
+          // O pacote de fatos anda enquanto o coletor busca a foto.
+          esperandoOColetor.push(c.title.slice(0, 60));
+        } else {
+          const t = await deps.abrirFoto(projeto, plano, c);
+          if (t) return tarefa(t, `foto da pauta: ${c.title.slice(0, 80)}`);
+        }
       }
       const jaTemPacote = Boolean(c.factualPackage) || doDia.some((t) => t.tipo === "extrair_pacote" && t.chave === id);
       if (!jaTemPacote) {
         const t = await deps.abrirPacote(projeto, data, c);
         if (t) return tarefa(t, `fatos da pauta: ${c.title.slice(0, 80)}`);
       }
+    }
+    if (esperandoOColetor.length) {
+      return comAvisos({
+        tipo: "aguardar",
+        etapa: plano.etapa,
+        motivo:
+          `o coletor está buscando na Reuters as fotos de ${esperandoOColetor.length} pauta(s) (${esperandoOColetor.join("; ")}): ` +
+          "chame aguardar e depois fazer_o_dia; a tarefa da foto abre quando as fotos chegarem ao banco",
+      });
     }
     for (const r of await deps.reels(projeto, itens.reels)) if (r.estado === "nova") await deps.escolherReel(r.id);
     plano = await deps.planos.atualizar(plano.id, { etapa: "producao" });

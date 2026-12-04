@@ -4,7 +4,7 @@ import type { CenaDaPauta } from "@/lib/server/visual/cena-da-pauta";
 import { SISTEMA_DA_CONFERENCIA, paraConferir } from "@/lib/server/visual/conferencia-visual";
 import { resolveVisualAsset, type Conferente, type OpcoesDeResolucao, type PautaParaImagem } from "@/lib/server/visual/resolver";
 import type { AssetVisual, ResultadoVisual } from "@/lib/server/visual/tipos";
-import { imagemDoWorker } from "@/lib/server/visual/acervo/worker-remoto";
+import { fotosDoWorker, imagemDoWorker } from "@/lib/server/visual/acervo/worker-remoto";
 import type { Tarefa, TarefasStore } from "../tarefas-store";
 
 /**
@@ -23,7 +23,8 @@ import type { Tarefa, TarefasStore } from "../tarefas-store";
  */
 
 export const TIPO_DA_FOTO = "escolher_foto" as const;
-export const MAXIMO_DE_CANDIDATAS = 6;
+// 8 desde 04/12/2026: até quatro do banco e ainda sobra lugar para as de fora.
+export const MAXIMO_DE_CANDIDATAS = 8;
 const PISO_DE_CONFIANCA = 70;
 
 export type CandidataDeFoto = {
@@ -34,6 +35,8 @@ export type CandidataDeFoto = {
   previa: string;
   fonte: string;
   credito: string;
+  /** A legenda da agência, quando a foto vem do banco. */
+  legenda?: string;
   asset: AssetVisual;
 };
 
@@ -59,6 +62,7 @@ export async function candidatasDaFoto(
   opcoes: Omit<OpcoesDeResolucao, "conferenciaVisual" | "cenaPronta" | "somenteLeitura">,
   resolver: typeof resolveVisualAsset = resolveVisualAsset,
   doWorker: typeof imagemDoWorker = imagemDoWorker,
+  doBancoVarias: typeof fotosDoWorker = fotosDoWorker,
 ): Promise<CandidataDeFoto[]> {
   const { conferente, anotadas } = conferenteQueAnota();
   /*
@@ -68,8 +72,17 @@ export async function candidatasDaFoto(
    * Claude. A trava é a mesma de lá: sem ACERVO_WORKER_LICENSE_APPROVED=true o
    * worker devolve null e a lista é a de antes. Falha do worker também é null.
    */
-  const doAcervo = await doWorker(pauta, opcoes).catch(() => null);
-  if (doAcervo?.asset?.imageUrl) anotadas.push({ asset: doAcervo.asset, papel: "acervo_worker" });
+  /*
+   * Até quatro do banco, na ordem do evento (04/12/2026): uma só, a primeira
+   * que o banco achava, deixava o Claude sem a foto do depoimento e com um
+   * retrato antigo, e ele descia para o Commons.
+   */
+  const doBanco = await doBancoVarias(pauta, opcoes).catch(() => [] as AssetVisual[]);
+  for (const asset of doBanco) if (asset.imageUrl) anotadas.push({ asset, papel: "acervo_worker" });
+  if (!doBanco.length) {
+    const doAcervo = await doWorker(pauta, opcoes).catch(() => null);
+    if (doAcervo?.asset?.imageUrl) anotadas.push({ asset: doAcervo.asset, papel: "acervo_worker" });
+  }
   await resolver(pauta, { ...opcoes, conferenciaVisual: conferente, cenaPronta: cena, somenteLeitura: true });
   return anotadas.slice(0, MAXIMO_DE_CANDIDATAS).map(({ asset, papel }, i) => ({
     indice: i,
@@ -78,6 +91,10 @@ export async function candidatasDaFoto(
     previa: paraConferir(asset.imageUrl),
     fonte: String(asset.source),
     credito: asset.attribution ?? "",
+    // A legenda da agência diz o que a foto mostra e quando: é ela que separa o depoimento do retrato antigo.
+    ...(typeof (asset.metadata as Record<string, unknown> | null)?.legenda === "string" && (asset.metadata as Record<string, string>).legenda
+      ? { legenda: (asset.metadata as Record<string, string>).legenda.slice(0, 400) }
+      : {}),
     asset,
   }));
 }
@@ -156,11 +173,20 @@ export const CAPA_EM_CLOSE =
   "CAPA: quando a manchete nomeia uma pessoa, a capa é ELA EM CLOSE, rosto e ombros ocupando a maior parte da foto, expressão forte (falando, reagindo), fundo sem distração. " +
   "Plano aberto, palco com a pessoa pequena, multidão, foto de grupo ou retrato antigo só quando não houver close; entre um retrato de anos atrás e uma foto de imprensa recente em close, a recente. " +
   "Quando a manchete nomeia empresa ou órgão, a capa é quem fala por ela em close (CEO, presidente, ministro) ou a marca legível; cena genérica só quando a manchete não nomeia ninguém. " +
-  "Se nenhuma candidata é close do protagonista, procure um antes de aceitar o plano aberto. ";
+  "Se nenhuma candidata é close do protagonista, procure um antes de aceitar o plano aberto. " +
+  // 04/12/2026, o dono: Jensen saiu num retrato antigo numa pauta sobre o depoimento dele, e Musk num retrato de estúdio.
+  "A melhor capa é a pessoa NO ACONTECIMENTO da pauta: depondo na audiência, discursando no evento, chegando ao tribunal, na data da notícia. " +
+  "Leia a LEGENDA das candidatas do banco (acervo_worker): a que descreve o mesmo acontecimento, com data recente, vence o retrato. " +
+  "Retrato posado de estúdio, foto oficial e \"File Photo\" (foto de arquivo) só quando não houver foto do acontecimento nem foto recente da pessoa em ação, de fora do estúdio. " +
+  "As candidatas do banco vêm primeiro e já na ordem do acontecimento; desça para o Commons e a web só quando nenhuma delas serve. ";
 
 export async function abrirFoto(projeto: Project, data: string, material: MaterialDaFoto, tarefas: TarefasStore): Promise<Tarefa> {
   const lista = material.candidatas
-    .map((c) => `[${c.indice}] ${c.papel === "cena" ? "CONTEXTO" : "ASSUNTO"} · ${c.fonte} · ${c.credito || "sem crédito"}`)
+    .map(
+      (c) =>
+        `[${c.indice}] ${c.papel === "cena" ? "CONTEXTO" : "ASSUNTO"} · ${c.fonte} · ${c.credito || "sem crédito"}` +
+        (c.legenda ? `\n    legenda: ${c.legenda}` : ""),
+    )
     .join("\n");
   return tarefas.abrir({
     projectId: projeto.id,

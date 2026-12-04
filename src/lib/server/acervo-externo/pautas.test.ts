@@ -29,8 +29,8 @@ describe("o plano aprovado vira termos no queries.txt", () => {
       { posts: ["huang"], extras: ["natal"], newsletter: ["huang"], cenas: { natal: { consulta: "White House Christmas decorations", objeto: "" } } },
       { ACERVO_PATH: pasta },
     );
-    expect(r).toMatchObject({ ok: true, acrescentados: ["Jensen Huang Nvidia", "Christmas"] });
-    expect(await readFile(path.join(pasta, "queries.txt"), "utf8")).toBe("Jensen Huang Nvidia\nChristmas\n");
+    expect(r).toMatchObject({ ok: true, acrescentados: ["Jensen Huang", "Christmas"] });
+    expect(await readFile(path.join(pasta, "queries.txt"), "utf8")).toBe("Jensen Huang\nChristmas\n");
   });
 
   it("falha do banco não derruba a aprovação: devolve o motivo", async () => {
@@ -52,8 +52,8 @@ describe("o plano aprovado vira termos no queries.txt", () => {
     });
     const client = clienteCom([{ story_id: "huang", title: "CEO da Nvidia depõe", actors: ["Jensen Huang", "Nvidia"] }]);
     const r = await registrarConsultasDoPlano(client, "p", { posts: ["huang"] }, { ACERVO_WORKER_URL: "http://worker", ACERVO_API_TOKEN: "t" });
-    expect(r).toMatchObject({ ok: true, acrescentados: ["Jensen Huang Nvidia"] });
-    expect(pedidos).toEqual([{ url: "http://worker/fila", corpo: { termos: [{ termo: "Jensen Huang Nvidia", story_id: "huang" }] } }]);
+    expect(r).toMatchObject({ ok: true, acrescentados: ["Jensen Huang"] });
+    expect(pedidos).toEqual([{ url: "http://worker/fila", corpo: { termos: [{ termo: "Jensen Huang", story_id: "huang" }] } }]);
   });
 
   it("fila do worker fora do ar não derruba a aprovação", async () => {

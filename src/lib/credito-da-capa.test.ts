@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { creditoCompleto, creditoDoAsset, creditoPorEndereco, htmlDoCredito, legendaNeutra, textoDoCredito } from "./credito-da-capa";
+import { creditoCompleto, creditoDoAsset, creditoPorEndereco, htmlDoCredito, legendaNeutra, textoDoCredito, creditoDeAgencia } from "./credito-da-capa";
 import { imagensDaCapaParaJsonLd, semImagemDaCapaNoCorpo } from "./imagem-da-capa";
 import { conferenciaDaCapa } from "./server/estrutura-da-materia";
 import { dadosEstruturadosDoArtigo } from "./server/dados-estruturados-do-artigo";
@@ -148,5 +148,29 @@ describe("a conferência da capa na auditoria", () => {
       content_html: `<p class="legenda-da-capa">x</p>${htmlDoCredito({ autor: "", licenca: "Licença Pexels", origem: "Pexels", href: "https://www.pexels.com/photo/27451140/" })}`,
     });
     expect(semAutor.problemas).toEqual(["crédito gravado sem autor, licença ou link"]);
+  });
+});
+
+describe("crédito de foto de agência (04/12/2026)", () => {
+  it("fica fotógrafo e agência, sem licença nem 'via'", () => {
+    expect(creditoDeAgencia("REUTERS/Jonathan Ernst/Pool")).toBe("Jonathan Ernst/Reuters");
+    expect(creditoDeAgencia("REUTERS/KENT NISHIMURA/File Photo")).toBe("Kent Nishimura/Reuters");
+    expect(creditoDeAgencia("AP Photo/Evan Vucci")).toBe("Evan Vucci/AP");
+    expect(creditoDeAgencia("REUTERS")).toBe("Reuters");
+    expect(creditoDeAgencia("")).toBe("Reuters");
+  });
+
+  it("o asset do Acervo Worker vira 'Foto: Fulano/Reuters'", () => {
+    const c = creditoDoAsset({
+      source: "acervo_worker",
+      imageUrl: "https://euajournal.com/api/acervo-worker/imagem/abc",
+      sourcePageUrl: "https://www.reuters.com/world/us/materia",
+      author: "REUTERS/Jonathan Ernst/Pool",
+      license: "Reuters editorial",
+      width: 2400,
+      height: 1600,
+    });
+    expect(c && textoDoCredito(c)).toBe("Foto: Jonathan Ernst/Reuters");
+    expect(c?.href).toBe("https://www.reuters.com/world/us/materia");
   });
 });

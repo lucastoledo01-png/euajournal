@@ -80,6 +80,44 @@ export function htmlDoCredito(c: CreditoDaFoto): string {
   return `<p class="credito-da-foto"${dims}>${dentro}</p>`;
 }
 
+/*
+ * Foto de agência (04/12/2026). O banco do Acervo Worker grava o crédito como a
+ * Reuters o escreve ("REUTERS/Jonathan Ernst/Pool") e a licença como "Reuters
+ * editorial", e a capa saía "Foto: REUTERS/Jonathan Ernst/Pool, Reuters
+ * editorial, via euajournal.com". O crédito de agência é o do jornalismo:
+ * fotógrafo e agência, "Foto: Jonathan Ernst/Reuters".
+ */
+const AGENCIAS: Record<string, string> = {
+  reuters: "Reuters",
+  ap: "AP",
+  "ap photo": "AP",
+  afp: "AFP",
+  "getty images": "Getty Images",
+  epa: "EPA",
+  efe: "EFE",
+  bloomberg: "Bloomberg",
+};
+const MARCA_DE_ARQUIVO = /^(file photo|file|pool|handout|via reuters|reuters)$/i;
+
+function nomeEmTitulo(nome: string): string {
+  if (nome !== nome.toUpperCase()) return nome;
+  return nome.toLowerCase().replace(/(^|[\s'-])(\p{L})/gu, (_m, a: string, b: string) => a + b.toUpperCase());
+}
+
+/** "REUTERS/Jonathan Ernst/Pool" vira "Jonathan Ernst/Reuters"; sem fotógrafo, só a agência. */
+export function creditoDeAgencia(bruto: string | null | undefined, agenciaPadrao = "Reuters"): string {
+  const partes = semTags(bruto ?? "")
+    .replace(/\s*\([^)]*\)/g, "")
+    .split(/\s*\/\s*/)
+    .map((p) => p.trim())
+    .filter(Boolean);
+  const agencia = AGENCIAS[(partes[0] ?? "").toLowerCase()];
+  const resto = agencia ? partes.slice(1) : partes;
+  const nome = resto.find((p) => !MARCA_DE_ARQUIVO.test(p) && !AGENCIAS[p.toLowerCase()]);
+  const quem = agencia ?? agenciaPadrao;
+  return nome ? `${nomeEmTitulo(nome.replace(/[,;:]+$/, "").trim())}/${quem}` : quem;
+}
+
 const ORIGEM_DA_FONTE: Record<string, string> = {
   wikimedia_commons: "Wikimedia Commons",
   flickr_commons: "Flickr",
@@ -106,6 +144,15 @@ export function creditoDoAsset(
   nomeDoAcervo = "acervo eua.journal",
 ): CreditoDaFoto | null {
   if (!asset?.imageUrl) return null;
+  if (asset.source === "acervo_worker") {
+    return {
+      autor: creditoDeAgencia(asset.author),
+      licenca: "",
+      origem: "",
+      href: httpOuVazio(asset.sourcePageUrl) || httpOuVazio(asset.imageUrl),
+      ...(asset.width && asset.height ? { largura: asset.width, altura: asset.height } : {}),
+    };
+  }
   const provedor = String(asset.metadata?.provedor ?? "");
   const porEndereco = creditoPorEndereco(asset.imageUrl, nomeDoAcervo);
   let origem = ORIGEM_DA_FONTE[asset.source ?? ""] ?? "";

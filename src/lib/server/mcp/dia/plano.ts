@@ -59,6 +59,12 @@ export type PautaDoPlano = {
   soBrasil?: boolean;
   /** Uma pessoa conhecida do grande público brasileiro está no fato. */
   famoso?: boolean;
+  /**
+   * A primeira notícia com os mesmos nomes nos últimos dias (ISO), quando é de
+   * antes de ontem (04/12/2026): o caso Buffett, morte de 01/12 voltando em
+   * 04/12 por um perfil de hoje.
+   */
+  assuntoDesde?: string;
 };
 
 export type MaterialDoPlano = {
@@ -85,6 +91,54 @@ export function veiculosLexicos(titulo: string, doDia: Array<{ titulo: string; d
 }
 
 export const VEICULOS_DA_PAUTA_QUENTE = 3;
+
+/** Quanto tempo um assunto pode ter antes de virar "requentado": hoje e ontem. */
+export const IDADE_DO_ASSUNTO_FRESCO_H = 36;
+
+/*
+ * Pura: a primeira vez que os nomes do título apareceram na coleta, quando é
+ * de antes da janela de hoje e ontem (04/12/2026). A morte de Warren Buffett
+ * saiu em 01/12, e em 04/12 a Bloomberg Línea publicou "a vida simples do
+ * bilionário": a régua de 36 horas olhava a data da MATÉRIA, que era de hoje,
+ * e não a do FATO. Com os mesmos nomes do título (a mesma régua de
+ * `veiculosLexicos`), a notícia mais antiga diz desde quando o assunto corre.
+ * É informação para o editor, não veto: o Jensen depondo hoje tem nomes de
+ * duas semanas atrás e um fato novo.
+ */
+export function assuntoDesde(
+  titulo: string,
+  historico: Array<{ titulo: string; publicadoEm: string }>,
+  agora: Date = new Date(),
+): string | null {
+  const nomes = nomesDoTitulo(titulo);
+  if (nomes.size === 0) return null;
+  let maisAntiga: string | null = null;
+  for (const h of historico) {
+    if (!h.publicadoEm) continue;
+    const comuns = [...nomesDoTitulo(h.titulo)].filter((n) => nomes.has(n)).length;
+    if (comuns < Math.min(2, nomes.size)) continue;
+    if (!maisAntiga || h.publicadoEm < maisAntiga) maisAntiga = h.publicadoEm;
+  }
+  if (!maisAntiga) return null;
+  const horas = (agora.getTime() - Date.parse(maisAntiga)) / 3_600_000;
+  return horas > IDADE_DO_ASSUNTO_FRESCO_H ? maisAntiga : null;
+}
+
+/*
+ * As duas regras do dono de 04/12/2026, em texto, lidas pelo plano e pelo
+ * complemento. A pauta tem de mexer com dinheiro, poder, carreira, negócio,
+ * custo de vida ou a relação Brasil e EUA; curiosidade e anedota não entram
+ * nem para completar o dia.
+ */
+export const REGRA_DA_RELEVANCIA =
+  "O QUE NÃO ENTRA NEM PARA COMPLETAR O DIA (regra do dono, 04/12/2026): curiosidade e anedota sem efeito na vida, no bolso ou na carreira de quem sonha com os EUA. " +
+  "Folclore e bicho (o Pé-Grande, o jacaré no jogo), ritual e brincadeira de político (o perdão do peru de Ação de Graças), discurso ou homenagem de celebridade sem consequência (atriz discursando na Calçada da Fama), " +
+  "detalhe de conteúdo de filme, série ou jogo. O NEGÓCIO por trás entra: o faturamento da Rockstar com GTA, Miami transformada para o lançamento do jogo, a bilheteria que move uma empresa. " +
+  "A pergunta é sempre: isto muda dinheiro, poder, trabalho, custo de vida ou a relação Brasil e EUA? Se não, fica de fora, mesmo QUENTE e mesmo com gente conhecida.";
+
+export const REGRA_DO_ASSUNTO_ANTIGO =
+  "ASSUNTO DESDE dd/mm quer dizer que os mesmos nomes já estavam no noticiário antes de ontem. A pauta só entra se trouxer um FATO NOVO de hoje (um depoimento, uma decisão, um número novo). " +
+  "Perfil, retrospectiva, homenagem, \"a vida de\", \"o que se sabe\" e repercussão de um fato de dias atrás não são fato novo: ficam de fora (a morte de Warren Buffett foi em 01/12, e o perfil da vida dele publicado em 04/12 não entra).";
 
 /*
  * O que o público do perfil quer ver (auditoria do Instagram de 02/12/2026).
@@ -152,7 +206,8 @@ export function ordemDasPautas(a: PautaDoPlano, b: PautaDoPlano): number {
 
 /** Pura: as marcas da pauta na lista que o Claude lê. */
 export function marcasDaPauta(p: PautaDoPlano): string {
-  return `${p.quente ? " | QUENTE" : ""}${p.brasil ? " | BRASIL E EUA" : ""}${p.soBrasil ? " | SÓ BRASIL" : ""}${p.famoso ? " | GENTE CONHECIDA" : ""}${p.prioritaria ? " | FONTE PRIORITÁRIA" : ""}`;
+  const desde = p.assuntoDesde ? ` | ASSUNTO DESDE ${p.assuntoDesde.slice(8, 10)}/${p.assuntoDesde.slice(5, 7)}` : "";
+  return `${desde}${p.quente ? " | QUENTE" : ""}${p.brasil ? " | BRASIL E EUA" : ""}${p.soBrasil ? " | SÓ BRASIL" : ""}${p.famoso ? " | GENTE CONHECIDA" : ""}${p.prioritaria ? " | FONTE PRIORITÁRIA" : ""}`;
 }
 /*
  * O feed é vídeo e carrossel (10/11/2026, decisão do dono): a imagem estática
@@ -211,8 +266,11 @@ export function pautaDoPlano(
   doDia: Array<{ titulo: string; dominio: string }>,
   publicadoEm: string | null,
   prioritaria = false,
+  historico: Array<{ titulo: string; publicadoEm: string }> = [],
+  agora: Date = new Date(),
 ): PautaDoPlano {
   const v = veiculosLexicos(c.title, doDia);
+  const desde = assuntoDesde(c.title, historico, agora);
   const interesse = interesseDoPublico(c.title, c.summary ?? "");
   return {
     storyId: c.storyId,
@@ -229,6 +287,7 @@ export function pautaDoPlano(
     ...(interesse.brasil ? { brasil: true } : {}),
     ...(interesse.soBrasil ? { soBrasil: true } : {}),
     ...(interesse.famoso ? { famoso: true } : {}),
+    ...(desde ? { assuntoDesde: desde } : {}),
   };
 }
 
@@ -311,6 +370,8 @@ const SYSTEM = [
   "O PERFIL É UM JORNAL DOS EUA. Notícia só do Brasil, sem os Estados Unidos no fato (STF, briga política interna, Congresso, polícia), não entra em canal nenhum, nem com gente conhecida no centro. A marca SÓ BRASIL quer dizer que o título não cita os EUA: confira no resumo. Se o fato acontece nos EUA ou envolve os EUA (Flávio nos EUA, americano no Brasil, Washington reagindo), ele serve; se não, fica de fora.",
   "Critérios, nesta ordem: 1) BRASIL E EUA, o fato que liga o Brasil aos Estados Unidos (brasileiro nos EUA, Trump ou o governo americano falando do Brasil, Lula e Washington, dólar e mercado brasileiro reagindo aos EUA), marcado BRASIL E EUA; 2) GENTE CONHECIDA do público brasileiro no centro (Trump, Musk, Bezos, Zuckerberg, Lula, Bolsonaro), marcado GENTE CONHECIDA; 3) o que está QUENTE (mais veículos contando o mesmo fato; as marcadas QUENTE têm 3 ou mais); 4) utilidade que dá vontade de mandar para alguém (o teste de alerta na TV, a taxa das compras até US$ 50). Variedade de editorias, nada de imigração.",
   "O QUE O PERFIL NÃO QUER (auditoria de 02/12/2026): notícia de empresa americana sem rosto e sem ligação com o Brasil (balanço de varejista, índice de bolsa batendo recorde, investimento de outro país nos EUA, bilheteria) e vídeo de curiosidade sem notícia (bicho, óvni, desfile) ficaram entre 100 e 300 views, contra mais de 2 mil do Brasil nos EUA. Só entram para completar o dia, nunca na frente de uma pauta marcada BRASIL E EUA ou GENTE CONHECIDA.",
+  REGRA_DA_RELEVANCIA,
+  REGRA_DO_ASSUNTO_ANTIGO,
   "Prefira NARRATIVAS: a história que está andando e rende capítulo (personagem conhecido, conflito, virada, número que surpreende, decisão com consequência), e não o comunicado frio ou a matéria de serviço. Pauta fria só completa o dia.",
   "Newsletter: as pautas mais fortes do dia, a mais forte primeiro. Matérias do portal: pautas com material para um texto completo e que alguém procuraria no Google. Posts: as mais quentes e visuais, com gente ou marca conhecida no centro. Reels sugeridos (vídeos de terceiros): só vídeo que conte uma notícia, sem humor.",
   "O INSTAGRAM É CARROSSEL E VÍDEO DE VERDADE, como o Not Journal (74% carrossel, o resto vídeo, nenhum Reel de foto com música). O dia leva todas as peças da cadência: os posts de notícia em `posts` e os Reels de vídeo em `reels`.",

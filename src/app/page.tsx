@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { PortalHome } from "@/components/PortalHome";
 import { MARCA, TITULO_DO_SITE } from "@/lib/marca";
 import { dadosEstruturadosDaHome, jsonLdSeguro } from "@/lib/server/dados-estruturados-do-artigo";
-import { comDestaqueFixado, montarHome, pautasRecentes } from "@/lib/server/portal";
+import { comDestaqueFixado, fotosDasEditorias, montarHome, pautasRecentes } from "@/lib/server/portal";
 import { DEFAULT_PROJECT_ID, getProjectById } from "@/lib/server/projects";
 import { modoDosRamos } from "@/lib/server/ramos/modo";
 
@@ -71,7 +71,7 @@ export default async function Home() {
   return (
     <>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdSeguro(dadosEstruturadosDaHome()) }} />
-      <PortalHome dados={montarHome(await comDestaqueFixado(pautas, projeto))} />
+      <PortalHome dados={montarHome(await comDestaqueFixado(pautas, projeto), await fotosDasEditorias(DEFAULT_PROJECT_ID).catch(() => ({})))} />
     </>
   );
 }

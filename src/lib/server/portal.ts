@@ -285,6 +285,32 @@ export async function pautasRecentes(
   return juntarPautasEArtigos(pautas, artigos, opcoes.timezone, fontesDasPautas).slice(0, limite);
 }
 
+/**
+ * As capas das matérias publicadas, por editoria, da mais recente para a mais
+ * antiga (04/12/2026): a reserva dos cards de "Seções em foco". Falha de
+ * leitura devolve vazio, e o card cai na peça tipográfica, como antes.
+ */
+export async function fotosDasEditorias(projectId: string, limite = 400): Promise<Partial<Record<EditoriaId, string[]>>> {
+  const client = getSupabaseAdminClient();
+  const { data, error } = await client
+    .from("articles")
+    .select("title, category, cover_image")
+    .eq("project_id", projectId)
+    .eq("status", "published")
+    .not("cover_image", "is", null)
+    .order("published_at", { ascending: false })
+    .limit(limite);
+  if (error || !data) return {};
+  const mapa: Partial<Record<EditoriaId, string[]>> = {};
+  for (const a of data as Array<{ title: string | null; category: string | null; cover_image: string | null }>) {
+    const capa = (a.cover_image ?? "").trim();
+    if (!capa) continue;
+    const id = editoriaDaPauta(a.category ?? "", a.title ?? "");
+    (mapa[id] ??= []).push(capa);
+  }
+  return mapa;
+}
+
 /** As pautas separadas nos blocos que a home desenha. */
 /**
  * A manchete fixada pelo dono, em `projects.settings.portal.destaque` (o slug).
@@ -343,7 +369,7 @@ const TAMANHO_DO_FEED = 16;
  * O dono abriu a home e viu a mesma matéria três vezes. Agora a montagem
  * reparte: cada bloco só recebe o que nenhum bloco acima dele recebeu.
  */
-export function montarHome(todas: PautaDoPortal[]) {
+export function montarHome(todas: PautaDoPortal[], fotosDasEditorias: Partial<Record<EditoriaId, string[]>> = {}) {
   /*
    * A mesma notícia em duas edições seguidas chega como duas pautas, com ids
    * diferentes e o mesmo endereço ou o mesmo título (medido em 05/10/2026: a
@@ -391,7 +417,7 @@ export function montarHome(todas: PautaDoPortal[]) {
     ultimas,
     maisNovaPorEditoria,
     porEditoria: agruparPorEditoria(pautas.filter((p) => p.id !== destaque?.id)),
-    secoes: secoesEmFoco(pautas),
+    secoes: secoesEmFoco(pautas, fotosDasEditorias),
   };
 }
 
@@ -406,7 +432,7 @@ export type SecaoEmFoco = { editoria: EditoriaId; imagem: string | null; total: 
  * peça tipográfica por dias tendo foto na anterior. Sem pauta com foto, sem
  * foto, e o card mostra a peça tipográfica com a cor da editoria.
  */
-export function secoesEmFoco(pautas: PautaDoPortal[]): SecaoEmFoco[] {
+export function secoesEmFoco(pautas: PautaDoPortal[], fotosDasEditorias: Partial<Record<EditoriaId, string[]>> = {}): SecaoEmFoco[] {
   /*
    * Uma foto não se repete na fileira enquanto houver outra. As edições de
    * setembro usaram a mesma foto de Wall Street como reserva em dezenas de
@@ -417,7 +443,13 @@ export function secoesEmFoco(pautas: PautaDoPortal[]): SecaoEmFoco[] {
   const usadas = new Set<string>();
   return EDITORIAS.map(({ id }) => {
     const daEditoria = pautas.filter((p) => p.editoria === id);
-    const fotos = daEditoria.map((p) => p.imagem).filter((f): f is string => Boolean(f));
+    /*
+     * Depois das pautas da home, as fotos de TODAS as matérias publicadas da
+     * editoria (04/12/2026). A home lê as 30 matérias mais recentes, e
+     * Custo de vida, com seis matérias mais antigas que isso, ficava sem foto
+     * no card.
+     */
+    const fotos = [...daEditoria.map((p) => p.imagem), ...(fotosDasEditorias[id] ?? [])].filter((f): f is string => Boolean(f));
     const imagem = fotos.find((f) => !usadas.has(f)) ?? fotos[0] ?? null;
     if (imagem) usadas.add(imagem);
     return { editoria: id, imagem, total: daEditoria.length };

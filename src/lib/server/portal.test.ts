@@ -131,6 +131,16 @@ describe("seções em foco", () => {
     expect(trabalho).toEqual({ editoria: "trabalho", imagem: null, total: 0 });
   });
 
+  it("editoria fora das pautas da home usa a capa mais recente do arquivo (Custo de vida, 04/12/2026)", () => {
+    const pautas = [p("a", "economia", "https://x/a.jpg")];
+    const secoes = secoesEmFoco(pautas, { "custo-de-vida": ["https://x/mercado.jpg", "https://x/velha.jpg"], economia: ["https://x/z.jpg"] });
+    expect(secoes.find((s) => s.editoria === "custo-de-vida")?.imagem).toBe("https://x/mercado.jpg");
+    // A pauta da home continua mandando onde ela existe.
+    expect(secoes.find((s) => s.editoria === "economia")?.imagem).toBe("https://x/a.jpg");
+    // O total é das pautas da home, não do arquivo.
+    expect(secoes.find((s) => s.editoria === "custo-de-vida")?.total).toBe(0);
+  });
+
   it("a mesma foto não se repete na fileira enquanto a editoria tiver outra", () => {
     const pautas = [
       p("a", "economia", "https://x/wall-street.jpg"),

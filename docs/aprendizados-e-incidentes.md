@@ -2504,3 +2504,54 @@ como valor padrão num campo que vai para o prompt é o jeito mais curto de
 quebrar isso sem erro nenhum. E "o Claude relata que a plataforma não grava" se
 investiga contando linhas no banco antes de mexer em código: as cinco causas
 estavam nas linhas de `tarefas_do_claude`.
+
+### 03/12/2026: a chave da deduplicação virou o link da fonte, e 31 matérias saíram sem fonte
+
+**Sintoma.** A auditoria do portal achou 32 matérias com "a fonte está gravada
+e não aparece com link": sem seção "Fontes" e sem o link na abertura. Todas do
+motor Claude, e só as que vieram do link do dono ou do Google News.
+
+**Causa.** `pautaDaCandidata` montava a pauta com `c.canonicalUrl || c.url`. A
+`canonicalUrl` é a CHAVE normalizada da deduplicação, sem esquema
+("political.org/2026/11/30/..."). `safeHttpUrl` a recusava, o link da
+abertura e a seção "Fontes" sumiam em silêncio, e o `source_urls` da linha,
+que vem de outro lugar, continuava certo. Por isso a coluna dizia que havia
+fonte e a página não mostrava nenhuma.
+
+**Corrigido.** `enderecoDaFonte` prefere o link com esquema e troca o agregador
+pelo endereço que o pacote resolveu. As 23 matérias publicadas que tinham URL
+ganharam a seção por script; as 8 sem URL nenhuma ficaram como estão.
+
+**Lição.** Campo que serve de chave não serve de endereço, mesmo quando os dois
+parecem a mesma URL. E é a "regra que lê uma chave e grava outra" com outro
+rosto: a coluna gravada e o HTML renderizado vinham de campos diferentes.
+
+### 03/12/2026: o Listmonk não envia nada desde 02/12, e a inscrição parece funcionar
+
+**Sintoma.** Nenhum visível. A inscrição pelo site responde "pronto", o lead
+é gravado, o assinante entra no Listmonk. Achado lendo `GET /api/logs` do
+Listmonk durante um teste de inscrição.
+
+**Causa.** O SMTP foi trocado para o Office 365 em 02/12 às 20:43 (horário do
+servidor), e toda tentativa de envio volta `535 5.7.139 Authentication
+unsuccessful`. A lista `sitelist` é de dupla confirmação (decisão de 14/10),
+então quem se inscreve fica `unconfirmed` esperando um e-mail que nunca sai,
+e a campanha da newsletter também não sairia.
+
+**O que fazer.** A senha (ou a permissão de SMTP AUTH da caixa no Microsoft
+365) se conserta no painel do Listmonk, nunca por `PUT` na API (ver "O que não
+fazer" no CLAUDE.md). A conferência é `GET /api/logs` sem nenhum `535` depois
+de uma inscrição de teste.
+
+**Lição.** "A inscrição entrou na lista" não prova que a pessoa vai receber.
+Quem envia é o SMTP, e o único lugar que diz se ele funciona é o log do
+Listmonk.
+
+### 03/12/2026: pauta largada em "coletando" nunca mais era coletada
+
+**Causa.** O coletor local só pega pauta `pendente`. Se ele fecha no meio
+(notebook fechado, janela encerrada), a pauta fica `coletando` para sempre.
+
+**Corrigido.** `coletando` sem notícia há mais de 10 minutos volta a ser
+coletada, e o coletor não retoma a que ele mesmo acabou de fazer
+(`reuters-scraper`, PR #10).

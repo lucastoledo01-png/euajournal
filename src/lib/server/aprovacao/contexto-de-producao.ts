@@ -60,14 +60,42 @@ export function pautaDaOrigemDoArtigo(o: OrigemDoArtigo): PautaDoContexto {
   };
 }
 
+/**
+ * O endereço da matéria de origem, com esquema, para o link do texto e a seção
+ * "Fontes" (02/12/2026). `canonicalUrl` é a CHAVE normalizada da deduplicação
+ * e vem sem "https://" ("political.org/2026/11/30/..."): usada como link, ela
+ * não passa em `safeHttpUrl`, e 31 matérias do motor Claude saíram sem fonte
+ * nenhuma. O endereço do agregador também não serve de fonte: vale o que o
+ * pacote factual resolveu.
+ */
+export function enderecoDaFonte(c: Pick<CandidataPersistida, "url" | "canonicalUrl"> & { factualPackage?: { source_urls?: unknown } | null }): string {
+  const ehLink = (u: unknown): u is string => typeof u === "string" && /^https?:\/\//i.test(u.trim());
+  const agregador = (u: string) => /^https?:\/\/(news\.)?google\.[a-z.]+\//i.test(u);
+  const resolvidas = Array.isArray(c.factualPackage?.source_urls) ? (c.factualPackage!.source_urls as unknown[]) : [];
+  const candidatos = [c.url, ...resolvidas, c.canonicalUrl].filter(ehLink).map((u) => u.trim());
+  const proprio = candidatos.find((u) => !agregador(u));
+  if (proprio) return proprio;
+  if (c.canonicalUrl && !/^https?:/i.test(c.canonicalUrl) && !/^(news\.)?google\./i.test(c.canonicalUrl)) return `https://${c.canonicalUrl}`;
+  return candidatos[0] ?? c.url ?? "";
+}
+
+/** O domínio do endereço, sem "www.": o nome do veículo quando a candidata não grava outro. */
+function dominioDaFonte(url: string): string {
+  try {
+    return new URL(url).hostname.replace(/^www\./, "");
+  } catch {
+    return "";
+  }
+}
+
 /** A pauta a partir da candidata gravada: o caminho das peças antigas e da seleção refeita. */
 export function pautaDaCandidata(c: CandidataPersistida): PautaDoContexto {
   const k = c.classificacao;
   return {
     storyId: c.storyId,
     titulo: c.title,
-    url: c.canonicalUrl || c.url,
-    fonteNome: c.sourceDomain ?? "",
+    url: enderecoDaFonte(c),
+    fonteNome: dominioDaFonte(enderecoDaFonte(c)) || (c.sourceDomain ?? ""),
     /*
      * A data gravada da candidata, e nunca o relógio (02/12/2026). Vazio aqui
      * virava `new Date()` na pauta avaliada, o prompt da newsletter mudava a

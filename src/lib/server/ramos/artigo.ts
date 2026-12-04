@@ -162,7 +162,8 @@ REGRA DE FATO, acima de qualquer outra:
 FORMA (o contrato do JSON):
 - Sem travessão. Sem emoji. Sem saudação nem despedida.
 - "subtitulo": a linha fina, uma frase que acrescenta ao título e não o repete.
-- "descricao_seo": de 120 a 155 caracteres, frase inteira.
+- "titulo_seo": o título do resultado de busca, ATÉ 60 caracteres contando espaços, frase inteira (nunca cortada no meio de um número ou de uma expressão). Abre pelo nome próprio ou pelo assunto que a pessoa digitaria, e diz o país (EUA, o órgão, a cidade ou a moeda). Sigla só com o nome junto. Não é cópia do "titulo": é a versão curta dele.
+- "descricao_seo": de 120 a 155 caracteres, frase inteira, que acrescenta ao "titulo_seo" (um número, um prazo, quem é afetado) em vez de repetir as palavras dele.
 - "essencial": devolva SEMPRE lista vazia. O bloco de tópicos é da newsletter, e a matéria do portal não o tem (14/10/2026).
 - "abertura": dois parágrafos. Marque UMA vez, no primeiro, o trecho que vira link para a fonte original, entre colchetes duplos: [[segundo a Axios]]. Só o nome do veículo ou a expressão que o cita.
 - "secoes": de duas a quatro, cada uma com "intertitulo" em forma de pergunta (terminando em "?") e de um a três parágrafos.

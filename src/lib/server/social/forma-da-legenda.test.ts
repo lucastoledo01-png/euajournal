@@ -86,6 +86,16 @@ function pacote(extra: Partial<PacoteFactual> = {}): PacoteFactual {
   };
 }
 
+describe("o número com milhar torto", () => {
+  it("acusa o ponto seguido de quatro dígitos e aceita o milhar certo", () => {
+    const torto = conferirFormaDaLegenda("O Ibovespa fechou aos 176.7800 pontos na quinta-feira (26).", "Ibovespa dispara");
+    expect(torto.some((p) => /milhar errado: 176\.7800/.test(p.detalhe))).toBe(true);
+    for (const certo of ["O Ibovespa fechou aos 176.780 pontos.", "A dívida passa de R$ 11.000.000 e cresce 4,2%.", "O dólar fechou a R$ 5,7441."]) {
+      expect(conferirFormaDaLegenda(certo, "x").some((p) => /milhar/.test(p.detalhe))).toBe(false);
+    }
+  });
+});
+
 describe("a atribuição dentro da frase", () => {
   it("'segundo X' com X no pacote passa", () => {
     expect(atribuicoesDaLegendaSemLastro("O movimento acelerou, de acordo com a Caixin.", pacote(), "Axios")).toEqual([]);

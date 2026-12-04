@@ -1,6 +1,7 @@
 import { getImageProps } from "next/image";
 import type { EditoriaId } from "@/lib/editorias";
 import { enderecoLimpoDaImagem, fotoNaLargura, hostOtimizavel, miniaturaDoCommons, recorteDaFoto } from "@/lib/imagem-da-capa";
+import { FotoQueEncaixa } from "./FotoQueEncaixa";
 
 /**
  * As peças pequenas que a home, a lista de edições e o artigo dividem.
@@ -71,7 +72,6 @@ export function FotoDaPauta({
   inteira?: boolean;
 }) {
   const classe = `absolute inset-0 h-full w-full object-cover ${recorteDaFoto(src).classe} transition-transform duration-500 group-hover:scale-[1.03] motion-reduce:transition-none motion-reduce:group-hover:scale-100`;
-  const classeInteira = "absolute inset-0 h-full w-full object-contain";
   const fonte = src ? fotoNaLargura(enderecoDaFoto(src), prioridade ? 1280 : 960) : "";
 
   /*
@@ -103,21 +103,15 @@ export function FotoDaPauta({
       */}
       <SemFoto rotulo={rotulo} editoria={editoria} />
       {inteira && (otimizada || fonte) ? (
-        // O desfoque deixa a borda da cópia translúcida, e por ela aparecia a
-        // peça tipográfica de baixo (o "BRASIL" e a faixa verde no celular,
-        // 05/11/2026). A camada opaca, da cor da peça, tampa a peça só aqui.
-        <div className="absolute inset-0 overflow-hidden bg-[#18181B]" aria-hidden="true">
-          {/* eslint-disable-next-line @next/next/no-img-element, jsx-a11y/alt-text */}
-          <img
-            {...(otimizada ?? { src: fonte, decoding: "async" as const })}
-            alt=""
-            className={`absolute inset-0 h-full w-full scale-125 object-cover ${recorteDaFoto(src).classe} blur-2xl brightness-90`}
-          />
-        </div>
+        <FotoQueEncaixa
+          imgProps={otimizada ?? { src: fonte, decoding: "async", loading: prioridade ? "eager" : "lazy" }}
+          classePreenchendo={classe}
+          classeDoFundo={`absolute inset-0 h-full w-full scale-125 object-cover ${recorteDaFoto(src).classe} blur-2xl brightness-90`}
+        />
       ) : null}
-      {otimizada ? (
+      {inteira ? null : otimizada ? (
         // eslint-disable-next-line @next/next/no-img-element, jsx-a11y/alt-text
-        <img {...otimizada} className={inteira ? classeInteira : classe} />
+        <img {...otimizada} className={classe} />
       ) : fonte ? (
         // eslint-disable-next-line @next/next/no-img-element
         <img
@@ -126,7 +120,7 @@ export function FotoDaPauta({
           loading={prioridade ? "eager" : "lazy"}
           fetchPriority={prioridade ? "high" : undefined}
           decoding="async"
-          className={inteira ? classeInteira : classe}
+          className={classe}
         />
       ) : null}
     </div>

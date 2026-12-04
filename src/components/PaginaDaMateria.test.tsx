@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { PaginaDaMateria, type MateriaDaPagina } from "./PaginaDaMateria";
 
@@ -34,7 +34,7 @@ function jsonLd(container: HTMLElement): Record<string, unknown> {
 describe("PaginaDaMateria", () => {
   it("a foto da capa aparece uma vez, e o crédito dela fica embaixo da capa", () => {
     const { container } = render(<PaginaDaMateria article={materia} comComentarios={false} />);
-    // A capa usa a foto duas vezes (a inteira e o fundo desfocado, 14/10/2026); o corpo, nenhuma.
+    // A capa usa a foto uma vez visível (o fundo desfocado só existe para a foto em pé, 04/12/2026); o corpo, nenhuma.
     const noCorpo = [...(container.querySelector(".artigo-corpo")?.querySelectorAll("img") ?? [])].filter((i) => (i.getAttribute("src") ?? "").includes("Wall_Street"));
     expect(noCorpo).toHaveLength(0);
     const naCapa = [...(container.querySelector("figure")?.querySelectorAll("img") ?? [])].filter((i) => (i.getAttribute("src") ?? "").includes("Wall_Street"));
@@ -72,13 +72,28 @@ describe("PaginaDaMateria", () => {
     expect(container.textContent).not.toContain("O que você precisa saber");
   });
 
-  it("a capa mostra a foto inteira, sem cortar, sobre a própria foto desfocada (14/10/2026)", () => {
-    const { container } = render(<PaginaDaMateria article={materia} comComentarios={false} />);
-    const capa = container.querySelector("figure");
-    const fotos = [...(capa?.querySelectorAll("img") ?? [])];
-    // Uma visível, inteira (contain), e o fundo decorativo, sem texto alternativo.
-    expect(fotos.some((i) => (i.getAttribute("class") ?? "").includes("object-contain"))).toBe(true);
-    const fundo = fotos.find((i) => (i.getAttribute("class") ?? "").includes("blur"));
+  it("a foto horizontal preenche a capa, e só a em pé vai inteira sobre o desfoque (04/12/2026)", async () => {
+    const medir = async (largura: number, altura: number, esperaDesfoque: boolean) => {
+      const { container } = render(<PaginaDaMateria article={materia} comComentarios={false} />);
+      const visivel = [...(container.querySelector("figure")?.querySelectorAll("img") ?? [])].find((i) => i.getAttribute("aria-hidden") !== "true")!;
+      Object.defineProperty(visivel, "naturalWidth", { value: largura, configurable: true });
+      Object.defineProperty(visivel, "naturalHeight", { value: altura, configurable: true });
+      fireEvent.load(visivel);
+      // O next/image chama o onLoad depois de decodificar a foto: espera o efeito.
+      await waitFor(() =>
+        expect([...(container.querySelector("figure")?.querySelectorAll("img") ?? [])].some((i) => (i.getAttribute("class") ?? "").includes("blur"))).toBe(esperaDesfoque),
+      );
+      return [...(container.querySelector("figure")?.querySelectorAll("img") ?? [])];
+    };
+    // Reuters 3:2: preenche, sem fundo desfocado.
+    const horizontal = await medir(2400, 1600, false);
+    expect(horizontal.some((i) => (i.getAttribute("class") ?? "").includes("blur"))).toBe(false);
+    expect(horizontal.some((i) => (i.getAttribute("class") ?? "").includes("object-cover"))).toBe(true);
+    cleanup();
+    // Retrato em pé: inteiro, com o fundo desfocado decorativo, sem texto alternativo.
+    const emPe = await medir(1600, 2400, true);
+    expect(emPe.some((i) => (i.getAttribute("class") ?? "").includes("object-contain"))).toBe(true);
+    const fundo = emPe.find((i) => (i.getAttribute("class") ?? "").includes("blur"));
     expect(fundo?.getAttribute("alt")).toBe("");
     expect(fundo?.getAttribute("aria-hidden")).toBe("true");
   });

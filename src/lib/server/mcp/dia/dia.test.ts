@@ -333,6 +333,28 @@ describe("o diretor do dia", () => {
     expect(passo.tipo).toBe("pronto");
   });
 
+  it("com o coletor buscando a foto, prepara o pacote e espera, sem abrir a foto (04/12/2026)", async () => {
+    const { d, tarefas, planos } = deps();
+    const plano = await planos.doDia("p1", "2026-12-04");
+    await planos.atualizar(plano.id, { estado: "aprovado", etapa: "preparo", itens: { ...PLANO_VAZIO, posts: ["s1"] } });
+    (candidata as { factualPackage: unknown }).factualPackage = null;
+    let chegando = true;
+    const comColetor = { ...d, fotoChegando: async () => chegando };
+
+    let passo = await proximoPassoDoDia(projeto, "2026-12-04", comColetor);
+    expect(passo.tipo === "tarefa" && passo.tarefa.tipo).toBe("extrair_pacote");
+    await tarefas.entregar((passo as { tarefa: { id: string } }).tarefa.id, {}, "claude");
+    (candidata as { factualPackage: unknown }).factualPackage = { verified_facts: ["x"] };
+
+    passo = await proximoPassoDoDia(projeto, "2026-12-04", comColetor);
+    expect(passo.tipo).toBe("aguardar");
+    expect(passo.tipo === "aguardar" && passo.motivo).toContain("coletor");
+
+    chegando = false;
+    passo = await proximoPassoDoDia(projeto, "2026-12-04", comColetor);
+    expect(passo.tipo === "tarefa" && passo.tarefa.tipo).toBe("escolher_foto");
+  });
+
   it("o post descartado só por falta de verificação volta ao Claude", async () => {
     const { d, tarefas, planos, fotos } = deps();
     const plano = await planos.doDia("p1", "2026-10-30");

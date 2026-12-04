@@ -20,16 +20,19 @@ const REGISTRO = {
 };
 
 describe("termo da pauta", () => {
-  it("usa o nome de quem está na pauta, até dois, e não a consulta de banco de foto", () => {
+  it("usa o nome do protagonista, um só, e não a consulta de banco de foto", () => {
     expect(termoDaPauta({ storyId: "a", atores: ["Jensen Huang", "Nvidia", "Congresso"], cena: "computer chip semiconductor closeup" })).toBe(
-      "Jensen Huang Nvidia",
+      "Jensen Huang",
     );
+    // 04/12/2026: com dois nomes, o banco só casava foto dos dois juntos e devolvia zero.
+    expect(termoDaPauta({ storyId: "a", atores: ["Elon Musk", "Jensen Huang"] })).toBe("Elon Musk");
   });
   it("sem ator, vale a cena", () => {
     expect(termoDaPauta({ storyId: "a", atores: [], cena: "White House Christmas decorations" })).toBe("White House Christmas decorations");
   });
   it("nunca vira comentário nem quebra linha", () => {
     expect(termoDaPauta({ storyId: "a", atores: ["# Trump\nVance"] })).toBe("Trump Vance");
+    expect(termoDaPauta({ storyId: "a", atores: ["Trump", "Vance"] })).toBe("Trump");
   });
 });
 

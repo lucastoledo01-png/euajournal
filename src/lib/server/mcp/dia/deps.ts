@@ -18,7 +18,7 @@ import { avancarNewsletter, gravarNewsletterDoClaude, type DepsDaNewsletter } fr
 import type { DepsDoDiretor } from "./diretor";
 import { abrirFoto, candidatasDaFoto } from "./fotos";
 import { termoDaPauta } from "@/lib/server/acervo-externo/consultas";
-import { niveisDoWorker, textoDosNiveis, workerConfigurado } from "@/lib/server/acervo-externo/worker";
+import { coletorAindaBuscando, niveisDoWorker, textoDosNiveis, workerConfigurado } from "@/lib/server/acervo-externo/worker";
 import { abrirPacote } from "./pacotes";
 import { abrirComplemento as abrirTarefaDoComplemento, type MaterialDoComplemento } from "./complemento";
 import { abrirPlano, interesseDoPublico, ordemDasPautas, pautaDoPlano, pesoDaPauta, reelsDoPlano, veiculosLexicos, volumesDoProjeto, type MaterialDoPlano } from "./plano";
@@ -312,6 +312,19 @@ export function depsDoDiretor(client: SupabaseClient): DepsDoDiretor {
     },
     candidatas: (projeto, ids) => candidatos.buscarPorStoryIds(projeto.id, ids),
     foto: (projeto, id) => lerImagemDaPauta(client, projeto.id, id),
+    /*
+     * A foto espera o coletor (04/12/2026): com ele ligado e a pauta na fila
+     * dele, a tarefa abria antes de a Reuters responder, e o Claude descia
+     * para o Commons. Espera no máximo 30 minutos desde a última notícia da
+     * pauta; coletor desligado, falha ou estado final não seguram nada.
+     */
+    async fotoChegando(_projeto, c) {
+      if (!workerConfigurado()) return false;
+      const termo = termoDaPauta({ storyId: c.storyId, atores: (c.classificacao?.atores ?? []).map(String), titulo: c.title });
+      if (!termo) return false;
+      const n = await niveisDoWorker(termo);
+      return coletorAindaBuscando(n);
+    },
     async abrirFoto(projeto, plano, c) {
       const cena = plano.itens.cenas[c.storyId];
       const lista = await candidatasDaFoto(

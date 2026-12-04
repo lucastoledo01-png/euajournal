@@ -225,6 +225,10 @@ describe("a linha do crédito, montada das fotos", () => {
     expect(autorDaFoto({ attribution: "Foto: Tdorante10 / Wikimedia Commons / CC BY-SA 4.0" })).toBe("Tdorante10");
     expect(autorDaFoto({ attribution: "Dietmar Rabich, CC BY-SA 4.0, via Wikimedia Commons" })).toBe("Dietmar Rabich");
     expect(autorDaFoto({ author: "<a href='x'>Joe Ravi</a>" })).toBe("Joe Ravi");
+    // 04/12/2026: a foto do banco da Reuters assina "REUTERS/Fulano", e o crédito saía "Foto: REUTERS".
+    expect(autorDaFoto({ author: "REUTERS/KENT NISHIMURA" })).toBe("Kent Nishimura");
+    expect(autorDaFoto({ author: "REUTERS/Jonathan Ernst/Pool" })).toBe("Jonathan Ernst");
+    expect(autorDaFoto({ author: "REUTERS/Ann Wang/File Photo" })).toBe("Ann Wang");
     // 02/12/2026: o campo de autor da agência veio com o rótulo dentro.
     expect(autorDaFoto({ author: "Photographer: Peter Dasilva" })).toBe("Peter Dasilva");
     expect(autorDaFoto({ author: "Photo by: Photographer: Ana Lima" })).toBe("Ana Lima");

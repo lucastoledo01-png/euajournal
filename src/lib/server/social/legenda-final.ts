@@ -295,6 +295,12 @@ const DE_ONDE = /\s+from\s+[^,()/]+?(?:,\s*\p{Lu}{2,}\.?)*(?=\s*(?:,|\(|\/|\s+e\
  * from Washington, DC, USA" vira "Bruno Sanchez-Andrade Nuño". Sem pessoa
  * antes da barra, fica a instituição depois dela.
  */
+/** "KENT NISHIMURA" vira "Kent Nishimura"; nome já com caixa mista fica como veio. */
+function tituloDoNome(nome: string): string {
+  if (nome !== nome.toUpperCase()) return nome;
+  return nome.toLowerCase().replace(/(^|[\s'-])(\p{L})/gu, (_m, a: string, b: string) => a + b.toUpperCase());
+}
+
 export function soONomeDoCredito(bruto: string): string {
   const semParenteses = (bruto || "")
     .replace(/\s*\([^)]*\)/g, "")
@@ -302,6 +308,18 @@ export function soONomeDoCredito(bruto: string): string {
     .replace(/\s+via\s+.*$/i, "")
     .trim();
   const partes = semParenteses.split(/\s*\/\s*/).map((p) => p.trim()).filter(Boolean);
+  /*
+   * Agência primeiro (04/12/2026): a Reuters assina "REUTERS/Kent Nishimura",
+   * a AP "AP Photo/Fulano", e às vezes "REUTERS/Fulano/File Photo" ou
+   * "/Pool". O nome é o que vem depois da agência, e as marcas de arquivo e de
+   * pool saem. Sem isso o crédito de toda foto do banco saía "Foto: REUTERS".
+   */
+  const AGENCIA = /^(reuters|ap|ap photo|afp|getty images|epa|efe|bloomberg)$/i;
+  const MARCA = /^(file photo|file|pool|handout|reuters|via reuters)$/i;
+  if (partes.length > 1 && AGENCIA.test(partes[0])) {
+    const nomeDepois = partes.slice(1).find((p) => !MARCA.test(p));
+    if (nomeDepois) return tituloDoNome(nomeDepois.replace(/[,;:]+$/, "").trim());
+  }
   const nome = (partes[0] ?? "").replace(/[,;:]+$/, "").trim();
   if (!nome || siglaDaLicenca(nome)) return "";
   return nome;

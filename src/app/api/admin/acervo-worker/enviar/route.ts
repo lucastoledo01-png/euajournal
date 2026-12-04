@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
-import { requireAdminOrCron } from "@/lib/server/api-auth";
+import { requireColetorOrAdmin } from "@/lib/server/api-auth";
 
 export const dynamic = "force-dynamic";
 
@@ -12,7 +12,7 @@ export const dynamic = "force-dynamic";
  * JSON base64.
  */
 export async function POST(req: NextRequest) {
-  const negado = await requireAdminOrCron(req);
+  const negado = await requireColetorOrAdmin(req);
   if (negado) return negado;
   const base = process.env.ACERVO_WORKER_URL?.replace(/\/$/, "");
   const token = process.env.ACERVO_API_TOKEN;

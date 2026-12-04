@@ -88,3 +88,25 @@ export async function requireAdminOrCron(req: NextRequest): Promise<NextResponse
   if (requireCron(req) === null) return null;
   return requireAdmin(req);
 }
+
+/**
+ * O coletor de fotos que roda no computador de quem produz o dia (03/12/2026).
+ *
+ * Ele precisa de três rotas (ler a fila, relatar o estado, enviar a foto) e
+ * de nada mais. Com o CRON_SECRET, a máquina da operadora guardaria a chave
+ * de todas as rotas automáticas. `ACERVO_COLETOR_TOKEN` só abre estas três;
+ * o painel e o cron continuam entrando como antes. Sem a variável, só eles.
+ */
+export function tokenDoColetorValido(req: NextRequest, env: NodeJS.ProcessEnv = process.env): boolean {
+  const esperado = (env.ACERVO_COLETOR_TOKEN ?? "").trim();
+  if (esperado.length < 24) return false;
+  const recebido = (req.headers.get("authorization") ?? "").replace(/^Bearer\s+/i, "").trim();
+  const a = Buffer.from(recebido);
+  const b = Buffer.from(esperado);
+  return a.length === b.length && timingSafeEqual(a, b);
+}
+
+export async function requireColetorOrAdmin(req: NextRequest): Promise<NextResponse | null> {
+  if (tokenDoColetorValido(req)) return null;
+  return requireAdminOrCron(req);
+}

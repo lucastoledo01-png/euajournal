@@ -137,6 +137,10 @@ export const EscolhaDaFotoSchema = z.object({
         fonte: z.string().optional(),
         pagina: z.string().optional(),
         descricao: z.string().default(""),
+        foco: z
+          .object({ x: z.number().min(0).max(1), y: z.number().min(0).max(1) })
+          .optional()
+          .describe("Onde está o ROSTO de quem o slide nomeia, de 0 a 1 na foto (x da esquerda, y do topo). Obrigatório: é o ponto do recorte."),
       }),
     )
     .max(4)
@@ -145,7 +149,15 @@ export const EscolhaDaFotoSchema = z.object({
 });
 
 /** Uma foto de slide já resolvida: o que a arte do carrossel desenha e o crédito da legenda. */
-export type FotoDoSlide = { imageUrl: string; attribution: string };
+export type FotoDoSlide = { imageUrl: string; attribution: string; foco?: { x: number; y: number } };
+
+/*
+ * O texto do slide ocupa a metade de baixo da peça (04/12/2026): rosto abaixo
+ * disso fica atrás das letras, como o do Musk no quadro do Capitólio e embaixo
+ * do boné "Gulf of America". A foto de slide chega com o ponto do rosto, e o
+ * rosto que está na metade de baixo da foto é recusado.
+ */
+export const ROSTO_MAIS_BAIXO_DO_SLIDE = 0.5;
 
 const ESQUEMA = z.toJSONSchema(EscolhaDaFotoSchema, { io: "input" }) as Record<string, unknown>;
 
@@ -213,7 +225,9 @@ export async function abrirFoto(projeto: Project, data: string, material: Materi
             "(outro ângulo, outra pessoa citada, o lugar, o produto, o número em contexto), pelo índice de uma candidata ou com imagem_url, autor e fonte. Slide sem foto sai do carrossel. " +
             "Cada foto mostra QUEM o slide nomeia: o protagonista de perto no slide da fala dele, a outra pessoa da história (o cônjuge, o sócio, o rival, quem acusa), " +
             "os dois juntos quando o slide é sobre a relação, o líder do país ou do órgão no slide da reação dele. Foto de imprensa vale quando é a única da pessoa; diga a fonte. " +
-            "Nunca prédio, telhado ou fachada genérica no lugar de uma pessoa nomeada, e nunca a mesma pessoa no mesmo ângulo em dois slides. "
+            "Nunca prédio, telhado ou fachada genérica no lugar de uma pessoa nomeada, e nunca a mesma pessoa no mesmo ângulo em dois slides. " +
+            "O TEXTO DO SLIDE COBRE A METADE DE BAIXO DA PEÇA: em cada foto de slide diga em `foco` onde está o rosto (x e y de 0 a 1); rosto na metade de baixo da foto (y acima de 0,5) é recusado, porque fica atrás das letras. " +
+            "Recuse também a foto em que o rosto aparece pequeno no meio de muita coisa (quadro, multidão, plano aberto) ou em que um texto domina a imagem (boné, cartaz, faixa, letreiro): o slide mostra a pessoa, não a mensagem de outra pessoa. "
           : "") +
         `Confiança abaixo de ${PISO_DE_CONFIANCA} é recusa.`,
       orientacao: "Olhe as imagens anexadas e responda SÓ com o JSON do esquema.",
@@ -317,8 +331,16 @@ export async function fotosDosSlides(
       recusas.push(`foto ${i + 1} do carrossel: já está em outro post do dia; escolha outra`);
       continue;
     }
+    if (!e.foco) {
+      recusas.push(`foto ${i + 1} do carrossel: falta o \`foco\` (onde está o rosto de quem o slide nomeia)`);
+      continue;
+    }
+    if (e.foco.y > ROSTO_MAIS_BAIXO_DO_SLIDE) {
+      recusas.push(`foto ${i + 1} do carrossel: o rosto está na metade de baixo da foto (y ${e.foco.y}) e ficaria atrás do texto; escolha uma foto com o rosto no alto`);
+      continue;
+    }
     vistas.add(asset.imageUrl);
-    fotos.push({ imageUrl: asset.imageUrl, attribution: asset.attribution ?? "" });
+    fotos.push({ imageUrl: asset.imageUrl, attribution: asset.attribution ?? "", foco: e.foco });
   }
   return { fotos, recusas };
 }

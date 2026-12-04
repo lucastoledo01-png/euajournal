@@ -218,7 +218,9 @@ async function pecasDoCarrossel(projeto: Project, pronto: Pronto, pedido: Pedido
     gramatica: capa.gramatica ?? "jornal",
     fotosDoMiolo: podado.fotos,
   }).entradas;
-  const fotosQueFicaram = podado.fotos.filter((f): f is FotoDoSlide => Boolean(f?.imageUrl)).map((f) => ({ imageUrl: f.imageUrl, attribution: f.attribution ?? "" }));
+  const fotosQueFicaram = podado.fotos
+    .filter((f): f is FotoDoSlide => Boolean(f?.imageUrl))
+    .map((f) => ({ imageUrl: f.imageUrl, attribution: f.attribution ?? "", ...(f.foco ? { foco: f.foco } : {}) }));
   return {
     ok: true,
     entradas,

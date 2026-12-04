@@ -13,8 +13,39 @@ describe("a mesma foto em dois carrosséis do dia (04/12/2026)", () => {
         { imageUrl: audiencia, attribution: "REUTERS" },
       ],
     } as never;
-    const r = await fotosDosSlides(material, { escolha: 0, descricao: "", confianca: 90, extras: [{ escolha: 0 }, { escolha: 1 }] }, "https://capa", undefined, new Set([identidadeDaImagem(stanford)]));
+    const r = await fotosDosSlides(material, { escolha: 0, descricao: "", confianca: 90, extras: [{ escolha: 0, foco: { x: 0.5, y: 0.3 } }, { escolha: 1, foco: { x: 0.5, y: 0.3 } }] }, "https://capa", undefined, new Set([identidadeDaImagem(stanford)]));
     expect(r.fotos.map((f) => f.imageUrl)).toEqual([audiencia]);
     expect(r.recusas.join(" ")).toMatch(/já está em outro post do dia/);
+  });
+});
+
+describe("o rosto do slide fica acima do texto (04/12/2026)", () => {
+  const material = {
+    storyId: "musk",
+    assets: [
+      { imageUrl: "https://x/capitolio.jpg", attribution: "R" },
+      { imageUrl: "https://x/bone.jpg", attribution: "R" },
+      { imageUrl: "https://x/salao-oval.jpg", attribution: "R" },
+    ],
+  } as never;
+
+  it("recusa rosto na metade de baixo e foto sem foco, e grava o foco da que passa", async () => {
+    const r = await fotosDosSlides(
+      material,
+      {
+        escolha: 0,
+        descricao: "",
+        confianca: 90,
+        extras: [
+          { escolha: 0, foco: { x: 0.8, y: 0.85 } },
+          { escolha: 1 },
+          { escolha: 2, foco: { x: 0.4, y: 0.3 } },
+        ],
+      },
+      "https://capa",
+    );
+    expect(r.fotos).toEqual([{ imageUrl: "https://x/salao-oval.jpg", attribution: "R", foco: { x: 0.4, y: 0.3 } }]);
+    expect(r.recusas[0]).toMatch(/metade de baixo/);
+    expect(r.recusas[1]).toMatch(/falta o `foco`/);
   });
 });

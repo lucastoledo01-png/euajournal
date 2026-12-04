@@ -170,7 +170,11 @@ export function varianteDaCapa(comFoto: boolean, gramatica: GramaticaDaCapa = "j
  * legenda ("Foto: X") sai deles, inclusive para Pexels, cuja `attribution` vem
  * vazia. Opcionais para quem monta a foto sem o asset inteiro.
  */
-export type FotoDaCapa = Pick<AssetVisual, "imageUrl" | "attribution"> & Partial<Pick<AssetVisual, "author" | "license">>;
+export type FotoDaCapa = Pick<AssetVisual, "imageUrl" | "attribution"> &
+  Partial<Pick<AssetVisual, "author" | "license">> & {
+    /** Onde está o rosto, de 0 a 1 na foto: o ponto do recorte do slide (04/12/2026). */
+    foco?: { x: number; y: number };
+  };
 
 export type EntradaDaCapa = {
   headline: string;
@@ -431,6 +435,7 @@ export function montarCapaDoPost(entrada: EntradaDaCapa): CapaDoPost {
       slide: {
         ...entrada.slidePronto,
         bg_image_url: fotoDoSlide,
+        ...(entrada.asset?.foco ? { bg_focus: entrada.asset.foco } : {}),
         inset_image_url: comBolha ? bolhaDoSlide : "",
         // Onde a bolha do miolo fica, decidido pelos rostos (06/10/2026).
         ...(comBolha && entrada.posicaoDaBolha ? { inset_position: entrada.posicaoDaBolha } : {}),

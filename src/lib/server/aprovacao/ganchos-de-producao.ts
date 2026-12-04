@@ -577,9 +577,14 @@ export function criarGanchosDeProducao(mundo: MundoDosGanchos): GanchosDeRefazer
        * slide de notícia sem foto não existe, e a linha guarda a foto de cada um.
        */
       const fotosGravadas = Array.isArray(forma.fotos)
-        ? (forma.fotos as Array<{ imageUrl?: unknown; attribution?: unknown } | null>).map((f) =>
+        ? (forma.fotos as Array<{ imageUrl?: unknown; attribution?: unknown; foco?: { x?: unknown; y?: unknown } } | null>).map((f) =>
             f && typeof f.imageUrl === "string" && f.imageUrl
-              ? { imageUrl: f.imageUrl, attribution: typeof f.attribution === "string" ? f.attribution : "" }
+              ? {
+                  imageUrl: f.imageUrl,
+                  attribution: typeof f.attribution === "string" ? f.attribution : "",
+                  // O ponto do rosto, quando a foto foi escolhida com ele (04/12/2026).
+                  ...(typeof f.foco?.x === "number" && typeof f.foco?.y === "number" ? { foco: { x: f.foco.x, y: f.foco.y } } : {}),
+                }
               : null,
           )
         : null;

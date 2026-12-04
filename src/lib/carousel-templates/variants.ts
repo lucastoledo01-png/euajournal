@@ -76,9 +76,18 @@ function terminalHtml(arquivo: string, linhas: string[]): string {
 </div>`;
 }
 
-function photo(url: string, placeholderClass = "ph"): string {
+function photo(url: string, placeholderClass = "ph", foco?: { x: number; y: number }): string {
   const safe = safeImageUrl(url);
-  if (safe) return `<div class="s-photo" style="background-image:url('${safe.replace(/'/g, "%27")}')"></div>`;
+  /*
+   * O ponto do recorte (04/12/2026): sem foco, o centro da foto, e o rosto do
+   * Musk ficou atrás do texto em dois slides. Com foco, o ponto declarado do
+   * rosto puxa o recorte para ele.
+   */
+  const posicao =
+    foco && Number.isFinite(foco.x) && Number.isFinite(foco.y)
+      ? `;background-position:${Math.round(Math.min(1, Math.max(0, foco.x)) * 100)}% ${Math.round(Math.min(1, Math.max(0, foco.y)) * 100)}%`
+      : "";
+  if (safe) return `<div class="s-photo" style="background-image:url('${safe.replace(/'/g, "%27")}')${posicao}"></div>`;
   return `<div class="s-photo ${placeholderClass}"></div>`;
 }
 
@@ -675,7 +684,7 @@ const mioloNoticia: SlideVariant = {
       onDark: true,
       body: `
 <div class="j-fundo"></div>
-${foto ? `<div class="j-foto">${photo(foto)}</div>` : ""}
+${foto ? `<div class="j-foto">${photo(foto, "ph", slide.bg_focus)}</div>` : ""}
 <div class="jn-grad"></div>
 <img class="j-marca" src="${esc(MARCA.logoInstagramEscuro)}" data-claro="${esc(MARCA.logoInstagramClaro)}" alt="" />
 ${bolha ? bolhaDoMiolo(bolha, slide.inset_position) : ""}

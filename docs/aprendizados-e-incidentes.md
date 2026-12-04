@@ -2564,6 +2564,18 @@ organização desliga por cima, e o erro é o mesmo de senha errada.
 Quem envia é o SMTP, e o único lugar que diz se ele funciona é o log do
 Listmonk.
 
+**Desfecho, 04/12/2026: o carteiro virou a Brevo.** Com a chave da
+organização desmarcada no Exchange, o `535` continuou por mais de uma hora
+(medido de 4 em 4 minutos). O dono decidiu trocar o SMTP do Listmonk pela
+Brevo (`smtp-relay.brevo.com:587`, STARTTLS), com o domínio `euajournal.com`
+autenticado na Brevo pelos registros na Cloudflare. O Listmonk continua sendo
+a ferramenta: lista, campanha e dupla confirmação não mudaram, só quem entrega.
+Conferido pelo registro de envios da Brevo e pelo log do Listmonk sem `535`.
+Os dois inscritos que ficaram sem a confirmação receberam o reenvio
+(`POST /api/subscribers/:id/optin`) no mesmo dia. O endereço público do
+Listmonk é `listmonk.euajournal.com`; o `LISTMONK_URL` do serviço web aponta
+para o nome interno do contêiner, que só resolve dentro da VPS.
+
 ### 03/12/2026: pauta largada em "coletando" nunca mais era coletada
 
 **Causa.** O coletor local só pega pauta `pendente`. Se ele fecha no meio

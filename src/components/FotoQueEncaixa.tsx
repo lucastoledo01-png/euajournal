@@ -24,7 +24,7 @@ export function ehFotoQuePreenche(largura: number, altura: number): boolean {
 
 type Props = {
   imgProps: React.ImgHTMLAttributes<HTMLImageElement>;
-  /** As classes da foto preenchendo (object-cover, o ponto do recorte, o efeito de passar o mouse). */
+  /** As classes da foto preenchendo (o preenchimento da caixa, o ponto do recorte, o efeito de passar o mouse). */
   classePreenchendo: string;
   /** As classes do fundo desfocado. */
   classeDoFundo: string;

@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
-import { requireAdminOrCron } from "@/lib/server/api-auth";
+import { requireColetorOrAdmin } from "@/lib/server/api-auth";
 import { chamarWorker, statusDaRecusa } from "@/lib/server/acervo-externo/worker";
 
 export const dynamic = "force-dynamic";
@@ -14,7 +14,7 @@ export const dynamic = "force-dynamic";
  * do computador. POST enfileira à mão: `{"termos": [{"termo", "story_id"}]}`.
  */
 async function repassar(req: NextRequest, metodo: "GET" | "POST") {
-  const negado = await requireAdminOrCron(req);
+  const negado = await requireColetorOrAdmin(req);
   if (negado) return negado;
   let corpo: unknown;
   if (metodo === "POST") {

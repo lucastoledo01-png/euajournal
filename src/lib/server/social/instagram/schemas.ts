@@ -48,6 +48,12 @@ export const InstagramSlideSchema = z.object({
    * de sempre. Sem `.default()` pelo mesmo motivo do campo acima.
    */
   inset_position: z.string().optional(),
+  /**
+   * Onde está o rosto de quem o slide nomeia, de 0 a 1 na foto (04/12/2026).
+   * Vira o ponto do recorte em vez do centro. Sem `.default()`, pelo motivo de
+   * sempre.
+   */
+  bg_focus: z.object({ x: z.number().min(0).max(1), y: z.number().min(0).max(1) }).optional(),
   cta_text: z.string().optional().default(""),
 });
 

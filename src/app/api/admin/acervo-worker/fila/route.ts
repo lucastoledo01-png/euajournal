@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import { requireAdminOrCron } from "@/lib/server/api-auth";
-import { chamarWorker } from "@/lib/server/acervo-externo/worker";
+import { chamarWorker, statusDaRecusa } from "@/lib/server/acervo-externo/worker";
 
 export const dynamic = "force-dynamic";
 
@@ -25,7 +25,7 @@ async function repassar(req: NextRequest, metodo: "GET" | "POST") {
     }
   }
   const r = await chamarWorker("/fila", { metodo, corpo, coletor: req.headers.get("x-coletor") ?? undefined });
-  return r.ok ? NextResponse.json(r.corpo) : NextResponse.json({ ok: false, motivo: r.motivo }, { status: 502 });
+  return r.ok ? NextResponse.json(r.corpo) : NextResponse.json({ ok: false, motivo: r.motivo }, { status: statusDaRecusa(r) });
 }
 
 export const GET = (req: NextRequest) => repassar(req, "GET");

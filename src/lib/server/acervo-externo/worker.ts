@@ -41,7 +41,8 @@ export type EstadoDosNiveis = {
   nivel3_apify: { configurado: boolean; gasto_hoje: number; teto: number; disponivel: boolean };
 };
 
-type Chamada = { ok: true; corpo: unknown } | { ok: false; motivo: string };
+/** `status` é o do worker; ausente quando ele nem respondeu. */
+type Chamada = { ok: true; corpo: unknown } | { ok: false; motivo: string; status?: number };
 
 export function workerConfigurado(env: NodeJS.ProcessEnv = process.env): boolean {
   return Boolean(env.ACERVO_WORKER_URL && env.ACERVO_API_TOKEN);
@@ -74,7 +75,7 @@ export async function chamarWorker(
     } catch {
       /* corpo que não é JSON segue como texto */
     }
-    if (!r.ok) return { ok: false, motivo: `worker respondeu ${r.status}: ${String(texto).slice(0, 200)}` };
+    if (!r.ok) return { ok: false, motivo: `worker respondeu ${r.status}: ${String(texto).slice(0, 200)}`, status: r.status };
     return { ok: true, corpo };
   } catch (erro) {
     return { ok: false, motivo: `worker inalcançável: ${(erro as Error).name}: ${(erro as Error).message}` };
@@ -157,4 +158,12 @@ export function textoDosNiveis(termo: string, estado: EstadoDosNiveis | { erro: 
     "Nível 2: fotos_do_acervo com nivel \"banco\". Banco sem foto que sirva: nivel \"apify\" (pago, uma chamada por pauta, só quando o banco falhou). " +
     "Apify sem foto ou esgotado: nível 4. Foto do acervo entra na entrega com imagem_id.\n\n"
   );
+}
+
+/**
+ * O status que a rota pública devolve quando o worker recusa: o 4xx dele passa
+ * adiante (pedido errado é do coletor, não do worker), e o resto vira 502.
+ */
+export function statusDaRecusa(r: { status?: number }): number {
+  return r.status && r.status >= 400 && r.status < 500 ? r.status : 502;
 }

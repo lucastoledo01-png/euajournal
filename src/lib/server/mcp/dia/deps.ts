@@ -28,6 +28,8 @@ import { ehPrioritaria, fontesPrioritarias } from "./fontes-prioritarias";
 import { rodarRadar } from "@/lib/server/newsroom/radar";
 import { EVENTO_DA_RODADA_DE_REELS, modoDosReels, rodarDescoberta } from "@/lib/server/social/reels/descoberta";
 import { depsDeProducao } from "@/lib/server/social/reels/producao";
+import { configDosReels } from "@/lib/server/social/reels/descoberta";
+import { videosDasPautas, type PautaParaVideo } from "@/lib/server/social/reels/video-da-pauta";
 
 /**
  * Pauta do plano e do complemento: publicada na fonte nas últimas 36 horas
@@ -110,6 +112,30 @@ export async function buscarVideosDoDia(
 }
 
 /** As matérias do dia na coleta do projeto de onde vêm as pautas. */
+/*
+ * O vídeo da pauta (04/12/2026): antes de o plano ver os Reels sugeridos, as
+ * pautas mais fortes ganham uma busca no YouTube, só dos canais da lista. O
+ * que acha vira candidato com o storyId da pauta. Prazo de 20 segundos e
+ * nenhuma falha trava o plano: ele segue com o que já estava no banco.
+ */
+export const PAUTAS_COM_BUSCA_DE_VIDEO = 6;
+
+async function buscarVideosDasPautas(client: SupabaseClient, projeto: Project, pautas: PautaParaVideo[]): Promise<void> {
+  const chave = process.env.YOUTUBE_API_KEY?.trim() ?? "";
+  if (!chave || pautas.length === 0 || modoDosReels(projeto) === "off") return;
+  const config = configDosReels(projeto);
+  const trabalho = (async () => {
+    const r = await videosDasPautas(pautas, config.canaisYoutube, chave, { duracaoMaxima: config.duracaoMaximaDoCanal });
+    const gravacao = r.videos.length ? await depsDeProducao(client, projeto.id).gravar(r.videos) : { gravados: 0, erro: null };
+    await client.from("platform_events").insert({
+      event_type: "video_da_pauta",
+      project_id: projeto.id,
+      payload: { leituras: r.leituras, unidades: r.unidades, gravados: gravacao.gravados, erro: gravacao.erro },
+    });
+  })().catch((e: unknown) => console.error("[MCP DIA] vídeo da pauta:", e instanceof Error ? e.message : e));
+  await Promise.race([trabalho, new Promise((r) => setTimeout(r, 20_000))]);
+}
+
 /** Os títulos coletados nos últimos 5 dias, para saber desde quando um assunto corre (04/12/2026). */
 async function historicoDoAssunto(client: SupabaseClient, projectIdDaFonte: string, agoraMs: number): Promise<Array<{ titulo: string; publicadoEm: string }>> {
   // Só título e data, até 10 mil linhas: a coleta passa de mil por dia, e a mais antiga é a que importa aqui.
@@ -275,7 +301,15 @@ export function depsDoDiretor(client: SupabaseClient): DepsDoDiretor {
           .map((c) => pautaDoPlano(c, doDia, null, ehPrioritaria(c.sourceDomain, prioritarias), historico, new Date(agora)))
           .sort(ordemDasPautas)
           .slice(0, 40),
-        reels: reelsDoPlano(await reels.sugeridos(projeto.id, 10)),
+        reels: await (async () => {
+          const fortes = janela
+            .map((c) => ({ c, p: pautaDoPlano(c, doDia, null, ehPrioritaria(c.sourceDomain, prioritarias)) }))
+            .sort((a, b) => ordemDasPautas(a.p, b.p))
+            .slice(0, PAUTAS_COM_BUSCA_DE_VIDEO)
+            .map(({ c }) => ({ storyId: c.storyId, titulo: c.title, protagonista: String(c.classificacao?.atores?.[0] ?? "") }));
+          await buscarVideosDasPautas(client, projeto, fortes);
+          return reelsDoPlano(await reels.sugeridos(projeto.id, 12));
+        })(),
         noPerfil: await manchetesDoPerfil(client, projeto.id, new Date(agora - DIAS_DO_PERFIL_NO_PLANO * 86_400_000).toISOString().slice(0, 10)),
         jaUsadas: {
           newsletter: aprovados.flatMap((p) => p.itens.newsletter),
@@ -304,7 +338,16 @@ export function depsDoDiretor(client: SupabaseClient): DepsDoDiretor {
         .map((c) => pautaDoPlano(c, doDia, null, ehPrioritaria(c.sourceDomain, prioritarias), historico, new Date(agora)))
         .sort(ordemDasPautas)
         .slice(0, 30);
-      const sugeridos = reelsDoPlano(await reels.sugeridos(projeto.id, 10)).filter((r) => !plano.itens.reels.includes(r.id));
+      await buscarVideosDasPautas(
+        client,
+        projeto,
+        pautas.slice(0, PAUTAS_COM_BUSCA_DE_VIDEO).map((p) => ({
+          storyId: p.storyId,
+          titulo: p.titulo,
+          protagonista: String(janela.find((c) => c.storyId === p.storyId)?.classificacao?.atores?.[0] ?? ""),
+        })),
+      );
+      const sugeridos = reelsDoPlano(await reels.sugeridos(projeto.id, 12)).filter((r) => !plano.itens.reels.includes(r.id));
       if (pautas.length === 0 && sugeridos.length === 0) return null;
       const titulos = await candidatos.buscarPorStoryIds(projeto.id, noDia);
       const material: MaterialDoComplemento = {

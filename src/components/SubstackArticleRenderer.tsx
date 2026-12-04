@@ -5,6 +5,7 @@ import { useState } from "react";
 import { MARCA } from "@/lib/marca";
 import { enderecoDaPaginaAtual, linkDoWhatsApp } from "@/lib/compartilhar";
 import { fotoNaLargura, hostOtimizavel, recorteDaFoto } from "@/lib/imagem-da-capa";
+import { ehFotoQuePreenche } from "./FotoQueEncaixa";
 
 type SubstackArticleRendererProps = {
   title: string;
@@ -77,6 +78,8 @@ export function SubstackArticleRenderer({
   autor,
 }: SubstackArticleRendererProps) {
   const [pollVoted, setPollVoted] = useState<string | null>(null);
+  // A capa em pé vai inteira sobre o desfoque; a horizontal preenche (04/12/2026).
+  const [capaEmPe, setCapaEmPe] = useState(false);
 
   // O href do servidor leva o canônico, para quem está sem JavaScript; o clique
   // troca pelo endereço que o navegador está mostrando (ver `compartilhar.ts`).
@@ -189,16 +192,23 @@ export function SubstackArticleRenderer({
             fica contida, e a sobra dos lados é a própria foto ampliada e
             desfocada, que é decorativa e some para o leitor de tela.
           */}
+          {/*
+            ATUALIZADO em 04/12/2026: a foto horizontal PREENCHE a caixa; só a
+            vertical e a quadrada vão inteiras sobre a cópia desfocada. Ver
+            `FotoQueEncaixa`.
+          */}
           <div className="relative aspect-[16/9] overflow-hidden rounded-2xl bg-[#F4F4F5]">
-            <Image
-              alt=""
-              aria-hidden="true"
-              src={fotoDaCapa}
-              unoptimized={!hostOtimizavel(fotoDaCapa)}
-              fill
-              sizes="(min-width: 768px) 680px, 100vw"
-              className={`scale-110 object-cover ${recorteDaFoto(coverImage).classe} blur-2xl brightness-90`}
-            />
+            {capaEmPe ? (
+              <Image
+                alt=""
+                aria-hidden="true"
+                src={fotoDaCapa}
+                unoptimized={!hostOtimizavel(fotoDaCapa)}
+                fill
+                sizes="(min-width: 768px) 680px, 100vw"
+                className={`scale-110 object-cover ${recorteDaFoto(coverImage).classe} blur-2xl brightness-90`}
+              />
+            ) : null}
             <Image
               alt={coverAlt?.trim() || coverDescription?.trim() || title}
               src={fotoDaCapa}
@@ -206,7 +216,8 @@ export function SubstackArticleRenderer({
               fill
               sizes="(min-width: 768px) 680px, 100vw"
               preload
-              className="object-contain"
+              onLoad={(e) => setCapaEmPe(!ehFotoQuePreenche(e.currentTarget.naturalWidth, e.currentTarget.naturalHeight))}
+              className={capaEmPe ? "object-contain" : `object-cover ${recorteDaFoto(coverImage).classe}`}
             />
           </div>
           {legendaDaCapa.length ? (

@@ -22,12 +22,23 @@ const nextConfig: NextConfig = {
      * Na troca para euajournal.com, o domínio antigo vai para o novo do mesmo
      * jeito, página por página e permanente, para o Google levar a indexação.
      */
-    return HOSTS_QUE_REDIRECIONAM.map((host) => ({
+    const dominios = HOSTS_QUE_REDIRECIONAM.map((host) => ({
       source: "/:caminho*",
       has: [{ type: "host" as const, value: host }],
       destination: `${SITE}/:caminho*`,
       permanent: true,
     }));
+    /*
+     * Atalho do banco de fotos (04/12/2026), pedido do dono: o slug do
+     * projeto ainda é `desbuguei`, herança da primeira marca, e trocá-lo mexe
+     * em Storage e idempotência. Só a página do painel; a API do coletor
+     * (`/api/admin/acervo-worker/...`) não passa por aqui. Temporário (307)
+     * para não gravar no navegador um destino que pode mudar com o slug.
+     */
+    return [
+      ...dominios,
+      { source: "/admin/acervo-worker", destination: "/admin/desbuguei/acervo-worker", permanent: false },
+    ];
   },
 
   /*

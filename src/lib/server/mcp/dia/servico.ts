@@ -179,6 +179,24 @@ export async function entregarDoDia(
       tarefas,
       fotoDaWeb: fotoIndicadaPeloClaude(projeto.id),
       gravarFoto: (projectId, r) => gravarImagemDaPauta(client, projectId, r, true),
+      fotosDoDia: async (projectId, data, storyId) => {
+        const { identidadeDaImagem } = await import("@/lib/imagem-da-capa");
+        const { data: linhas } = await client
+          .from("social_posts")
+          .select("story_id, content_json")
+          .eq("project_id", projectId)
+          .eq("edition_date", data)
+          .neq("story_id", storyId);
+        const usadas = new Set<string>();
+        for (const l of (linhas ?? []) as Array<{ content_json: Record<string, unknown> | null }>) {
+          const c = l.content_json ?? {};
+          const v = c.visual as { imageUrl?: string } | undefined;
+          if (v?.imageUrl) usadas.add(identidadeDaImagem(v.imageUrl));
+          const fotos = ((c.carrossel as { fotos?: unknown[] } | undefined)?.fotos ?? []) as Array<{ imageUrl?: string } | null>;
+          for (const f of fotos) if (f?.imageUrl) usadas.add(identidadeDaImagem(f.imageUrl));
+        }
+        return usadas;
+      },
     });
   } else if (tarefa.tipo === "escrever_artigo" || tarefa.tipo === "auditar_artigo") {
     desfecho = await entregarTarefaDoArtigo(projeto, tarefa, resultado, quem, depsDoArtigo(client, tarefas));

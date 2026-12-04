@@ -1,3 +1,4 @@
+import { identidadeDaImagem } from "@/lib/imagem-da-capa";
 import { z } from "zod";
 import type { Project } from "@/lib/server/projects";
 import type { CenaDaPauta } from "@/lib/server/visual/cena-da-pauta";
@@ -285,6 +286,8 @@ export async function fotosDosSlides(
   bruto: unknown,
   capa: string,
   fotoDaWeb?: FotoDaWeb,
+  /** As fotos (identidade do arquivo) dos OUTROS posts do mesmo dia (04/12/2026). */
+  usadasNoDia: Set<string> = new Set(),
 ): Promise<{ fotos: FotoDoSlide[]; recusas: string[] }> {
   const lido = EscolhaDaFotoSchema.safeParse(bruto);
   const pedidos = lido.success ? (lido.data.extras ?? []) : [];
@@ -304,6 +307,16 @@ export async function fotosDosSlides(
       recusas.push(`foto ${i + 1} do carrossel: repete outra foto do post`);
       continue;
     }
+    /*
+     * A mesma foto em dois carrosséis do dia (04/12/2026): o retrato de Jensen
+     * Huang em Stanford saiu no slide 2 do post do depoimento e no slide 3 do
+     * post do Musk. Cada post confere só as próprias fotos; agora confere as
+     * do dia.
+     */
+    if (usadasNoDia.has(identidadeDaImagem(asset.imageUrl))) {
+      recusas.push(`foto ${i + 1} do carrossel: já está em outro post do dia; escolha outra`);
+      continue;
+    }
     vistas.add(asset.imageUrl);
     fotos.push({ imageUrl: asset.imageUrl, attribution: asset.attribution ?? "" });
   }
@@ -312,6 +325,8 @@ export async function fotosDosSlides(
 
 export type DepsDaFoto = {
   fotoDaWeb?: FotoDaWeb;
+  /** As fotos dos outros posts do mesmo dia, pela identidade do arquivo. Ausente, não confere. */
+  fotosDoDia?: (projectId: string, data: string, storyId: string) => Promise<Set<string>>;
   tarefas: TarefasStore;
   gravarFoto: (projectId: string, resultado: ResultadoVisual) => Promise<void>;
 };
@@ -327,8 +342,14 @@ export async function entregarFoto(
   if (!r.ok) {
     return { ok: true, desfecho: "reparar", motivos: [r.motivo], tarefa: await deps.tarefas.pedirReparo(tarefa.id, resultado, [r.motivo], quem) };
   }
+  const usadasNoDia = deps.fotosDoDia ? await deps.fotosDoDia(tarefa.projectId, tarefa.editionDate, material.storyId).catch(() => new Set<string>()) : new Set<string>();
+  const capa = r.resultado.asset?.imageUrl ?? "";
+  if (capa && usadasNoDia.has(identidadeDaImagem(capa))) {
+    const motivo = "a foto da capa já está em outro post do dia: escolha outra (de preferência do banco, do mesmo acontecimento)";
+    return { ok: true, desfecho: "reparar", motivos: [motivo], tarefa: await deps.tarefas.pedirReparo(tarefa.id, resultado, [motivo], quem) };
+  }
   await deps.gravarFoto(tarefa.projectId, r.resultado);
-  const extras = await fotosDosSlides(material, resultado, r.resultado.asset?.imageUrl ?? "", deps.fotoDaWeb);
+  const extras = await fotosDosSlides(material, resultado, capa, deps.fotoDaWeb, usadasNoDia);
   const entregue =
     extras.fotos.length || extras.recusas.length
       ? { ...(resultado as Record<string, unknown>), extras_resolvidas: extras.fotos, extras_recusadas: extras.recusas }

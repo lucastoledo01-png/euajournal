@@ -71,7 +71,7 @@ export type MaterialDoPlano = {
   data: string;
   volumes: { newsletter: { minimo: number; maximo: number }; artigos: number; instagram: number };
   pautas: PautaDoPlano[];
-  reels: Array<{ id: string; fonte: string; autor: string | null; titulo: string | null; nota: number; link: string | null; publicado?: string | null }>;
+  reels: Array<{ id: string; fonte: string; autor: string | null; titulo: string | null; nota: number; link: string | null; publicado?: string | null; pauta?: string }>;
   jaUsadas: { newsletter: string[]; artigos: string[]; instagram: string[] };
   /** O que já foi ao feed nos últimos dias (manchete ou primeira linha da legenda): nem pauta nem vídeo repete. */
   noPerfil?: string[];
@@ -377,6 +377,7 @@ const SYSTEM = [
   "O INSTAGRAM É CARROSSEL E VÍDEO DE VERDADE, como o Not Journal (74% carrossel, o resto vídeo, nenhum Reel de foto com música). O dia leva todas as peças da cadência: os posts de notícia em `posts` e os Reels de vídeo em `reels`.",
   "Formato de cada post, em `formatos`: SEMPRE \"carrossel\", a notícia em slides (capa com o protagonista em close, de 1 a 4 passos com foto cada e o fechamento \"Siga @eua.journal\"). A pauta de pouco material vira o carrossel curto (capa, um passo e o fechamento). \"reel\" e \"estatico\" são recusados em `posts`: o Reel é só o vídeo de verdade, em `reels`.",
   "SÓ O QUE ESTÁ QUENTE AGORA, de hoje ou de ontem: notícia que requenta fato de dias atrás (mesmo publicada hoje por outro veículo) não entra, vídeo publicado antes de ontem não entra, e nada que já saiu no perfil volta, nem como pauta nem como vídeo. Desdobramento só com fato NOVO de hoje. Sem vídeo novo que sirva, deixe `reels` vazio: não complete com vídeo velho.",
+  "VÍDEO DA PAUTA (04/12/2026): o vídeo marcado VÍDEO DA PAUTA é o vídeo cru de um canal da lista (Reuters, AP, AFP, Bloomberg, a Casa Branca, o C-SPAN) sobre uma pauta da lista; prefira-o a qualquer outro. O Instagram fica perto de três carrosséis para um vídeo: dos 5 do dia, 1 ou 2 são Reels de vídeo. O marcado REEL EDITADO POR VEÍCULO chega com o logotipo e a legenda do veículo gravados: só entra quando não houver vídeo de canal que sirva.",
   "VÍDEO PRIMEIRO: os Reels de vídeo (a fala da pessoa, legendada em português) são o formato que mais rende. Havendo vídeo sugerido que conte notícia, ponha em `reels` até 2 por dia, os mais quentes primeiro (CEO, presidente, autoridade falando do assunto do dia). Se nenhum sugerido serve (velho, já saiu no perfil, não conta notícia), leve menos ou nenhum e diga por quê em `porque.reels`.",
   "A HISTÓRIA MAIS QUENTE DO DIA pode sair em dois formatos no Instagram: o carrossel dela em `posts` e um Reel de vídeo sobre ela em `reels` (a fala de quem está no centro da história). É variação, não repetição: cada peça conta um lado.",
   "A mesma pauta pode sair em mais de um canal. O Instagram tem um teto só para posts e Reels juntos.",
@@ -386,7 +387,8 @@ const SYSTEM = [
 /** Pura: a linha de um vídeo sugerido, com a data de publicação, para o Claude ver a idade. */
 export function linhaDoReel(r: MaterialDoPlano["reels"][number]): string {
   const quando = r.publicado ? ` | publicado ${r.publicado.slice(0, 16).replace("T", " ")} UTC` : "";
-  return `- ${r.id} | ${r.fonte} @${r.autor ?? "?"} | nota ${r.nota}${quando} | ${r.titulo ?? ""} | ${r.link ?? ""}`;
+  const marca = r.pauta ? ` | VÍDEO DA PAUTA ${r.pauta}` : r.fonte === "instagram" ? " | REEL EDITADO POR VEÍCULO (logo e legenda dele gravados)" : "";
+  return `- ${r.id} | ${r.fonte} @${r.autor ?? "?"} | nota ${r.nota}${quando}${marca} | ${r.titulo ?? ""} | ${r.link ?? ""}`;
 }
 
 /** Pura: o bloco do que já saiu no perfil (10/11/2026: o plano repetia fato publicado). */
@@ -500,5 +502,20 @@ export async function reabrirPlano(
 }
 
 export function reelsDoPlano(lista: CandidatoDeReel[]): MaterialDoPlano["reels"] {
-  return lista.map((r) => ({ id: r.id, fonte: r.fonte, autor: r.autor, titulo: r.titulo, nota: r.nota, link: r.permalink, publicado: r.publicadoEm }));
+  /*
+   * O vídeo cru de canal vem antes do Reel pronto de perfil de jornal
+   * (04/12/2026): o do Instagram chega com o logotipo e a legenda do veículo
+   * gravados, e a nossa legenda entra por cima. A ordem é estável dentro de
+   * cada grupo, a da nota.
+   */
+  const peso = (r: CandidatoDeReel) => (r.fonte === "instagram" ? 1 : 0);
+  return [...lista]
+    .sort((a, b) => peso(a) - peso(b))
+    .map((r) => {
+      const pauta = typeof r.metricas?.pauta === "string" ? r.metricas.pauta : undefined;
+      return {
+        id: r.id, fonte: r.fonte, autor: r.autor, titulo: r.titulo, nota: r.nota, link: r.permalink, publicado: r.publicadoEm,
+        ...(pauta ? { pauta } : {}),
+      };
+    });
 }

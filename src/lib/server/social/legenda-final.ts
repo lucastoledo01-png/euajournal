@@ -189,7 +189,12 @@ function limparNome(bruto: string): string {
     .replace(/&#0?39;/g, "'")
     .replace(/\s+/g, " ")
     .trim()
-    .replace(/^(foto|fotos|photo|by|por)\s*:?\s+/i, "")
+    /*
+     * Prefixo de rótulo que a fonte põe no campo de autor (02/12/2026: saiu
+     * "Foto: Photographer: Peter Dasilva" num post da Nvidia). Pode vir em
+     * camadas ("Photo by: Photographer:"), então sai até não sobrar.
+     */
+    .replace(/^(?:(?:foto|fotos|photo|photos|photo by|photograph by|photographer|fot[oó]grafo|fot[oó]grafa|image|imagem|credit|cr[eé]dito|by|por)\s*:?\s+)+/i, "")
     .replace(/[.,;:]+$/, "")
     .trim();
 }

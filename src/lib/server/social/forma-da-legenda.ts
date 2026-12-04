@@ -133,6 +133,22 @@ export function conferirFormaDaLegenda(corpo: string, headline: string): Problem
    * manchete de 8 palavras ou mais: as curtas ("USCIS descreve as etapas do
    * pedido") cabem por acaso dentro de qualquer lide sobre o mesmo fato.
    */
+  /*
+   * Número com milhar torto (02/12/2026). A fonte do post do Trabuco escreveu
+   * "176.7800 pontos", e a legenda copiou: a ancoragem compara dígitos e achou
+   * o mesmo número no pacote. Em português o ponto separa milhar de três em
+   * três, então ponto seguido de quatro dígitos ou mais é erro de digitação da
+   * fonte, e o leitor não sabe se é 176 mil ou 1,7 milhão. Volta para a
+   * reescrita, que confere o valor no texto de origem.
+   */
+  const milharTorto = (corpo || "").match(/(?<![\d.,])\d{1,3}(?:\.\d{3})*\.\d{4,}(?![\d])/g);
+  if (milharTorto) {
+    problemas.push({
+      tipo: "forma",
+      detalhe: `número com separador de milhar errado: ${milharTorto.join(", ")}; em português o ponto separa grupos de três dígitos ("176.780"). Confira o valor no texto de origem`,
+    });
+  }
+
   const capa = normalizar(headline).trim();
   if (capa.split(" ").length >= 8 && normalizar(corpo).includes(` ${capa} `)) {
     problemas.push({

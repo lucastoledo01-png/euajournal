@@ -39,6 +39,9 @@ import type { Tarefa, TarefasStore } from "../tarefas-store";
  * descrição da capa pela visão da OpenAI, que vem da conferência do Claude.
  */
 
+/** O Google corta o título do resultado perto de 60 caracteres. */
+export const TETO_DO_TITULO_SEO = 60;
+
 export const ESQUEMA_DO_ARTIGO = z.toJSONSchema(ArtigoSchema, { io: "input" }) as Record<string, unknown>;
 export const ESQUEMA_DA_AUDITORIA_DO_ARTIGO = z.toJSONSchema(RespostaDeClaimsSchema, { io: "input" }) as Record<string, unknown>;
 const REPAROS_DA_ESTEIRA = 1;
@@ -95,6 +98,20 @@ export async function iniciarArtigo(projeto: Project, material: MaterialDoArtigo
 
 async function entregarEscrita(tarefa: Tarefa, resultado: unknown, quem: string, deps: DepsDoArtigo): Promise<Resultado> {
   const material = tarefa.material as unknown as MaterialDoArtigo;
+  /*
+   * O título de busca passa de 60 e o esquema o apara no último espaço
+   * (02/12/2026: "GTA 6 sai em 19 de novembro de 2026 e Take-Two prevê até
+   * US$ 3,5"). Na esteira automática o aparo é a rede; aqui quem escreve está
+   * na conversa e reescreve de graça, então o título longo volta para reparo
+   * antes do aparo, com o tamanho medido.
+   */
+  const seoBruto = (resultado as { titulo_seo?: unknown } | null)?.titulo_seo;
+  if (typeof seoBruto === "string" && seoBruto.trim().length > TETO_DO_TITULO_SEO) {
+    const motivos = [
+      `"titulo_seo" tem ${seoBruto.trim().length} caracteres; o teto é ${TETO_DO_TITULO_SEO}, com a frase inteira: reescreva mais curto, abrindo pelo nome próprio e dizendo o país`,
+    ];
+    return { ok: true, desfecho: "reparar", motivos, tarefa: await deps.tarefas.pedirReparo(tarefa.id, resultado, motivos, quem) };
+  }
   const lido = ArtigoSchema.safeParse(limparVicios(resultado));
   if (!lido.success) {
     const motivos = [`a resposta não cabe no esquema da matéria: ${lido.error.issues[0]?.message ?? ""}`];

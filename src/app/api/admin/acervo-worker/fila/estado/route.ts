@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import { requireAdminOrCron } from "@/lib/server/api-auth";
-import { chamarWorker } from "@/lib/server/acervo-externo/worker";
+import { chamarWorker, statusDaRecusa } from "@/lib/server/acervo-externo/worker";
 
 export const dynamic = "force-dynamic";
 
@@ -21,5 +21,5 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ ok: false, motivo: "corpo inválido" }, { status: 400 });
   }
   const r = await chamarWorker("/fila/estado", { metodo: "POST", corpo, coletor: req.headers.get("x-coletor") ?? undefined });
-  return r.ok ? NextResponse.json(r.corpo) : NextResponse.json({ ok: false, motivo: r.motivo }, { status: 502 });
+  return r.ok ? NextResponse.json(r.corpo) : NextResponse.json({ ok: false, motivo: r.motivo }, { status: statusDaRecusa(r) });
 }

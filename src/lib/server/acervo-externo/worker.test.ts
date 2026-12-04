@@ -29,3 +29,12 @@ describe("o texto dos quatro níveis que o Claude lê na tarefa da foto", () => 
     expect(textoDosNiveis("x", { erro: "worker inalcançável" })).toContain("nível 4");
   });
 });
+
+describe("a recusa do worker na rota pública", () => {
+  it("4xx do worker passa adiante; falha de rede e 5xx viram 502", async () => {
+    const { statusDaRecusa } = await import("./worker");
+    expect(statusDaRecusa({ status: 400 })).toBe(400);
+    expect(statusDaRecusa({ status: 500 })).toBe(502);
+    expect(statusDaRecusa({})).toBe(502);
+  });
+});

@@ -27,7 +27,7 @@ export async function pautasComTermo(
     return {
       storyId: id,
       titulo: String(l?.title ?? id),
-      termo: termoDaPauta({ storyId: id, atores, cena: completos.cenas[id]?.consulta }),
+      termo: termoDaPauta({ storyId: id, atores, cena: completos.cenas[id]?.consulta, titulo: String(l?.title ?? "") }),
     };
   });
 }

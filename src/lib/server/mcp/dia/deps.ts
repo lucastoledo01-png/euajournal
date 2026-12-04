@@ -320,7 +320,7 @@ export function depsDoDiretor(client: SupabaseClient): DepsDoDiretor {
         { env: process.env, client, bancosOficiais: true },
       );
       // Os quatro níveis (03/12/2026): o Claude lê o estado e decide a descida.
-      const termoDoAcervo = termoDaPauta({ storyId: c.storyId, atores: (c.classificacao?.atores ?? []).map(String), cena: cena?.consulta });
+      const termoDoAcervo = termoDaPauta({ storyId: c.storyId, atores: (c.classificacao?.atores ?? []).map(String), cena: cena?.consulta, titulo: c.title });
       const niveis = termoDoAcervo && workerConfigurado() ? textoDosNiveis(termoDoAcervo, await niveisDoWorker(termoDoAcervo)) : "";
       // Sem candidata, a tarefa abre assim mesmo: o Claude acha a foto na web (06/11/2026).
       return abrirFoto(

@@ -29,8 +29,8 @@ describe("o plano aprovado vira termos no queries.txt", () => {
       { posts: ["huang"], extras: ["natal"], newsletter: ["huang"], cenas: { natal: { consulta: "White House Christmas decorations", objeto: "" } } },
       { ACERVO_PATH: pasta },
     );
-    expect(r).toMatchObject({ ok: true, acrescentados: ["Jensen Huang Nvidia", "White House Christmas decorations"] });
-    expect(await readFile(path.join(pasta, "queries.txt"), "utf8")).toBe("Jensen Huang Nvidia\nWhite House Christmas decorations\n");
+    expect(r).toMatchObject({ ok: true, acrescentados: ["Jensen Huang Nvidia", "Christmas"] });
+    expect(await readFile(path.join(pasta, "queries.txt"), "utf8")).toBe("Jensen Huang Nvidia\nChristmas\n");
   });
 
   it("falha do banco não derruba a aprovação: devolve o motivo", async () => {

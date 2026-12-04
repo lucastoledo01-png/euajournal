@@ -39,7 +39,7 @@ export async function imagemDoWorker(
    */
   // O mesmo termo que a aprovação do plano põe na fila do coletor (03/12/2026).
   const atores = (pauta.classificacao?.atores ?? []).filter(Boolean).map(String);
-  const query = (termoDaPauta({ storyId: pauta.storyId, atores }) || pauta.titulo || pauta.manchete || "").trim();
+  const query = (termoDaPauta({ storyId: pauta.storyId, atores, titulo: pauta.titulo || pauta.manchete || "" }) || pauta.titulo || pauta.manchete || "").trim();
   if (!query) return null;
   const urls = [
     ...(opcoes.jaUsadasRecentemente ?? []),

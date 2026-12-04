@@ -81,3 +81,22 @@ describe("catálogo", () => {
     expect(r.ok && r.fotos).toHaveLength(1);
   });
 });
+
+describe("sem ator, o termo sai do nome próprio do título (ensaio do plano de 01/12/2026)", () => {
+  it("os títulos reais do plano viram nome, e não a cena de banco de imagem", async () => {
+    const { nomeDoTitulo } = await import("./consultas");
+    expect(nomeDoTitulo("Trump serious about Nvidia stake as White House monitors Huang")).toBe("Trump");
+    expect(nomeDoTitulo("Nvidia anuncia supercomputador para data centers espaciais")).toBe("Nvidia");
+    expect(nomeDoTitulo("First lady Melania Trump unveils White House Christmas decorations")).toBe("Melania Trump");
+    expect(nomeDoTitulo("Trump's AI plan: what changes")).toBe("Trump");
+    expect(nomeDoTitulo("juros sobem de novo")).toBe("");
+    expect(nomeDoTitulo("Natal na Casa Branca")).toBe("Christmas");
+    expect(nomeDoTitulo("Casa Branca se transforma em jardim de Natal com decoração de Melania")).toBe("White House");
+  });
+
+  it("ator continua mandando; sem ator e sem nome no título, vale a cena", () => {
+    expect(termoDaPauta({ storyId: "a", atores: ["Jensen Huang"], titulo: "Trump serious about Nvidia", cena: "chip" })).toBe("Jensen Huang");
+    expect(termoDaPauta({ storyId: "a", atores: [], titulo: "Trump serious about Nvidia", cena: "computer chip semiconductor closeup" })).toBe("Trump");
+    expect(termoDaPauta({ storyId: "a", atores: [], titulo: "juros sobem de novo", cena: "stock market traders" })).toBe("stock market traders");
+  });
+});

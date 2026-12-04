@@ -110,6 +110,27 @@ export async function buscarVideosDoDia(
 }
 
 /** As matérias do dia na coleta do projeto de onde vêm as pautas. */
+/** Os títulos coletados nos últimos 5 dias, para saber desde quando um assunto corre (04/12/2026). */
+async function historicoDoAssunto(client: SupabaseClient, projectIdDaFonte: string, agoraMs: number): Promise<Array<{ titulo: string; publicadoEm: string }>> {
+  // Só título e data, até 10 mil linhas: a coleta passa de mil por dia, e a mais antiga é a que importa aqui.
+  const saida: Array<{ titulo: string; publicadoEm: string }> = [];
+  const desde = new Date(agoraMs - 5 * 86_400_000).toISOString();
+  for (let de = 0; de < 10_000; de += 1000) {
+    const { data, error } = await client
+      .from("news_candidates")
+      .select("title, published_at")
+      .eq("project_id", projectIdDaFonte)
+      .gte("published_at", desde)
+      .order("published_at", { ascending: true })
+      .range(de, de + 999);
+    if (error) return saida;
+    const pagina = (data ?? []) as Array<{ title: string | null; published_at: string | null }>;
+    for (const l of pagina) if (l.title && l.published_at) saida.push({ titulo: l.title, publicadoEm: l.published_at });
+    if (pagina.length < 1000) break;
+  }
+  return saida;
+}
+
 async function coletadas(client: SupabaseClient, projectIdDaFonte: string, desdeIso: string): Promise<Coletada[]> {
   const linhas: Coletada[] = [];
   for (let de = 0; de < 3000; de += 1000) {
@@ -243,6 +264,7 @@ export function depsDoDiretor(client: SupabaseClient): DepsDoDiretor {
       }));
       const janela = [...(await candidatos.buscarDaJanela(projeto.id, JANELA_DAS_PAUTAS_DIAS)).values()].filter((c) => c.status === "approved");
       const prioritarias = fontesPrioritarias(projeto);
+      const historico = await historicoDoAssunto(client, fonte.id, agora);
       const desde = new Date(agora - 30 * 86_400_000).toISOString().slice(0, 10);
       const aprovados = (await planos.aprovadosDesde(projeto.id, desde)).filter((p) => p.id !== plano.id);
       // As mais quentes primeiro (09/11/2026), e entre as de calor parecido a de nota maior.
@@ -250,7 +272,7 @@ export function depsDoDiretor(client: SupabaseClient): DepsDoDiretor {
         data: plano.data,
         volumes: volumesDoProjeto(projeto),
         pautas: janela
-          .map((c) => pautaDoPlano(c, doDia, null, ehPrioritaria(c.sourceDomain, prioritarias)))
+          .map((c) => pautaDoPlano(c, doDia, null, ehPrioritaria(c.sourceDomain, prioritarias), historico, new Date(agora)))
           .sort(ordemDasPautas)
           .slice(0, 40),
         reels: reelsDoPlano(await reels.sugeridos(projeto.id, 10)),
@@ -277,8 +299,9 @@ export function depsDoDiretor(client: SupabaseClient): DepsDoDiretor {
         (c) => c.status === "approved" && !noDia.includes(c.storyId) && !jaUsadas.includes(c.storyId),
       );
       const prioritarias = fontesPrioritarias(projeto);
+      const historico = await historicoDoAssunto(client, fonte.id, agora);
       const pautas = janela
-        .map((c) => pautaDoPlano(c, doDia, null, ehPrioritaria(c.sourceDomain, prioritarias)))
+        .map((c) => pautaDoPlano(c, doDia, null, ehPrioritaria(c.sourceDomain, prioritarias), historico, new Date(agora)))
         .sort(ordemDasPautas)
         .slice(0, 30);
       const sugeridos = reelsDoPlano(await reels.sugeridos(projeto.id, 10)).filter((r) => !plano.itens.reels.includes(r.id));

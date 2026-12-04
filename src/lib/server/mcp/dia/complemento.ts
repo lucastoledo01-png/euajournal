@@ -1,7 +1,7 @@
 import { z } from "zod";
 import type { Project } from "@/lib/server/projects";
 import type { Tarefa, TarefasStore } from "../tarefas-store";
-import { blocoDoPerfil, motivosDeFormato, linhaDoReel, marcasDaPauta, type MaterialDoPlano, type PautaDoPlano } from "./plano";
+import { blocoDoPerfil, motivosDeFormato, linhaDoReel, marcasDaPauta, REGRA_DA_RELEVANCIA, REGRA_DO_ASSUNTO_ANTIGO, type MaterialDoPlano, type PautaDoPlano } from "./plano";
 import { FORMATOS_DO_POST, postsDoPlano, type ItensDoPlano, type PlanoDoDia, type PlanosStore } from "./plano-store";
 
 /**
@@ -101,6 +101,8 @@ const SYSTEM = [
   "Havendo vídeo sugerido que conte notícia, um Reel de vídeo em `reels` vale como uma das peças.",
   "Cada post escolhido vira também matéria do blog e entra na newsletter, se ainda couber: escolha pauta com material para isso.",
   "Formato de cada post em `formatos`: SEMPRE \"carrossel\" (a pauta de pouco material vira o carrossel curto: capa, um passo e o fechamento). O Reel é só o vídeo de verdade, em `reels`. Para cada post, a busca em inglês de uma foto de contexto em `cenas` e uma frase em `porque`.",
+  REGRA_DA_RELEVANCIA,
+  REGRA_DO_ASSUNTO_ANTIGO,
   "Se nenhuma pauta da lista vale um post, devolva as listas vazias: é melhor que encher o dia.",
 ].join("\n");
 

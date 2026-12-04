@@ -3235,3 +3235,30 @@ traz o estado dos quatro níveis em texto e a regra; a ferramenta
 `fotos_do_acervo` (`estado`, `banco`, `apify`) relê e busca, e a foto volta
 com um id `w:` assinado que a entrega aceita em `imagem_id`. O contrato do
 coletor está no README do repositório do worker.
+
+## A pauta tem de mexer com a vida de quem sonha com os EUA, e o fato tem de ser de hoje (04/12/2026)
+
+O dono, lendo a produção de 04/12: o perfil de Warren Buffett ("casa de 1958,
+Cadillac e Coca-Cola") três dias depois da morte, a atriz discursando na
+Calçada da Fama, e antes disso o Pé-Grande, o perdão do peru e o jacaré do GTA.
+
+- **Relevância** (`REGRA_DA_RELEVANCIA`, no plano e no complemento do motor
+  Claude): curiosidade e anedota sem efeito em dinheiro, poder, trabalho, custo
+  de vida ou na relação Brasil e EUA não entram nem para completar o dia,
+  mesmo QUENTE e com gente conhecida. O negócio por trás entra (o faturamento
+  da Rockstar, Miami transformada para o lançamento do jogo).
+- **Fato de hoje** (`assuntoDesde`, `REGRA_DO_ASSUNTO_ANTIGO`): a régua de 36
+  horas olhava a data da MATÉRIA. Agora cada pauta mostra desde quando os
+  mesmos nomes estão no noticiário (5 dias de coleta), e o assunto de antes de
+  ontem só entra com fato novo de hoje; perfil, retrospectiva e homenagem não
+  são fato novo. É marca para o editor, não veto, porque o Jensen depondo hoje
+  tem nomes de semanas atrás e um fato novo.
+
+## A foto do protagonista vem do banco e do acontecimento (04/12/2026)
+
+O termo da fila do coletor e do banco é UM nome, o protagonista (com dois, o
+banco exigia os dois na legenda e devolvia zero). O banco entrega até quatro
+fotos à tarefa, ordenadas pela legenda que conta o mesmo acontecimento, pela
+data recente, com a "File Photo" no fim, e a legenda vai junto. A tarefa da
+foto espera o coletor (até 30 minutos) quando ele está ligado e a pauta está
+na fila dele. A capa prefere a pessoa no acontecimento ao retrato de estúdio.

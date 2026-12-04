@@ -2543,6 +2543,23 @@ e a campanha da newsletter também não sairia.
 fazer" no CLAUDE.md). A conferência é `GET /api/logs` sem nenhum `535` depois
 de uma inscrição de teste.
 
+**A causa, achada em 04/12/2026.** Não era a senha: duas senhas certas (o
+Outlook entrava direto, sem MFA) voltaram o mesmo `535`. O Microsoft 365 do
+domínio é o da GoDaddy ("E-mail e Office", conta de Breno Fernandes), e há DUAS
+chaves de SMTP. A da caixa (`newsletter@` → Gerenciar → Configurações avançadas
+→ Autenticação SMTP) estava ligada. A da ORGANIZAÇÃO, no admin do Exchange
+(Configurações → Fluxo de e-mail → "Desabilitar o protocolo SMTP AUTH para sua
+organização"), estava marcada, e ela vence a da caixa. O dono desmarcou.
+
+Duas armadilhas do caminho: o admin do Exchange aberto pelo painel da GoDaddy
+entra com a conta Microsoft que já está logada no navegador (abriu o da LIV,
+`liv.law`), então ele tem de ser aberto numa janela anônima logada como
+`newsletter@euajournal.com`. E a caixa está em "Avaliação gratuita do Email
+Essentials": quando o teste vencer, o envio para junto.
+
+**Lição.** No Microsoft 365, "SMTP ligado" na caixa não prova nada: a chave da
+organização desliga por cima, e o erro é o mesmo de senha errada.
+
 **Lição.** "A inscrição entrou na lista" não prova que a pessoa vai receber.
 Quem envia é o SMTP, e o único lugar que diz se ele funciona é o log do
 Listmonk.

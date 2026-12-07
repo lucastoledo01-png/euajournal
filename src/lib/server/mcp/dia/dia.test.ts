@@ -51,6 +51,21 @@ describe("a triagem", () => {
     expect(ehPrioritaria("notjournal.com", lista)).toBe(false);
   });
 
+  it("alterna as fontes prioritárias: a de peso maior não ocupa a triagem sozinha", () => {
+    const peso = (d: string | null) => (d === "bloomberg.com" ? 2 : d === "reuters.com" ? 1 : 0);
+    const bb = Array.from({ length: 6 }, (_, i) =>
+      coletada({ storyId: `b${i}`, url: `https://bloomberg.com/${i}`, sourceDomain: "bloomberg.com", title: ["Tesla corta preços", "Apple lança chip", "Fed sobe juros", "Nvidia compra rival", "Petróleo dispara", "Boeing atrasa avião"][i] }),
+    );
+    const rt = Array.from({ length: 2 }, (_, i) =>
+      coletada({ storyId: `r${i}`, url: `https://reuters.com/${i}`, sourceDomain: "reuters.com", title: ["Senado aprova orçamento", "Suprema Corte julga tarifas"][i] }),
+    );
+    const outra = coletada({ storyId: "o", url: "https://c.com/o", sourceDomain: "c.com", title: "Outra fonte conta outra coisa" });
+    const r = preFiltrar([...bb, ...rt, outra], new Set(), { agoraMs: AGORA, teto: 6, prioritaria: peso });
+    expect(r.map((c) => c.storyId)).toEqual(["b0", "r0", "b1", "r1", "b2", "b3"]);
+    const todas = preFiltrar([...bb, ...rt, outra], new Set(), { agoraMs: AGORA, prioritaria: peso });
+    expect(todas.map((c) => c.storyId)).toContain("o");
+  });
+
   it("com o calor, o fato que mais veículos contam entra no corte antes do mais novo", () => {
     const lista = [
       coletada({ storyId: "novo", url: "https://a.com/n", title: "Prefeitura troca lâmpadas da praça", publishedAt: "2026-10-29T14:30:00Z" }),

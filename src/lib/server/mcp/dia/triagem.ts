@@ -31,7 +31,9 @@ import type { Tarefa, TarefasStore } from "../tarefas-store";
 
 export const TIPO_DA_TRIAGEM = "classificar" as const;
 export const PAUTAS_POR_LOTE = 20;
-export const TETO_DA_TRIAGEM = 80;
+// 80 até 07/12/2026: com 80 matérias da Bloomberg na janela, a Bloomberg ocupava
+// a triagem inteira e a Reuters e as outras fontes ficavam de fora.
+export const TETO_DA_TRIAGEM = 160;
 
 const AGREGADORES = /(^|\.)news\.google\.com$|(^|\.)google\.com$/;
 
@@ -77,7 +79,7 @@ export function preFiltrar(
 ): Coletada[] {
   const desde = opcoes.agoraMs - (opcoes.horas ?? 24) * 3_600_000;
   const vistos = new Set<string>();
-  return coletadas
+  const ordenadas = coletadas
     .filter((c) => Date.parse(c.publishedAt) >= desde)
     .filter((c) => !AGREGADORES.test((c.sourceDomain ?? "").toLowerCase()))
     .filter((c) => !jaClassificadas.has(c.url))
@@ -92,8 +94,43 @@ export function preFiltrar(
       if (!k || vistos.has(k)) return false;
       vistos.add(k);
       return true;
-    })
-    .slice(0, opcoes.teto ?? TETO_DA_TRIAGEM);
+    });
+  return alternarPrioritarias(ordenadas, opcoes.prioritaria).slice(0, opcoes.teto ?? TETO_DA_TRIAGEM);
+}
+
+/**
+ * As fontes prioritárias se alternam na frente (07/12/2026): uma da fonte mais
+ * forte, uma da seguinte, e assim por diante, cada uma na ordem do calor. Em
+ * ordem pura por peso, a fonte de peso maior ocupava o teto sozinha e a
+ * segunda prioritária não entrava. Uma fonte com metade das vagas no máximo,
+ * para as demais fontes do dia também chegarem à triagem.
+ */
+function alternarPrioritarias(ordenadas: Coletada[], prioritaria?: (dominio: string | null) => boolean | number): Coletada[] {
+  if (!prioritaria) return ordenadas;
+  const grupos = new Map<string, Coletada[]>();
+  const resto: Coletada[] = [];
+  for (const c of ordenadas) {
+    if (Number(prioritaria(c.sourceDomain ?? null)) > 0) {
+      const g = grupos.get(c.sourceDomain ?? "") ?? [];
+      g.push(c);
+      grupos.set(c.sourceDomain ?? "", g);
+    } else resto.push(c);
+  }
+  const filas = [...grupos.values()];
+  const frente: Coletada[] = [];
+  for (let i = 0; filas.some((f) => i < f.length); i++) for (const f of filas) if (i < f.length) frente.push(f[i]);
+  const metade = Math.ceil((frente.length + resto.length) / 2);
+  const porFonte = new Map<string, number>();
+  const cabem: Coletada[] = [];
+  const sobram: Coletada[] = [];
+  for (const c of frente) {
+    const n = porFonte.get(c.sourceDomain ?? "") ?? 0;
+    if (n < metade) {
+      cabem.push(c);
+      porFonte.set(c.sourceDomain ?? "", n + 1);
+    } else sobram.push(c);
+  }
+  return [...cabem, ...resto, ...sobram];
 }
 
 export type MaterialDaTriagem = {

@@ -21,6 +21,7 @@ import { abrirFoto, candidatasDaFoto } from "./fotos";
 import { termoDaPauta } from "@/lib/server/acervo-externo/consultas";
 import { coletorAindaBuscando, niveisDoWorker, textoDosNiveis, workerConfigurado } from "@/lib/server/acervo-externo/worker";
 import { abrirPacote } from "./pacotes";
+import { textoGuardadoPeloColetor } from "../../acervo-externo/noticias-do-coletor";
 import { abrirComplemento as abrirTarefaDoComplemento, type MaterialDoComplemento } from "./complemento";
 import { abrirPlano, interesseDoPublico, ordemDasPautas, pautaDoPlano, pesoDaPauta, reelsDoPlano, veiculosLexicos, volumesDoProjeto, type MaterialDoPlano } from "./plano";
 import { artigosDoPlano, formatoDoPost, newsletterDoPlano, planosSupabase, postsDoPlano, type PlanoDoDia } from "./plano-store";
@@ -425,8 +426,15 @@ export function depsDoDiretor(client: SupabaseClient): DepsDoDiretor {
     },
     async abrirPacote(projeto, data, c) {
       // Sem leitura, o Claude lê pela web (06/11/2026): antes a pauta saía do plano em silêncio.
-      const texto = await buscarTextoDaFonte(c.canonicalUrl || c.url).catch(() => null);
-      return abrirPacote(projeto, data, { storyId: c.storyId, titulo: c.title, url: c.canonicalUrl || c.url, texto: texto?.texto ?? "" }, tarefas);
+      const lido = await buscarTextoDaFonte(c.canonicalUrl || c.url).catch(() => null);
+      let texto = lido?.texto ?? "";
+      // A Reuters recusa o servidor (07/12/2026): o coletor do computador traz o texto junto.
+      if (texto.length < 400) {
+        const { data: linha } = await client.from("news_candidates").select("metadata_json").eq("id", c.id).maybeSingle();
+        const guardado = textoGuardadoPeloColetor((linha as { metadata_json?: unknown } | null)?.metadata_json);
+        if (guardado.length > texto.length) texto = guardado;
+      }
+      return abrirPacote(projeto, data, { storyId: c.storyId, titulo: c.title, url: c.canonicalUrl || c.url, texto }, tarefas);
     },
     reels: async (_projeto, ids) => (await Promise.all(ids.map((id) => reels.porId(id)))).filter((r): r is NonNullable<typeof r> => r !== null),
     escolherReel: (id) => reels.escolher(id),

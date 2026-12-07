@@ -423,6 +423,23 @@ export type CandidatosStore = {
 };
 
 export function criarCandidatosStore(client: SupabaseClient): CandidatosStore {
+  async function existentesPorUrl(projectId: string, urls: string[], dias: number): Promise<Map<string, CandidataPersistida>> {
+    const mapa = new Map<string, CandidataPersistida>();
+    const desde = new Date(Date.now() - dias * 24 * 60 * 60 * 1000).toISOString();
+    const unicas = [...new Set(urls)];
+    for (let i = 0; i < unicas.length; i += 10) {
+      const { data, error } = await client
+        .from("news_candidates")
+        .select(COLUNAS)
+        .eq("project_id", projectId)
+        .gte("published_at", desde)
+        .in("url", unicas.slice(i, i + 10));
+      if (error) throw new Error(`Candidatas, leitura das URLs do lote falhou: ${textoDoErro(error)}`);
+      for (const l of (data ?? []) as unknown as Linha[]) mapa.set(String(l.url), daLinha(l));
+    }
+    return mapa;
+  }
+
   return {
     async buscarPorUrls(projectId, urls) {
       const mapa = new Map<string, CandidataPersistida>();
@@ -506,7 +523,12 @@ export function criarCandidatosStore(client: SupabaseClient): CandidatosStore {
       const resultado: ResultadoDaGravacao = { gravadas: 0, reaproveitadas: 0, jaClassificadas: [], erros: [] };
       if (candidatas.length === 0) return resultado;
 
-      const existentes = await this.buscarDaJanela(projectId, 45);
+      // Só as URLs do lote, na mesma janela de 45 dias (07/12/2026). Ler a janela
+      // inteira custava 13 mil linhas e 80 segundos por lote, e a entrega da
+      // triagem do motor Claude estourava o tempo do conector. Dez URLs por
+      // consulta mantêm a query em uns 2 KB: com cinquenta ela morreu no
+      // contêiner (ver o comentário de buscarDaJanela).
+      const existentes = await existentesPorUrl(projectId, candidatas.map((c) => c.url), 45);
 
       /*
        * Classificação persistida não é sobrescrita.

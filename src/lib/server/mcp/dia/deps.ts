@@ -35,9 +35,10 @@ import { videosDasPautas, type PautaParaVideo } from "@/lib/server/social/reels/
 /**
  * Pauta do plano e do complemento: publicada na fonte nas últimas 36 horas
  * (10/11/2026, regra do dono: só hoje ou ontem, a mesma janela dos vídeos).
- * Era 2 dias.
+ * Era 2 dias. Desde 07/12/2026 são 24 horas, regra do dono: "passou de 24 já
+ * não serve mais" (o plano de 08/12 levou uma pauta de 28 horas).
  */
-export const JANELA_DAS_PAUTAS_DIAS = 1.5;
+export const JANELA_DAS_PAUTAS_DIAS = 1;
 
 /** Quantos dias de feed o plano e o complemento recebem como "já saiu no perfil". */
 export const DIAS_DO_PERFIL_NO_PLANO = 7;

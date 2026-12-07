@@ -45,8 +45,8 @@ describe("os vídeos sugeridos são só de hoje ou de ontem", () => {
     expect(lista.map((c) => c.id)).toEqual(["hegseth-hoje", "huang-ontem"]);
   });
 
-  it("a janela é de 36 horas", () => {
-    expect(inicioDosSugeridos(AGORA)).toBe("2026-11-09T04:00:00.000Z");
+  it("a janela é de 24 horas", () => {
+    expect(inicioDosSugeridos(AGORA)).toBe("2026-11-09T16:00:00.000Z");
   });
 
   it("o plano vê a data de cada vídeo", () => {

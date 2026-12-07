@@ -71,7 +71,7 @@ export function preFiltrar(
     agoraMs: number;
     horas?: number;
     teto?: number;
-    prioritaria?: (dominio: string | null) => boolean;
+    prioritaria?: (dominio: string | null) => boolean | number;
     calor?: (c: Coletada) => number;
   },
 ): Coletada[] {

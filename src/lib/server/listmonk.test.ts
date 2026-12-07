@@ -287,3 +287,11 @@ describe("listmonk integration", () => {
     });
   });
 });
+
+describe("nome e telefone no assinante (07/12/2026)", () => {
+  it("o nome vai em name e o telefone em attribs", () => {
+    const corpo = buildListmonkSubscriberPayload({ email: "a@b.com", source: "portal", nome: "Maria Silva", telefone: "+5511987654321" }, [7]);
+    expect(corpo).toMatchObject({ name: "Maria Silva", attribs: { source: "portal", consent: "site_opt_in", telefone: "+5511987654321" } });
+    expect(buildListmonkSubscriberPayload({ email: "a@b.com", source: "portal" }, [7])).not.toHaveProperty("name");
+  });
+});

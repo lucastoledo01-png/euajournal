@@ -15,11 +15,28 @@ type NewsletterSignupProps = {
   aparencia?: "padrao" | "portal";
 };
 
+const CAMPO_DO_PORTAL =
+  "w-full rounded-lg border border-[#D4D4D8] bg-white px-4 py-3 text-sm text-[#0A0A0A] outline-none placeholder:text-[#71717A] focus:border-[var(--portal-vermelho)] focus:ring-2 focus:ring-[var(--portal-vermelho)]/20";
+
+const CAMPO_PADRAO =
+  "w-full rounded-full border border-black bg-white px-5 py-3 text-base outline-none placeholder:text-[#6b7280]";
+
 export function NewsletterSignup({ compact = false, source = "newsletter-home", aparencia = "padrao" }: NewsletterSignupProps) {
   const inputId = useId();
+  const nomeId = useId();
+  const telefoneId = useId();
   const [email, setEmail] = useState("");
+  /*
+   * Nome e telefone junto com o e-mail (07/12/2026, pedido do dono): o Direct
+   * do "Comente NEWS" já pede os três, e o site pedia só o e-mail. Uma etapa
+   * só, no mesmo formulário; quem confirma a inscrição continua sendo o e-mail.
+   */
+  const [nome, setNome] = useState("");
+  const [telefone, setTelefone] = useState("");
+  const nomeAtual = useRef("");
+  const telefoneAtual = useRef("");
   const [turnstileToken, setTurnstileToken] = useState("");
-  const [status, setStatus] = useState<"idle" | "loading" | "success" | "error" | "captcha" | "verificando">("idle");
+  const [status, setStatus] = useState<"idle" | "loading" | "success" | "error" | "captcha" | "verificando" | "faltando">("idle");
 
   /*
    * O captcha só carrega quando a pessoa mostra que vai assinar (06/10/2026):
@@ -38,6 +55,14 @@ export function NewsletterSignup({ compact = false, source = "newsletter-home", 
     emailAtual.current = valor;
     setEmail(valor);
   }, []);
+  const mudarNome = useCallback((valor: string) => {
+    nomeAtual.current = valor;
+    setNome(valor);
+  }, []);
+  const mudarTelefone = useCallback((valor: string) => {
+    telefoneAtual.current = valor;
+    setTelefone(valor);
+  }, []);
   const ligarCaptcha = useCallback(() => setCaptchaLigado(true), []);
 
   const enviar = useCallback(
@@ -48,7 +73,13 @@ export function NewsletterSignup({ compact = false, source = "newsletter-home", 
         const response = await fetch("/api/newsletter", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ email: emailAtual.current.trim(), source, turnstileToken: token }),
+          body: JSON.stringify({
+            email: emailAtual.current.trim(),
+            nome: nomeAtual.current.trim(),
+            telefone: telefoneAtual.current.trim(),
+            source,
+            turnstileToken: token,
+          }),
         });
 
         if (!response.ok) {
@@ -56,12 +87,14 @@ export function NewsletterSignup({ compact = false, source = "newsletter-home", 
         }
 
         mudarEmail("");
+        mudarNome("");
+        mudarTelefone("");
         setStatus("success");
       } catch {
         setStatus("error");
       }
     },
-    [source, mudarEmail],
+    [source, mudarEmail, mudarNome, mudarTelefone],
   );
 
   const aoVerificar = useCallback(
@@ -86,6 +119,12 @@ export function NewsletterSignup({ compact = false, source = "newsletter-home", 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
 
+    // Telefone com DDD: de 10 dígitos para cima. O navegador já exige os campos; isto cobre quem não exige.
+    if (!nomeAtual.current.trim() || telefoneAtual.current.replace(/\D/g, "").length < 10) {
+      setStatus("faltando");
+      return;
+    }
+
     if (!turnstileToken) {
       if (captchaLigado) {
         setStatus("captcha");
@@ -107,6 +146,7 @@ export function NewsletterSignup({ compact = false, source = "newsletter-home", 
       {status === "error" ? "nao consegui cadastrar agora, tenta de novo em instantes" : null}
       {status === "captcha" ? "confirme que voce nao e robo antes de entrar na lista" : null}
       {status === "verificando" ? "conferindo que voce nao e robo, um instante" : null}
+      {status === "faltando" ? "preencha seu nome e seu WhatsApp com DDD" : null}
     </>
   );
 
@@ -119,6 +159,18 @@ export function NewsletterSignup({ compact = false, source = "newsletter-home", 
     return (
       <div className="w-full">
         <form className="flex w-full flex-col gap-3" onFocus={ligarCaptcha} onPointerDown={ligarCaptcha} onSubmit={handleSubmit}>
+          <label className="sr-only" htmlFor={nomeId}>Seu nome</label>
+          <input
+            autoComplete="name"
+            className={CAMPO_DO_PORTAL}
+            id={nomeId}
+            maxLength={120}
+            onChange={(event) => mudarNome(event.target.value)}
+            placeholder="Seu nome"
+            required
+            type="text"
+            value={nome}
+          />
           <label className="sr-only" htmlFor={inputId}>Email para newsletter</label>
           <input
             autoComplete="email"
@@ -129,6 +181,19 @@ export function NewsletterSignup({ compact = false, source = "newsletter-home", 
             required
             type="email"
             value={email}
+          />
+          <label className="sr-only" htmlFor={telefoneId}>WhatsApp com DDD</label>
+          <input
+            autoComplete="tel"
+            className={CAMPO_DO_PORTAL}
+            id={telefoneId}
+            inputMode="tel"
+            maxLength={25}
+            onChange={(event) => mudarTelefone(event.target.value)}
+            placeholder="WhatsApp com DDD"
+            required
+            type="tel"
+            value={telefone}
           />
           <button
             className="w-full rounded-lg bg-[var(--portal-vermelho)] py-3 text-sm font-bold uppercase tracking-[0.08em] text-white transition-colors hover:bg-[var(--portal-vermelho-texto)] disabled:cursor-wait disabled:opacity-70"
@@ -149,11 +214,37 @@ export function NewsletterSignup({ compact = false, source = "newsletter-home", 
   return (
     <div className={compact ? "w-full" : ""}>
       <form
-        className={`mx-auto flex w-full max-w-[520px] items-center gap-2 rounded-full border border-black bg-white p-1.5 ${compact ? "mx-0" : ""}`}
+        className={`mx-auto flex w-full max-w-[520px] flex-col gap-2 ${compact ? "mx-0" : ""}`}
         onFocus={ligarCaptcha}
         onPointerDown={ligarCaptcha}
         onSubmit={handleSubmit}
       >
+        <label className="sr-only" htmlFor={nomeId}>Seu nome</label>
+        <input
+          autoComplete="name"
+          className={CAMPO_PADRAO}
+          id={nomeId}
+          maxLength={120}
+          onChange={(event) => mudarNome(event.target.value)}
+          placeholder="seu nome"
+          required
+          type="text"
+          value={nome}
+        />
+        <label className="sr-only" htmlFor={telefoneId}>WhatsApp com DDD</label>
+        <input
+          autoComplete="tel"
+          className={CAMPO_PADRAO}
+          id={telefoneId}
+          inputMode="tel"
+          maxLength={25}
+          onChange={(event) => mudarTelefone(event.target.value)}
+          placeholder="seu WhatsApp com DDD"
+          required
+          type="tel"
+          value={telefone}
+        />
+        <div className="flex w-full items-center gap-2 rounded-full border border-black bg-white p-1.5">
         <label className="sr-only" htmlFor={inputId}>Email para newsletter</label>
         <svg aria-hidden="true" className="ml-3 size-5 shrink-0 text-black" fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.8" viewBox="0 0 24 24">
           <rect height="16" rx="2" width="20" x="2" y="4" />
@@ -175,6 +266,7 @@ export function NewsletterSignup({ compact = false, source = "newsletter-home", 
         >
           {ocupado ? "enviando" : "inscreva-se"}
         </button>
+        </div>
       </form>
       {captcha}
       <p className={`mt-3 text-sm ${compact ? "text-white/70" : "text-[#667085]"}`} role="status">

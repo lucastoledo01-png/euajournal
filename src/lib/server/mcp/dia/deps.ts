@@ -4,6 +4,7 @@ import type { Project } from "@/lib/server/projects";
 import { comInstrucoesDoProjeto } from "@/lib/server/instrucoes";
 import { criarCandidatosStore, type CandidataPersistida } from "@/lib/server/editorial/candidatos-store";
 import { buscarTextoDaFonte } from "@/lib/server/editorial/enriquecimento";
+import { ehPoliticaBrasileira } from "@/lib/server/editorial/classificador";
 import { horariosDoPortal, horariosDosArtigos } from "@/lib/server/ramos/portal";
 import { vozesDosRamosComMemoria } from "@/lib/server/ramos/vozes";
 import { candidatosSupabase } from "@/lib/server/social/reels/candidatos";
@@ -386,6 +387,8 @@ export function depsDoDiretor(client: SupabaseClient): DepsDoDiretor {
      */
     async fotoChegando(_projeto, c) {
       if (!workerConfigurado()) return false;
+      // Política brasileira não espera a Reuters (07/12/2026): quem tem a foto é a Câmara e o Senado.
+      if (c.classificacao && ehPoliticaBrasileira(c.classificacao)) return false;
       const termo = termoDaPauta({ storyId: c.storyId, atores: (c.classificacao?.atores ?? []).map(String), titulo: c.title });
       if (!termo) return false;
       const n = await niveisDoWorker(termo);

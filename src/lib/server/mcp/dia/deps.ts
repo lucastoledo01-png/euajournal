@@ -25,7 +25,7 @@ import { abrirComplemento as abrirTarefaDoComplemento, type MaterialDoComplement
 import { abrirPlano, interesseDoPublico, ordemDasPautas, pautaDoPlano, pesoDaPauta, reelsDoPlano, veiculosLexicos, volumesDoProjeto, type MaterialDoPlano } from "./plano";
 import { artigosDoPlano, formatoDoPost, newsletterDoPlano, planosSupabase, postsDoPlano, type PlanoDoDia } from "./plano-store";
 import { abrirTriagem, preFiltrar, type Coletada } from "./triagem";
-import { ehPrioritaria, fontesPrioritarias } from "./fontes-prioritarias";
+import { fontesPrioritarias, pesoDaFontePrioritaria } from "./fontes-prioritarias";
 import { rodarRadar } from "@/lib/server/newsroom/radar";
 import { EVENTO_DA_RODADA_DE_REELS, modoDosReels, rodarDescoberta } from "@/lib/server/social/reels/descoberta";
 import { depsDeProducao } from "@/lib/server/social/reels/producao";
@@ -268,7 +268,7 @@ export function depsDoDiretor(client: SupabaseClient): DepsDoDiretor {
       const janela = await candidatos.buscarDaJanela(projeto.id, 3);
       const jaClassificadas = new Set([...janela].filter(([, c]) => c.classificationStatus === "done").map(([url]) => url));
       const prioritarias = fontesPrioritarias(projeto);
-      const prioritaria = (d: string | null) => ehPrioritaria(d, prioritarias);
+      const prioritaria = (d: string | null) => pesoDaFontePrioritaria(d, prioritarias);
       // A ordem é a do calor (09/11/2026): o fato que mais veículos contam entra primeiro.
       const doDia = lista.map((c) => ({ titulo: c.title, dominio: c.sourceDomain ?? "" }));
       // Desde 02/12/2026 o calor soma o Brasil nos EUA e a gente conhecida (auditoria do Instagram).
@@ -299,12 +299,12 @@ export function depsDoDiretor(client: SupabaseClient): DepsDoDiretor {
         data: plano.data,
         volumes: volumesDoProjeto(projeto),
         pautas: janela
-          .map((c) => pautaDoPlano(c, doDia, null, ehPrioritaria(c.sourceDomain, prioritarias), historico, new Date(agora)))
+          .map((c) => pautaDoPlano(c, doDia, null, pesoDaFontePrioritaria(c.sourceDomain, prioritarias), historico, new Date(agora)))
           .sort(ordemDasPautas)
           .slice(0, 40),
         reels: await (async () => {
           const fortes = janela
-            .map((c) => ({ c, p: pautaDoPlano(c, doDia, null, ehPrioritaria(c.sourceDomain, prioritarias)) }))
+            .map((c) => ({ c, p: pautaDoPlano(c, doDia, null, pesoDaFontePrioritaria(c.sourceDomain, prioritarias)) }))
             .sort((a, b) => ordemDasPautas(a.p, b.p))
             .slice(0, PAUTAS_COM_BUSCA_DE_VIDEO)
             .map(({ c }) => ({ storyId: c.storyId, titulo: c.title, protagonista: String(c.classificacao?.atores?.[0] ?? "") }));
@@ -336,7 +336,7 @@ export function depsDoDiretor(client: SupabaseClient): DepsDoDiretor {
       const prioritarias = fontesPrioritarias(projeto);
       const historico = await historicoDoAssunto(client, fonte.id, agora);
       const pautas = janela
-        .map((c) => pautaDoPlano(c, doDia, null, ehPrioritaria(c.sourceDomain, prioritarias), historico, new Date(agora)))
+        .map((c) => pautaDoPlano(c, doDia, null, pesoDaFontePrioritaria(c.sourceDomain, prioritarias), historico, new Date(agora)))
         .sort(ordemDasPautas)
         .slice(0, 30);
       await buscarVideosDasPautas(

@@ -51,8 +51,8 @@ export type PautaDoPlano = {
   /** Três veículos ou mais contando o mesmo fato: a pauta que está todo mundo falando. */
   quente?: boolean;
   resumo: string;
-  /** De uma fonte que o dono pôs na frente (`settings.fontes_prioritarias`). */
-  prioritaria?: boolean;
+  /** De uma fonte que o dono pôs na frente (`settings.fontes_prioritarias`); o número é a ordem na lista, maior primeiro. */
+  prioritaria?: boolean | number;
   /** O fato liga o Brasil aos EUA. Ver `interesseDoPublico`. */
   brasil?: boolean;
   /** O fato é só do Brasil, sem os EUA nele: não serve ao perfil. */
@@ -198,7 +198,7 @@ export function pesoDaPauta(p: Pick<PautaDoPlano, "veiculos" | "brasil" | "soBra
 /** Pura: a ordem das pautas no plano e no complemento. Fonte prioritária, depois o peso, depois a nota. */
 export function ordemDasPautas(a: PautaDoPlano, b: PautaDoPlano): number {
   return (
-    Number(Boolean(b.prioritaria)) - Number(Boolean(a.prioritaria)) ||
+    Number(b.prioritaria ?? 0) - Number(a.prioritaria ?? 0) ||
     pesoDaPauta(b) - pesoDaPauta(a) ||
     (b.relevancia ?? 0) - (a.relevancia ?? 0)
   );
@@ -265,7 +265,7 @@ export function pautaDoPlano(
   c: CandidataPersistida,
   doDia: Array<{ titulo: string; dominio: string }>,
   publicadoEm: string | null,
-  prioritaria = false,
+  prioritaria: boolean | number = false,
   historico: Array<{ titulo: string; publicadoEm: string }> = [],
   agora: Date = new Date(),
 ): PautaDoPlano {
@@ -283,7 +283,7 @@ export function pautaDoPlano(
     veiculos: v,
     ...(v >= VEICULOS_DA_PAUTA_QUENTE ? { quente: true } : {}),
     resumo: (c.summary ?? "").slice(0, 400),
-    ...(prioritaria ? { prioritaria: true } : {}),
+    ...(prioritaria ? { prioritaria } : {}),
     ...(interesse.brasil ? { brasil: true } : {}),
     ...(interesse.soBrasil ? { soBrasil: true } : {}),
     ...(interesse.famoso ? { famoso: true } : {}),

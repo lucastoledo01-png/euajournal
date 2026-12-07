@@ -29,3 +29,15 @@ export function ehPrioritaria(dominio: string | null | undefined, lista: string[
   const d = dominioLimpo(dominio);
   return lista.some((p) => d === p || d.endsWith(`.${p}`));
 }
+
+/**
+ * A ordem entre as prioritárias (07/12/2026): "Reuters e Bloomberg acima do
+ * Not Journal, já que eles pegam fonte de lá". A lista é lida na ordem: a
+ * primeira vale mais. Devolve 0 para quem não está na lista.
+ */
+export function pesoDaFontePrioritaria(dominio: string | null | undefined, lista: string[]): number {
+  if (!dominio || lista.length === 0) return 0;
+  const d = dominioLimpo(dominio);
+  const i = lista.findIndex((p) => d === p || d.endsWith(`.${p}`));
+  return i < 0 ? 0 : lista.length - i;
+}

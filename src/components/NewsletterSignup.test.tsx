@@ -6,6 +6,11 @@ function scriptDoTurnstile(): Element | null {
   return document.querySelector('script[src*="challenges.cloudflare.com"]');
 }
 
+function preencherNomeETelefone() {
+  fireEvent.change(screen.getByLabelText(/seu nome/i), { target: { value: "Maria Silva" } });
+  fireEvent.change(screen.getByLabelText(/whatsapp com ddd/i), { target: { value: "(11) 98765-4321" } });
+}
+
 describe("NewsletterSignup", () => {
   beforeEach(() => {
     vi.restoreAllMocks();
@@ -27,6 +32,7 @@ describe("NewsletterSignup", () => {
 
     fireEvent.focus(screen.getByLabelText(/email para newsletter/i));
     await waitFor(() => expect(window.turnstile?.render).toHaveBeenCalled());
+    preencherNomeETelefone();
     fireEvent.change(screen.getByLabelText(/email para newsletter/i), { target: { value: " Pessoa@Exemplo.com " } });
     fireEvent.click(screen.getByRole("button", { name: /inscreva-se/i }));
 
@@ -36,7 +42,13 @@ describe("NewsletterSignup", () => {
       expect.objectContaining({
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email: "Pessoa@Exemplo.com", source: "newsletter-home", turnstileToken: "turnstile-token" }),
+        body: JSON.stringify({
+          email: "Pessoa@Exemplo.com",
+          nome: "Maria Silva",
+          telefone: "(11) 98765-4321",
+          source: "newsletter-home",
+          turnstileToken: "turnstile-token",
+        }),
       }),
     );
   });
@@ -74,6 +86,7 @@ describe("NewsletterSignup", () => {
     vi.stubGlobal("fetch", fetchMock);
 
     render(<NewsletterSignup aparencia="portal" source="portal-materia" />);
+    preencherNomeETelefone();
     fireEvent.change(screen.getByLabelText(/email para newsletter/i), { target: { value: "pessoa@exemplo.com" } });
     fireEvent.submit(screen.getByRole("button", { name: /assinar/i }).closest("form")!);
 
@@ -88,7 +101,13 @@ describe("NewsletterSignup", () => {
     expect(fetchMock).toHaveBeenCalledWith(
       "/api/newsletter",
       expect.objectContaining({
-        body: JSON.stringify({ email: "pessoa@exemplo.com", source: "portal-materia", turnstileToken: "token-tardio" }),
+        body: JSON.stringify({
+          email: "pessoa@exemplo.com",
+          nome: "Maria Silva",
+          telefone: "(11) 98765-4321",
+          source: "portal-materia",
+          turnstileToken: "token-tardio",
+        }),
       }),
     );
   });
@@ -106,6 +125,7 @@ describe("NewsletterSignup", () => {
     vi.stubGlobal("fetch", fetchMock);
 
     render(<NewsletterSignup aparencia="portal" source="portal-materia" />);
+    preencherNomeETelefone();
     fireEvent.change(screen.getByLabelText(/email para newsletter/i), { target: { value: "pessoa@exemplo.com" } });
     fireEvent.submit(screen.getByRole("button", { name: /assinar/i }).closest("form")!);
     await waitFor(() => expect(window.turnstile?.render).toHaveBeenCalled());
@@ -129,10 +149,24 @@ describe("NewsletterSignup", () => {
 
     fireEvent.focus(screen.getByLabelText(/email para newsletter/i));
     await waitFor(() => expect(window.turnstile?.render).toHaveBeenCalled());
+    preencherNomeETelefone();
     fireEvent.change(screen.getByLabelText(/email para newsletter/i), { target: { value: "pessoa@exemplo.com" } });
     fireEvent.click(screen.getByRole("button", { name: /inscreva-se/i }));
 
     expect(fetchMock).not.toHaveBeenCalled();
     expect(screen.getByText(/confirme que voce nao e robo/i)).toBeInTheDocument();
+  });
+
+  it("sem nome ou com telefone sem DDD não envia e pede os dois campos", async () => {
+    const fetchMock = vi.fn();
+    vi.stubGlobal("fetch", fetchMock);
+
+    render(<NewsletterSignup aparencia="portal" source="portal-materia" />);
+    fireEvent.change(screen.getByLabelText(/email para newsletter/i), { target: { value: "pessoa@exemplo.com" } });
+    fireEvent.change(screen.getByLabelText(/whatsapp com ddd/i), { target: { value: "98765-4321" } });
+    fireEvent.submit(screen.getByRole("button", { name: /assinar/i }).closest("form")!);
+
+    expect(screen.getByText(/preencha seu nome e seu whatsapp com ddd/i)).toBeInTheDocument();
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 });

@@ -3,6 +3,9 @@ type EnvLike = Record<string, string | undefined>;
 type NewsletterLead = {
   email: string;
   source: string;
+  /** Nome e telefone do formulário do site (07/12/2026), como o Direct já coleta. */
+  nome?: string;
+  telefone?: string;
 };
 
 export type ListmonkCampaignPayload = {
@@ -144,12 +147,14 @@ export function buildListmonkFormPayload(lead: NewsletterLead, formListUuid = ho
 export function buildListmonkSubscriberPayload(lead: NewsletterLead, listIds: number[], preconfirm = false) {
   return {
     email: lead.email.trim().toLowerCase(),
+    ...(lead.nome ? { name: lead.nome } : {}),
     status: "enabled",
     lists: listIds,
     preconfirm_subscriptions: preconfirm,
     attribs: {
       source: lead.source,
       consent: "site_opt_in",
+      ...(lead.telefone ? { telefone: lead.telefone } : {}),
     },
   };
 }

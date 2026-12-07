@@ -339,7 +339,8 @@ export async function proximoPassoDoDia(projeto: Project, data: string, deps: De
   }
 
   if (plano.etapa === "triagem") {
-    const triagens = doDia.filter((t) => t.tipo === "classificar");
+    // Triagem cancelada não conta (07/12/2026): é assim que se refaz o dia do zero.
+    const triagens = doDia.filter((t) => t.tipo === "classificar" && t.estado !== "cancelada");
     if (triagens.length === 0) {
       if (!comecarODia) {
         return comAvisos({ tipo: "pronto", etapa: "pronto", resumo: "as pautas avulsas estão na fila de aprovação do painel; para produzir o dia inteiro, chame fazer_o_dia" });

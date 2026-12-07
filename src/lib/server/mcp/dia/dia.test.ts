@@ -297,6 +297,16 @@ describe("o diretor do dia", () => {
     return { d, tarefas, planos, fotos };
   }
 
+  it("triagem cancelada não conta: o dia refeito abre uma triagem nova", async () => {
+    const { d, tarefas } = deps();
+    const velha = await tarefas.abrir({ projectId: "p1", editionDate: "2026-10-28", tipo: "classificar", chave: "triagem-1#descartado", instrucao: {}, material: {}, esquema: {} });
+    await tarefas.entregar(velha.id, {}, "claude");
+    await tarefas.cancelar(velha.id, ["dia refeito"]);
+    const passo = await proximoPassoDoDia(projeto, "2026-10-28", d);
+    expect(passo.tipo === "tarefa" && passo.tarefa.tipo).toBe("classificar");
+    expect(passo.tipo === "tarefa" && passo.tarefa.chave).toBe("triagem-1");
+  });
+
   it("vai da triagem ao plano, espera o dono, prepara e produz", async () => {
     const { d, tarefas, planos, fotos } = deps();
     let passo = await proximoPassoDoDia(projeto, "2026-10-29", d);

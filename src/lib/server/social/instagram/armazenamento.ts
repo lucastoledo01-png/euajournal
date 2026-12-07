@@ -49,11 +49,16 @@ export async function subirArquivoComMotivo(
   tentativas = 3,
 ): Promise<{ url: string } | { erro: string }> {
   let ultimo = "";
+  // O corpo vai numa cópia própria (07/12/2026): a foto da web passada pelo
+  // sharp no contêiner chegava ao upload sobre memória compartilhada, e o
+  // fetch recusava com "SharedArrayBuffer is not allowed". Copiar custa um
+  // arquivo de até 10 MB e vale para todo chamador.
+  const corpo = Uint8Array.from(buffer);
   for (let i = 0; i < tentativas; i++) {
     if (i > 0) await new Promise((r) => setTimeout(r, 1_500 * i));
     try {
       const supabase = getSupabaseAdminClient();
-      const { error } = await supabase.storage.from(bucket).upload(filepath, buffer, { contentType: mime, upsert: true });
+      const { error } = await supabase.storage.from(bucket).upload(filepath, corpo, { contentType: mime, upsert: true });
       if (error) {
         ultimo = error.message;
         console.warn("[STORAGE UPLOAD WARN]", bucket, filepath, error.message);

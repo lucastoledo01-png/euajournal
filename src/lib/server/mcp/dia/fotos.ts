@@ -85,7 +85,17 @@ export async function candidatasDaFoto(
     if (doAcervo?.asset?.imageUrl) anotadas.push({ asset: doAcervo.asset, papel: "acervo_worker" });
   }
   await resolver(pauta, { ...opcoes, conferenciaVisual: conferente, cenaPronta: cena, somenteLeitura: true });
-  return anotadas.slice(0, MAXIMO_DE_CANDIDATAS).map(({ asset, papel }, i) => ({
+  /*
+   * Câmara e Senado logo depois do banco da Reuters (07/12/2026, decisão do
+   * dono): a Reuters quase não tem foto de político brasileiro (Caiado, Zema,
+   * Alcolumbre saíram com zero na coleta), e a foto da Câmara e do Senado é
+   * nova, com licença e crédito. Antes ela podia ficar atrás do Commons e da
+   * web, e até fora das oito.
+   */
+  const ordem = (papelEFonte: { asset: AssetVisual; papel: string }) =>
+    papelEFonte.papel === "acervo_worker" ? 0 : papelEFonte.asset.source === "banco_oficial" ? 1 : 2;
+  const ordenadas = anotadas.map((a, i) => ({ a, i })).sort((x, y) => ordem(x.a) - ordem(y.a) || x.i - y.i).map((x) => x.a);
+  return ordenadas.slice(0, MAXIMO_DE_CANDIDATAS).map(({ asset, papel }, i) => ({
     indice: i,
     papel,
     imageUrl: asset.imageUrl,
@@ -191,7 +201,9 @@ export const CAPA_EM_CLOSE =
   "A melhor capa é a pessoa NO ACONTECIMENTO da pauta: depondo na audiência, discursando no evento, chegando ao tribunal, na data da notícia. " +
   "Leia a LEGENDA das candidatas do banco (acervo_worker): a que descreve o mesmo acontecimento, com data recente, vence o retrato. " +
   "Retrato posado de estúdio, foto oficial e \"File Photo\" (foto de arquivo) só quando não houver foto do acontecimento nem foto recente da pessoa em ação, de fora do estúdio. " +
-  "As candidatas do banco vêm primeiro e já na ordem do acontecimento; desça para o Commons e a web só quando nenhuma delas serve. ";
+  "As candidatas do banco vêm primeiro e já na ordem do acontecimento; desça para o Commons e a web só quando nenhuma delas serve. " +
+  // 07/12/2026, decisão do dono: para político brasileiro, Câmara e Senado são fonte principal, não queda.
+  "Político ou autoridade do Brasil: a foto da Câmara ou do Senado (fonte banco_oficial) vale tanto quanto a da Reuters; com a pessoa na legenda e data recente, ela é a escolha, sem esperar o coletor nem gastar o Apify. ";
 
 export async function abrirFoto(projeto: Project, data: string, material: MaterialDaFoto, tarefas: TarefasStore): Promise<Tarefa> {
   const lista = material.candidatas

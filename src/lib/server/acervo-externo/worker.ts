@@ -173,7 +173,9 @@ export function textoDosNiveis(termo: string, estado: EstadoDosNiveis | { erro: 
     "Coletor online com a pauta pendente ou coletando: as fotos estão a caminho; releia o estado antes de descer. " +
     "Coletor offline, ou a pauta em captcha, bloqueado, sem_resultado ou erro: o nível 1 falhou, desça. " +
     "Nível 2: fotos_do_acervo com nivel \"banco\". Banco sem foto que sirva: nivel \"apify\" (pago, uma chamada por pauta, só quando o banco falhou). " +
-    "Apify sem foto ou esgotado: nível 4. Foto do acervo entra na entrega com imagem_id.\n\n"
+    "Apify sem foto ou esgotado: nível 4. Foto do acervo entra na entrega com imagem_id. " +
+    // 07/12/2026: a Reuters quase não tem político brasileiro; a Câmara e o Senado têm foto nova e licenciada.
+    "Político ou autoridade do Brasil: a foto da Câmara ou do Senado nas candidatas (banco_oficial) vale como o nível 2; com ela servindo, não espere o coletor nem chame o Apify.\n\n"
   );
 }
 

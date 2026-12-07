@@ -87,7 +87,8 @@ export type CandidatoDeReel = {
  * vídeos de 28/10 (Flávio Bolsonaro chegando aos EUA), com a nota empatada
  * com os de hoje. Vídeo sem data de publicação fica de fora: idade desconhecida.
  */
-export const JANELA_DOS_SUGERIDOS_HORAS = 36;
+// 24 horas desde 07/12/2026, a mesma janela das pautas (regra do dono).
+export const JANELA_DOS_SUGERIDOS_HORAS = 24;
 
 export function inicioDosSugeridos(agora = Date.now()): string {
   return new Date(agora - JANELA_DOS_SUGERIDOS_HORAS * 3_600_000).toISOString();
@@ -95,7 +96,7 @@ export function inicioDosSugeridos(agora = Date.now()): string {
 
 export type CandidatosDeReel = {
   porId(id: string): Promise<CandidatoDeReel | null>;
-  /** Os `nova` publicados a partir de `desde` (padrão: as últimas 36 horas), nota maior primeiro. */
+  /** Os `nova` publicados a partir de `desde` (padrão: as últimas 24 horas), nota maior primeiro. */
   sugeridos(projectId: string, limite: number, desde?: string): Promise<CandidatoDeReel[]>;
   /** Marca `escolhida` só se estava `nova`; devolve se conseguiu. */
   escolher(id: string): Promise<boolean>;

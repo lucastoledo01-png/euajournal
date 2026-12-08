@@ -45,6 +45,9 @@ describe("o título diz de que país ele fala", () => {
       "USCIS passa a aceitar o pedido sem taxa para quem já protocolou",
       "Aluguel na Califórnia sobe pelo quinto trimestre seguido",
       "Trump assina ordem que muda o prazo do visto de estudante",
+      // 08/12/2026: recusado duas vezes, e a moeda e a empresa já situam.
+      "Tesla, de US$ 1,62 trilhão, e SpaceX encerram negociação de fusão, e ações da Tesla caem 12%",
+      "Nvidia abre fábrica de chips e contrata 2.000 engenheiros",
     ];
     for (const t of situadas) expect(paisNaoIdentificavel(t), t).toBe(false);
   });

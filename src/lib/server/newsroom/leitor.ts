@@ -303,6 +303,15 @@ const MARCAS_DE_PAIS = [
   // Termo que só existe lá (regra 8 do modelo de título), medido em 05/10/2026
   // no título "Hollywood atrai capital privado", que já situa sem "nos EUA".
   "hollywood", "dow jones", "nasdaq",
+  // A moeda situa (regra 8), e as empresas e pessoas americanas que o leitor
+  // brasileiro reconhece também. Medido em 08/12/2026: "Tesla, de US$ 1,62
+  // trilhão, e SpaceX encerram negociação de fusão" foi recusado por
+  // COUNTRY_UNCLEAR duas vezes, e o reparo só passou com "as empresas
+  // americanas de Musk", que é enchimento. "meta" fica de fora: em português
+  // é "meta de inflação".
+  "us$", "dolar", "dolares",
+  "tesla", "spacex", "nvidia", "apple", "google", "microsoft", "amazon",
+  "openai", "musk", "elon musk", "jensen huang", "bezos", "zuckerberg",
   // Brasil, que é o outro lado da comparação e situa igual
   "brasil", "brasileiro", "brasileira", "brasileiros", "brasileiras",
   "sao paulo", "rio de janeiro", "brasilia", "minas gerais",

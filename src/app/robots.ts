@@ -40,12 +40,22 @@ export const ROBOS_DE_TREINO_DE_IA = ["GPTBot", "ClaudeBot", "Google-Extended", 
 
 const FORA_DO_RASTREIO = ["/admin", "/api/"];
 
+/*
+ * As rotas que SERVEM a foto da matéria moram em /api (08/12/2026). A capa
+ * do acervo de agência e o cartão da marca são o og:image e o `image` do
+ * NewsArticle, e com /api/ bloqueado o Google não lia a imagem: matéria sem
+ * imagem não entra com foto grande no Discover nem nas Principais notícias.
+ * A regra mais específica vence, então estas linhas liberam só as imagens e
+ * o resto da API continua fora.
+ */
+export const IMAGENS_NO_RASTREIO = ["/", "/api/acervo-worker/imagem/", "/api/acervo-worker/miniatura/", "/api/visual/"];
+
 export default function robots(): MetadataRoute.Robots {
   return {
     rules: [
-      { userAgent: "*", allow: "/", disallow: FORA_DO_RASTREIO },
-      { userAgent: [...ROBOS_DE_BUSCA_DE_IA], allow: "/", disallow: FORA_DO_RASTREIO },
-      { userAgent: [...ROBOS_DE_TREINO_DE_IA], allow: "/", disallow: FORA_DO_RASTREIO },
+      { userAgent: "*", allow: IMAGENS_NO_RASTREIO, disallow: FORA_DO_RASTREIO },
+      { userAgent: [...ROBOS_DE_BUSCA_DE_IA], allow: IMAGENS_NO_RASTREIO, disallow: FORA_DO_RASTREIO },
+      { userAgent: [...ROBOS_DE_TREINO_DE_IA], allow: IMAGENS_NO_RASTREIO, disallow: FORA_DO_RASTREIO },
     ],
     // O de notícias (05/10/2026) traz só as últimas 48 horas, no formato do Google News.
     sitemap: [`${MARCA.site}/sitemap.xml`, `${MARCA.site}/sitemap-noticias.xml`],

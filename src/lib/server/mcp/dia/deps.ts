@@ -17,6 +17,8 @@ import { tarefasSupabase, type TarefasStore } from "../tarefas-store";
 import { gravarMateriaDoClaude, iniciarArtigo, type DepsDoArtigo } from "../artigo/fluxo";
 import { avancarNewsletter, gravarNewsletterDoClaude, type DepsDaNewsletter } from "../newsletter/fluxo";
 import type { DepsDoDiretor } from "./diretor";
+import { errosRecentesDaEtapa } from "@/lib/server/aprovacao/memoria-de-reprovacao";
+import { abrirRevisao, decidirRevisao, revisoesDaPeca, type CanalDaRevisao, type MaterialDaRevisao } from "./revisao-da-arte";
 import { abrirFoto, candidatasDaFoto } from "./fotos";
 import { termoDaPauta } from "@/lib/server/acervo-externo/consultas";
 import { coletorAindaBuscando, niveisDoWorker, textoDosNiveis, workerConfigurado } from "@/lib/server/acervo-externo/worker";
@@ -401,7 +403,8 @@ export function depsDoDiretor(client: SupabaseClient): DepsDoDiretor {
       const lista = await candidatasDaFoto(
         paraImagemDaCandidata(c),
         { consulta: cena?.consulta ?? "", objeto: cena?.objeto ?? "", falhou: !cena, motivo: cena ? "cena do Claude, no plano" : "sem cena no plano", custoUsd: 0 },
-        { env: process.env, client, bancosOficiais: true },
+        // A foto que já saiu nos últimos 30 dias nem é oferecida (08/12/2026).
+        { env: process.env, client, bancosOficiais: true, jaUsadasRecentemente: await fotosDosUltimosDias(client, projeto.id, plano.data, c.storyId) },
       );
       // Os quatro níveis (03/12/2026): o Claude lê o estado e decide a descida.
       const termoDoAcervo = termoDaPauta({ storyId: c.storyId, atores: (c.classificacao?.atores ?? []).map(String), cena: cena?.consulta, titulo: c.title });
@@ -503,5 +506,126 @@ export function depsDoDiretor(client: SupabaseClient): DepsDoDiretor {
       if (r.desfecho === "pronto") return { pronta: true };
       return { motivo: r.motivos.join("; ") };
     },
+    async revisarArte(projeto, data, storyId, canal, doDia) {
+      const peca = await pecaParaRevisar(client, projeto.id, data, storyId, canal);
+      if (!peca) return null;
+      const decisao = decidirRevisao(revisoesDaPeca(doDia, storyId, canal), peca.versao);
+      if (!decisao) return null;
+      const material: MaterialDaRevisao = { storyId, canal, rodada: decisao.abrir, reprovacoesAntes: decisao.reprovacoesAntes, ...peca };
+      return abrirRevisao(projeto.id, data, material, await errosRecentesDaEtapa(projeto, canal, "imagem"), tarefas);
+    },
   };
+}
+
+/** O card do portal e a foto do e-mail cortam a 25% da altura (`recorteDaFoto`, em `src/lib/imagem-da-capa.ts`). */
+const RECORTE_DO_PORTAL = { largura: 1280, altura: 720, posX: 0.5, posY: 0.25 };
+const RECORTE_DO_EMAIL = { largura: 600, altura: 360, posX: 0.5, posY: 0.25 };
+
+type PecaParaRevisar = Pick<MaterialDaRevisao, "manchete" | "versao" | "imagens">;
+
+const ESTADOS_SEM_REVISAO = ["cancelada", "descartada", "reprovada"];
+
+/**
+ * A peça do canal como o leitor vai vê-la, ou null quando não há o que
+ * revisar: ainda não gravada, já publicada ou fora da fila (08/12/2026).
+ */
+async function pecaParaRevisar(
+  client: SupabaseClient,
+  projectId: string,
+  data: string,
+  storyId: string,
+  canal: CanalDaRevisao,
+): Promise<PecaParaRevisar | null> {
+  if (canal === "post") {
+    const { data: linhas } = await client
+      .from("social_posts")
+      .select("title, status, slides_manifest, content_json")
+      .eq("project_id", projectId)
+      .gte("edition_date", data)
+      .lte("edition_date", somarDias(data, DIAS_PARA_ACHAR_VAGA))
+      .eq("story_id", storyId)
+      .order("created_at", { ascending: false })
+      .limit(1);
+    const l = (linhas ?? [])[0] as { title?: string; status?: string; slides_manifest?: unknown; content_json?: Record<string, unknown> | null } | undefined;
+    if (!l || l.status === "published" || l.status === "failed") return null;
+    const manifesto = (Array.isArray(l.slides_manifest) ? l.slides_manifest : []) as Array<{ url?: string; sha256?: string }>;
+    const telas = manifesto.filter((m) => typeof m.url === "string" && m.url);
+    if (!telas.length) return null;
+    // O último slide do carrossel é a arte fixa da newsletter: não há o que revisar nele.
+    const revistas = (telas.length > 1 ? telas.slice(0, -1) : telas).slice(0, 5);
+    const original = (l.content_json?.visual as { imageUrl?: string } | undefined)?.imageUrl;
+    return {
+      manchete: l.title ?? "",
+      versao: telas.map((t) => t.sha256 ?? t.url).join(","),
+      imagens: [
+        { rotulo: "capa, como sai no feed", url: revistas[0].url!, largura: 720 },
+        { rotulo: "capa no tamanho do celular", url: revistas[0].url!, largura: 360 },
+        ...revistas.slice(1).map((t, i) => ({ rotulo: `slide ${i + 2}`, url: t.url!, largura: 720 })),
+        ...(original ? [{ rotulo: "foto original da capa, inteira (para medir o foco)", url: original, largura: 720 }] : []),
+      ],
+    };
+  }
+
+  const { data: linhas } = await client
+    .from("aprovacoes")
+    .select("peca_id, estado, liberado_em, resumo")
+    .eq("project_id", projectId)
+    .eq("ramo", canal)
+    .contains("resumo", { contexto: { pautas: [{ storyId }] } })
+    .order("created_at", { ascending: false })
+    .limit(1);
+  const a = (linhas ?? [])[0] as { peca_id: string; estado: string; liberado_em: string | null; resumo: Record<string, unknown> | null } | undefined;
+  if (!a || a.liberado_em || ESTADOS_SEM_REVISAO.includes(a.estado)) return null;
+  const contexto = (a.resumo?.contexto ?? {}) as { pautas?: Array<{ storyId?: string; titulo?: string }>; imagens?: Record<string, string> };
+  const titulo = contexto.pautas?.find((p) => p.storyId === storyId)?.titulo ?? "";
+
+  if (canal === "artigo") {
+    const { data: m } = await client.from("articles").select("title, cover_image, status").eq("id", a.peca_id).maybeSingle();
+    const capa = typeof m?.cover_image === "string" ? m.cover_image : "";
+    if (!capa || m?.status === "published") return null;
+    return {
+      manchete: (typeof m?.title === "string" && m.title) || titulo,
+      versao: capa,
+      imagens: [
+        { rotulo: "capa no card do portal (16:9)", url: capa, recorte: RECORTE_DO_PORTAL, largura: 720 },
+        { rotulo: "card no tamanho do celular", url: capa, recorte: RECORTE_DO_PORTAL, largura: 360 },
+      ],
+    };
+  }
+
+  const foto = contexto.imagens?.[storyId] ?? "";
+  if (!foto) return null;
+  return {
+    manchete: titulo,
+    versao: foto,
+    imagens: [
+      { rotulo: "foto da história no e-mail (600x360)", url: foto, recorte: RECORTE_DO_EMAIL, largura: 600 },
+      { rotulo: "a mesma foto no tamanho do celular", url: foto, recorte: RECORTE_DO_EMAIL, largura: 320 },
+    ],
+  };
+}
+
+/** Os endereços das fotos que saíram em post ou matéria nos últimos 30 dias, menos as desta pauta (08/12/2026). */
+async function fotosDosUltimosDias(client: SupabaseClient, projectId: string, data: string, storyId: string): Promise<string[]> {
+  const desde = new Date(Date.parse(`${data}T12:00:00Z`) - 30 * 86_400_000).toISOString().slice(0, 10);
+  const urls: string[] = [];
+  const { data: posts } = await client
+    .from("social_posts")
+    .select("content_json")
+    .eq("project_id", projectId)
+    .gte("edition_date", desde)
+    .neq("story_id", storyId);
+  for (const l of (posts ?? []) as Array<{ content_json: Record<string, unknown> | null }>) {
+    const c = l.content_json ?? {};
+    const v = (c.visual as { imageUrl?: string } | undefined)?.imageUrl;
+    if (v) urls.push(v);
+    for (const f of ((c.carrossel as { fotos?: Array<{ imageUrl?: string } | null> } | undefined)?.fotos ?? [])) if (f?.imageUrl) urls.push(f.imageUrl);
+  }
+  const { data: materias } = await client
+    .from("articles")
+    .select("cover_image")
+    .eq("project_id", projectId)
+    .gte("published_at", `${desde}T00:00:00Z`);
+  for (const m of (materias ?? []) as Array<{ cover_image: string | null }>) if (m.cover_image) urls.push(m.cover_image);
+  return urls;
 }

@@ -211,6 +211,16 @@ export const CAPA_EM_CLOSE =
   "Político que não é o assunto da pauta não vai para a capa, mesmo que apareça na matéria. " +
   "Pauta de lugar ou acidente sem pessoa nomeada: o lugar do fato visto de cima ou de longe (o aeroporto, o rio, o prédio), nunca um detalhe que não se reconhece. " +
   "Foto de outro assunto (um lançamento de foguete numa pauta de fusão, um palco genérico) é recusa: a imagem tem que contar a mesma história da manchete. " +
+  /*
+   * 08/12/2026, o dono: a foto "deve parar o scrolling, ter AIDA, chamar
+   * atenção". Régua adaptada da habilidade youtube-thumbnail de
+   * charlie947/social-media-skills (licença MIT): rosto grande, expressão,
+   * um foco só, contraste, e conferir no tamanho do celular.
+   */
+  "A CAPA PARA O SCROLL, depois do portão do assunto (relação com o conteúdo vem primeiro, sempre): é a Atenção do AIDA, a primeira coisa que o leitor vê no feed. " +
+  "Entre as candidatas que contam a história certa, vence a que: tem o rosto ocupando de 30% a 50% da foto; mostra expressão forte (falando, reagindo, tenso, surpreso), nunca neutra de crachá; " +
+  "tem UM foco claro (a pessoa, ou a pessoa e o objeto da notícia), sem dez coisas disputando o olho; tem contraste alto entre o assunto e o fundo; " +
+  "e continua legível no tamanho do celular, com a peça a 360 px de largura (olhe a miniatura antes de decidir). Diga em `motivo` por que a escolhida para o scroll. " +
   "As candidatas do banco vêm primeiro e já na ordem do acontecimento; desça para o Commons e a web só quando nenhuma delas serve. " +
   // 07/12/2026, decisão do dono: para político brasileiro, Câmara e Senado são fonte principal, não queda.
   "Político ou autoridade do Brasil: a foto da Câmara ou do Senado (fonte banco_oficial) vale tanto quanto a da Reuters; com a pessoa na legenda e data recente, ela é a escolha, sem esperar o coletor nem gastar o Apify. ";
@@ -354,7 +364,7 @@ export async function fotosDosSlides(
      * do dia.
      */
     if (usadasNoDia.has(identidadeDaImagem(asset.imageUrl))) {
-      recusas.push(`foto ${i + 1} do carrossel: já está em outro post do dia; escolha outra`);
+      recusas.push(`foto ${i + 1} do carrossel: já saiu em outro post ou matéria nos últimos 30 dias; escolha outra`);
       continue;
     }
     if (!e.foco) {
@@ -373,7 +383,7 @@ export async function fotosDosSlides(
 
 export type DepsDaFoto = {
   fotoDaWeb?: FotoDaWeb;
-  /** As fotos dos outros posts do mesmo dia, pela identidade do arquivo. Ausente, não confere. */
+  /** As fotos dos outros posts e matérias dos últimos 30 dias (era só o dia até 08/12/2026), pela identidade do arquivo. Ausente, não confere. */
   fotosDoDia?: (projectId: string, data: string, storyId: string) => Promise<Set<string>>;
   tarefas: TarefasStore;
   gravarFoto: (projectId: string, resultado: ResultadoVisual) => Promise<void>;
@@ -393,7 +403,7 @@ export async function entregarFoto(
   const usadasNoDia = deps.fotosDoDia ? await deps.fotosDoDia(tarefa.projectId, tarefa.editionDate, material.storyId).catch(() => new Set<string>()) : new Set<string>();
   const capa = r.resultado.asset?.imageUrl ?? "";
   if (capa && usadasNoDia.has(identidadeDaImagem(capa))) {
-    const motivo = "a foto da capa já está em outro post do dia: escolha outra (de preferência do banco, do mesmo acontecimento)";
+    const motivo = "a foto da capa já saiu em outro post ou matéria nos últimos 30 dias: escolha outra (de preferência do banco, do mesmo acontecimento)";
     return { ok: true, desfecho: "reparar", motivos: [motivo], tarefa: await deps.tarefas.pedirReparo(tarefa.id, resultado, [motivo], quem) };
   }
   await deps.gravarFoto(tarefa.projectId, r.resultado);

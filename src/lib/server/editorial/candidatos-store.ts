@@ -267,6 +267,12 @@ export type CandidataPersistida = {
   verificacao: VerificacaoPersistida | null;
   /** Com que leitura editorial esta candidata foi classificada. */
   assinatura: AssinaturaDoClassificador | null;
+  /**
+   * O metadata_json inteiro como está no banco. Quem completa a linha precisa
+   * dele: o coletor do computador grava ali o texto da fonte, e regravar o
+   * campo só com o que a classificação traz apagava esse texto (08/12/2026).
+   */
+  metadata?: Record<string, unknown>;
 };
 
 const COLUNAS =
@@ -284,6 +290,7 @@ function daLinha(l: Linha): CandidataPersistida {
 
   return {
     id: String(l.id),
+    metadata: meta,
     projectId: String(l.project_id ?? ""),
     storyId: String(l.story_id ?? ""),
     url: String(l.url ?? ""),
@@ -566,6 +573,7 @@ export function criarCandidatosStore(client: SupabaseClient): CandidatosStore {
       for (const { anterior, nova } of paraCompletar) {
         const linha = paraLinha(projectId, nova);
         const metadata = {
+          ...(anterior.metadata ?? {}),
           ...(linha.metadata_json as Record<string, unknown>),
           ...(anterior.verificacao ? { verificacao: anterior.verificacao } : {}),
         };

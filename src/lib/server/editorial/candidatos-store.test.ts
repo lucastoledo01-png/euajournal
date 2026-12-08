@@ -201,6 +201,25 @@ describe("idempotência da gravação", () => {
     expect((up.metadata_json as Record<string, unknown>).verificacao).toEqual(verificacao);
   });
 
+  it("completar a classificação preserva o texto da fonte que o coletor gravou", async () => {
+    // 08/12/2026: a triagem do motor Claude completou as linhas da Reuters
+    // gravadas pelo coletor do computador e apagou metadata_json.texto_da_fonte.
+    // O pacote factual da pauta saiu sem texto.
+    const { client, ops } = bancoFalso([
+      { id: "x", project_id: PROJ, url: "https://www.uscis.gov/a", story_id: "s1",
+        classification_status: "pending", status: "collected",
+        metadata_json: { origem: "coletor_local", fonte: "Reuters", texto_da_fonte: "Tesla and SpaceX..." } },
+    ]);
+    const store = criarCandidatosStore(client);
+
+    await store.gravarNovas(PROJ, [candidata({ status: "approved", decisionReason: "APPROVED_US_OPPORTUNITY" })]);
+
+    const meta = (ops.find((o) => o.op === "update")!.detalhe as Record<string, unknown>).metadata_json as Record<string, unknown>;
+    expect(meta.texto_da_fonte).toBe("Tesla and SpaceX...");
+    expect(meta.origem).toBe("coletor_local");
+    expect(meta.fonte).toBe("Reuters");
+  });
+
   it("candidata sem classificação continua intocada quando a nova também vem sem", async () => {
     const { client, ops } = bancoFalso([
       { id: "x", project_id: PROJ, url: "https://www.uscis.gov/a", story_id: "s1",

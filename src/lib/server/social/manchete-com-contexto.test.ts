@@ -141,7 +141,7 @@ describe("a régua de fama", () => {
 
   it("fala de famoso sem cargo passa; sem pacote, o prefixo 'Nome:' é conferido", () => {
     expect(pessoasSemApresentacao("Trump: “Os EUA vão vencer a corrida da inteligência artificial”")).toEqual([]);
-    expect(pessoasSemApresentacao("Jensen Huang: “A demanda por chips de IA segue acima da oferta”")).toEqual(["Jensen Huang"]);
-    expect(pessoasSemApresentacao("Jensen Huang, CEO da Nvidia: “A demanda por chips de IA segue acima da oferta”")).toEqual([]);
+    expect(pessoasSemApresentacao("Bret Taylor: “A demanda por agentes de IA segue acima da oferta”")).toEqual(["Bret Taylor"]);
+    expect(pessoasSemApresentacao("Bret Taylor, presidente do conselho da OpenAI: “A demanda por agentes de IA segue acima da oferta”")).toEqual([]);
   });
 });

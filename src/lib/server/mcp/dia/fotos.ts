@@ -7,6 +7,7 @@ import { resolveVisualAsset, type Conferente, type OpcoesDeResolucao, type Pauta
 import type { AssetVisual, ResultadoVisual } from "@/lib/server/visual/tipos";
 import { fotosDoWorker, imagemDoWorker } from "@/lib/server/visual/acervo/worker-remoto";
 import type { Tarefa, TarefasStore } from "../tarefas-store";
+import { errosRecentesDaEtapa } from "@/lib/server/aprovacao/memoria-de-reprovacao";
 
 /**
  * A foto da pauta pelo Claude (29/10/2026).
@@ -204,6 +205,12 @@ export const CAPA_EM_CLOSE =
   // 08/12/2026, o dono, de novo com o Musk: "isso nunca mais deve acontecer". Virou proibição, não último recurso.
   "Retrato posado de estúdio ou retrato oficial de fundo liso NUNCA vai para a capa nem para slide, nem como último recurso: " +
   "sem foto da pessoa em ação, use a pessoa em outro evento recente, a marca legível da empresa ou o lugar do acontecimento. " +
+  // 08/12/2026, o dono revendo os 20 carrosséis do dia: cada regra abaixo é uma capa que ele devolveu.
+  "Quem a manchete nomeia APARECE na capa, inteiro e no centro do recorte 3:4: o Maduro numa pauta sobre o Maduro, nunca só o soldado ou uma cena sem ele; o Trump centrado, nunca cortado na borda. " +
+  "Empresa nomeada com porta-voz desconhecido do público brasileiro: a capa é o LOGOTIPO legível da empresa (a fachada com o nome, o logo no estande), não o executivo que ninguém reconhece. " +
+  "Político que não é o assunto da pauta não vai para a capa, mesmo que apareça na matéria. " +
+  "Pauta de lugar ou acidente sem pessoa nomeada: o lugar do fato visto de cima ou de longe (o aeroporto, o rio, o prédio), nunca um detalhe que não se reconhece. " +
+  "Foto de outro assunto (um lançamento de foguete numa pauta de fusão, um palco genérico) é recusa: a imagem tem que contar a mesma história da manchete. " +
   "As candidatas do banco vêm primeiro e já na ordem do acontecimento; desça para o Commons e a web só quando nenhuma delas serve. " +
   // 07/12/2026, decisão do dono: para político brasileiro, Câmara e Senado são fonte principal, não queda.
   "Político ou autoridade do Brasil: a foto da Câmara ou do Senado (fonte banco_oficial) vale tanto quanto a da Reuters; com a pessoa na legenda e data recente, ela é a escolha, sem esperar o coletor nem gastar o Apify. ";
@@ -216,6 +223,9 @@ export async function abrirFoto(projeto: Project, data: string, material: Materi
         (c.legenda ? `\n    legenda: ${c.legenda}` : ""),
     )
     .join("\n");
+  // 08/12/2026: as regras de foto que o dono aprovou e as fotos que ele recusou no canal chegam à
+  // escolha, como as de texto já chegam ao redator. Falha de leitura devolve vazio e não segura a foto.
+  const naoRepetir = await errosRecentesDaEtapa(projeto, "post", "imagem");
   return tarefas.abrir({
     projectId: projeto.id,
     editionDate: data,
@@ -244,7 +254,8 @@ export async function abrirFoto(projeto: Project, data: string, material: Materi
             "O TEXTO DO SLIDE COBRE A METADE DE BAIXO DA PEÇA: em cada foto de slide diga em `foco` onde está o rosto (x e y de 0 a 1); rosto na metade de baixo da foto (y acima de 0,5) é recusado, porque fica atrás das letras. " +
             "Recuse também a foto em que o rosto aparece pequeno no meio de muita coisa (quadro, multidão, plano aberto) ou em que um texto domina a imagem (boné, cartaz, faixa, letreiro): o slide mostra a pessoa, não a mensagem de outra pessoa. "
           : "") +
-        `Confiança abaixo de ${PISO_DE_CONFIANCA} é recusa.`,
+        `Confiança abaixo de ${PISO_DE_CONFIANCA} é recusa.` +
+        (naoRepetir ? `\n\n${naoRepetir}` : ""),
       orientacao: "Olhe as imagens anexadas e responda SÓ com o JSON do esquema.",
     },
     material: material as unknown as Record<string, unknown>,

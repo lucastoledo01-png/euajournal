@@ -3285,3 +3285,24 @@ de herdar a que foi abandonada.
 **O que mantém o padrão vivo no dia a dia:** o coletor do computador ligado antes
 do "faça o dia". Sem ele, a Reuters chega só com a manchete, e a pauta mais forte
 do dia vira pacote raso.
+
+## A revisão do dono vira regra, e não só conserto da peça (08/12/2026)
+
+O dono revisou os 20 carrosséis de 08/12 e devolveu manchetes e capas. As
+correções foram feitas à mão na peça, por caminho que a fila não registra como
+reprovação, então nada disso ensinaria o dia seguinte. Virou regra em três
+lugares:
+
+- **Manchete:** regra 7 de `REGRAS_DO_DONO_PARA_A_MANCHETE` (referência que o
+  brasileiro conhece no lugar do jargão, "vítimas" e não "mortos", repetição e
+  data perto do leitor) e os cinco pares reais do dia. Jensen Huang entrou na
+  lista de famosos: dispensa "CEO da Nvidia".
+- **Foto:** `CAPA_EM_CLOSE` proíbe retrato de estúdio em qualquer caso, exige o
+  protagonista inteiro e centrado, troca porta-voz desconhecido pelo logotipo,
+  tira da capa o político que não é o assunto e recusa foto de outro assunto.
+- **Fila:** nove regras aprovadas em `regras_propostas` (texto nos três canais,
+  imagem no post e no artigo). A tarefa da foto do motor Claude passou a ler o
+  bloco "não repetir" da etapa `imagem`, que antes só chegava ao texto.
+
+Correção feita à mão fora do painel não ensina nada: quando o dono pedir uma,
+a lição vai para uma destas três camadas no mesmo dia.

@@ -555,6 +555,9 @@ export function montarCapaDoPost(entrada: EntradaDaCapa): CapaDoPost {
     cover_image_prompt: "",
     // A ÚNICA origem possível de imagem nesta superfície.
     bg_image_url: comFoto ? asset!.imageUrl : "",
+    // O ponto do recorte vale também na capa (07/12/2026): sem ele a capa corta
+    // pelo centro, e o rosto que está na borda da foto sai pela metade.
+    ...(comFoto && asset!.foco ? { bg_focus: asset!.foco } : {}),
     /*
      * A bolha só existe quando HÁ foto principal.
      *

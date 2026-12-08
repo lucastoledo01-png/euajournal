@@ -470,6 +470,12 @@ export function criarGanchosDeProducao(mundo: MundoDosGanchos): GanchosDeRefazer
     // O store grava `attribution`; `credito` era o nome da refação antiga. Ler só um apagava o crédito.
     const credito =
       typeof visual.attribution === "string" ? visual.attribution : typeof visual.credito === "string" ? visual.credito : "";
+    // O ponto do recorte da capa, quando gravado (07/12/2026).
+    const focoBrutoDaCapa = (visual.foco ?? null) as { x?: unknown; y?: unknown } | null;
+    const focoDaCapa =
+      focoBrutoDaCapa && typeof focoBrutoDaCapa.x === "number" && typeof focoBrutoDaCapa.y === "number"
+        ? { x: focoBrutoDaCapa.x, y: focoBrutoDaCapa.y }
+        : undefined;
 
     const { gramaticaEfetiva, varianteDaCapa } = await import("../social/arte");
     const corpo = typeof copy.gancho === "string" ? copy.gancho : "";
@@ -595,7 +601,7 @@ export function criarGanchosDeProducao(mundo: MundoDosGanchos): GanchosDeRefazer
         eixo,
         ...(chapeu ? { chapeu } : {}),
         ...(fotosGravadas ? { fotosDoMiolo: fotosGravadas } : {}),
-        asset: foto ? { imageUrl: foto, attribution: credito } : null,
+        asset: foto ? { imageUrl: foto, attribution: credito, ...(focoDaCapa ? { foco: focoDaCapa } : {}) } : null,
         assetSecundario: null,
         motivoSemFoto: foto ? "" : String(visual.motivo ?? ""),
         gramatica,
@@ -656,7 +662,7 @@ export function criarGanchosDeProducao(mundo: MundoDosGanchos): GanchosDeRefazer
         ...(chapeu ? { chapeu } : {}),
         gramatica,
         ...(gramatica === "recorte" ? { corpo } : {}),
-        asset: foto ? { imageUrl: foto, attribution: credito } : null,
+        asset: foto ? { imageUrl: foto, attribution: credito, ...(focoDaCapa ? { foco: focoDaCapa } : {}) } : null,
         assetSecundario: null,
         motivoSemFoto: foto ? "" : String(visual.motivo ?? ""),
       },

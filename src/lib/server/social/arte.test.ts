@@ -57,6 +57,14 @@ describe("capa do post do feed", () => {
     expect(capa.slide.cover_image_prompt).toBe("");
   });
 
+  it("o ponto do recorte da foto chega à capa, e sem ele a capa corta pelo centro", () => {
+    const comFoco = montarCapaDoPost({ headline: "Jensen Huang vai à Câmara", asset: { ...asset(), foco: { x: 0.2, y: 0.3 } } });
+    expect(comFoco.slide.bg_focus).toEqual({ x: 0.2, y: 0.3 });
+
+    const semFoco = montarCapaDoPost({ headline: "Jensen Huang vai à Câmara", asset: asset() });
+    expect(semFoco.slide.bg_focus).toBeUndefined();
+  });
+
   it("sem asset aprovado a capa é de texto, e diz por quê", () => {
     const capa = montarCapaDoPost({
       headline: "Ordem suspende política do Diversity Visa",

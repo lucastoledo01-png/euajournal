@@ -144,7 +144,23 @@ async function creditoDaCapaSemRegistro(article: NonNullable<ArtigoDaPagina>) {
   }
 }
 
-export default async function ArticlePage({ params }: { params: Promise<{ slug: string }> }) {
+function comMarcacaoDeOrigem(destino: string, consulta: Record<string, string | string[] | undefined>): string {
+  const utm = Object.entries(consulta).filter(
+    (e): e is [string, string] => e[0].startsWith("utm_") && typeof e[1] === "string",
+  );
+  if (utm.length === 0) return destino;
+  const u = new URL(destino, "https://x.invalid");
+  for (const [k, v] of utm) u.searchParams.set(k, v);
+  return destino.startsWith("http") ? u.toString() : `${u.pathname}${u.search}${u.hash}`;
+}
+
+export default async function ArticlePage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ slug: string }>;
+  searchParams?: Promise<Record<string, string | string[] | undefined>>;
+}) {
   const { slug } = await params;
   const article = await lerMateria(slug);
 
@@ -154,7 +170,9 @@ export default async function ArticlePage({ params }: { params: Promise<{ slug: 
      * redireciona, de forma permanente, para a primeira matéria da edição.
      */
     const destino = await destinoDoLinkDaEdicao(slug);
-    if (destino) permanentRedirect(destino);
+    // A marcação de origem passa adiante (08/12/2026): o link compartilhado
+    // da newsletter aponta para a edição, e sem isso o GA4 perdia a origem.
+    if (destino) permanentRedirect(comMarcacaoDeOrigem(destino, (await searchParams) ?? {}));
     notFound();
   }
 

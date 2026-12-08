@@ -79,6 +79,11 @@ export const metadata: Metadata = {
     follow: true,
     googleBot: { index: true, follow: true, "max-image-preview": "large", "max-snippet": -1, "max-video-preview": -1 },
   },
+  /*
+   * Verificação do domínio no portfólio da Meta (BM Imigrar EUA, 08/12/2026),
+   * dona do Pixel do eua.journal. Não é segredo: a Meta lê esta tag na home.
+   */
+  other: { "facebook-domain-verification": "6roag4zl166h2uz184cwmqx0p84x2g" },
 };
 
 export default function RootLayout({

@@ -200,7 +200,10 @@ export const CAPA_EM_CLOSE =
   // 04/12/2026, o dono: Jensen saiu num retrato antigo numa pauta sobre o depoimento dele, e Musk num retrato de estúdio.
   "A melhor capa é a pessoa NO ACONTECIMENTO da pauta: depondo na audiência, discursando no evento, chegando ao tribunal, na data da notícia. " +
   "Leia a LEGENDA das candidatas do banco (acervo_worker): a que descreve o mesmo acontecimento, com data recente, vence o retrato. " +
-  "Retrato posado de estúdio, foto oficial e \"File Photo\" (foto de arquivo) só quando não houver foto do acontecimento nem foto recente da pessoa em ação, de fora do estúdio. " +
+  "\"File Photo\" (foto de arquivo) só quando não houver foto do acontecimento nem foto recente da pessoa em ação. " +
+  // 08/12/2026, o dono, de novo com o Musk: "isso nunca mais deve acontecer". Virou proibição, não último recurso.
+  "Retrato posado de estúdio ou retrato oficial de fundo liso NUNCA vai para a capa nem para slide, nem como último recurso: " +
+  "sem foto da pessoa em ação, use a pessoa em outro evento recente, a marca legível da empresa ou o lugar do acontecimento. " +
   "As candidatas do banco vêm primeiro e já na ordem do acontecimento; desça para o Commons e a web só quando nenhuma delas serve. " +
   // 07/12/2026, decisão do dono: para político brasileiro, Câmara e Senado são fonte principal, não queda.
   "Político ou autoridade do Brasil: a foto da Câmara ou do Senado (fonte banco_oficial) vale tanto quanto a da Reuters; com a pessoa na legenda e data recente, ela é a escolha, sem esperar o coletor nem gastar o Apify. ";

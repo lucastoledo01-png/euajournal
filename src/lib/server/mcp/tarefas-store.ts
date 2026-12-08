@@ -37,6 +37,8 @@ export const TIPOS_DE_TAREFA = [
   "auditar_artigo",
   "escrever_newsletter",
   "auditar_newsletter",
+  // O avaliador do assunto da newsletter (08/12/2026): `mcp/newsletter/assunto.ts`.
+  "avaliar_assunto",
 ] as const;
 
 export type TipoDeTarefa = (typeof TIPOS_DE_TAREFA)[number];

@@ -20,9 +20,9 @@ vi.mock("@/lib/server/articles-service", () => ({
 
 const { default: ArticlePage } = await import("./page");
 
-async function erroDe(slug: string): Promise<{ digest?: string }> {
+async function erroDe(slug: string, consulta?: Record<string, string>): Promise<{ digest?: string }> {
   try {
-    await ArticlePage({ params: Promise.resolve({ slug }) });
+    await ArticlePage({ params: Promise.resolve({ slug }), searchParams: consulta ? Promise.resolve(consulta) : undefined });
   } catch (e) {
     return e as { digest?: string };
   }
@@ -33,6 +33,13 @@ describe("link antigo de edição", () => {
   it("redireciona permanentemente para a primeira matéria da edição", async () => {
     const e = await erroDe("edicao-2026-10-04");
     expect(e.digest).toMatch(/^NEXT_REDIRECT;replace;\/artigos\/fed-corta-juros-2026-10-04;308;/);
+  });
+
+  it("08/12: a marcação de origem do link compartilhado passa pelo redirecionamento, e só ela", async () => {
+    const e = await erroDe("edicao-2026-10-04", { utm_source: "whatsapp", utm_campaign: "newsletter", outro: "x" });
+    expect(e.digest).toMatch(
+      /^NEXT_REDIRECT;replace;\/artigos\/fed-corta-juros-2026-10-04\?utm_source=whatsapp&utm_campaign=newsletter;308;/,
+    );
   });
 
   it("edição sem matéria vai para a lista, e não para o 404", async () => {

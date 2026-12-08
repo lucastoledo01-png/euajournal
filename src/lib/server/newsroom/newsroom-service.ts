@@ -105,6 +105,7 @@ import { gravarCustos, gravarVeredito, vereditoDaPeca } from "../ramos/registro"
 import { lancarCustosDoInstagram, pecasDoInstagram } from "../ramos/instagram";
 import { hashtagsLigadasNoProjeto } from "../social/legenda-final";
 import { urlDaFotoInteira } from "../visual/foto-inteira";
+import { linkCompartilhadoDaNewsletter } from "./utm-da-newsletter";
 
 export type RunNewsroomOptions = {
   /** Projeto para o qual a edição é produzida. Sem valor, usa o projeto semente. */
@@ -472,7 +473,7 @@ export function renderEditionToHtml(
     .map((s, index) => {
       const principal = index === 0;
       const whatsappText = encodeURIComponent(
-        `${s.title}\n\n${MARCA.site}/artigos/edicao-${todayStr}`,
+        `${s.title}\n\n${linkCompartilhadoDaNewsletter(`${MARCA.site}/artigos/edicao-${todayStr}`, todayStr)}`,
       );
       const imagem = safeHttpUrl(imagens.get(identidadeDaPauta(s)) || "", "");
       const credito = legendas.get(identidadeDaPauta(s)) || "";

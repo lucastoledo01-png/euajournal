@@ -217,3 +217,92 @@ describe("o carrossel do Claude", () => {
     expect((fim.tarefa.instrucao as { user: string }).user).toContain("O carrossel abaixo foi recusado");
   });
 });
+
+describe("o agente da manchete (08/12/2026)", () => {
+  const VARIACAO = "USCIS triplica o prazo do EAD, que passa de 180 para 540 dias";
+  const INVENTADA = "USCIS acaba com a fila de 1,2 milhão de pedidos do EAD de vez";
+
+  async function ateAvaliacao() {
+    const d = { ...deps(), contextoDaManchete: async () => ({ calibracao: null, recentes: ["Manchete de ontem"] }) };
+    const r = await iniciarPost(PROJETO, { storyId: "s1", data: "2026-10-28" }, d);
+    if (!r.ok) throw new Error(r.error);
+    expect((r.tarefa.instrucao as { user: string }).user).toContain("variacoes_de_manchete");
+    const escrita = await entregarTarefaDoPost(
+      PROJETO,
+      {
+        id: r.tarefa.id,
+        resultado: { ...COPY_BOA, variacoes_de_manchete: [{ angulo: "numero", texto: VARIACAO }, { angulo: "consequencia", texto: INVENTADA }] },
+        quem: "t",
+      },
+      d,
+    );
+    if (!escrita.ok || escrita.desfecho !== "auditar") throw new Error("sem auditoria");
+    const av = await entregarTarefaDoPost(PROJETO, { id: escrita.tarefa.id, resultado: AUDITORIA_LIMPA, quem: "t" }, d);
+    if (!av.ok || av.desfecho !== "avaliar_manchete") throw new Error(`esperava a avaliação, veio ${JSON.stringify(av).slice(0, 80)}`);
+    const candidatas = (av.tarefa.material as { candidatas: Array<{ indice: number; texto: string }> }).candidatas;
+    return { d, escritaId: r.tarefa.id, av: av.tarefa, indice: (t: string) => candidatas.find((c) => c.texto === t)!.indice };
+  }
+
+  const notas = (pares: Array<[number, boolean, number]>) => ({
+    notas: pares.map(([indice, fiel, n]) => ({ indice, fiel, clareza: n, gancho: n, regras_do_dono: n, publico: n, motivo: "m" })),
+  });
+
+  it("a auditoria limpa abre a avaliação, que não diz qual é a original", async () => {
+    const { av } = await ateAvaliacao();
+    const user = (av.instrucao as { user: string }).user;
+    expect(user).toContain(VARIACAO);
+    expect(user).toContain("Manchete de ontem");
+    expect(user).not.toMatch(/original/i);
+  });
+
+  it("a variação com nota maior vira a manchete depois da auditoria; a infiel nunca, mesmo com nota 10", async () => {
+    const { d, escritaId, av, indice } = await ateAvaliacao();
+    const conferir = await entregarTarefaDoPost(
+      PROJETO,
+      { id: av.id, resultado: notas([[indice(INVENTADA), false, 10], [indice(VARIACAO), true, 9], [indice(COPY_BOA.headline), true, 6]]), quem: "t" },
+      d,
+    );
+    if (!conferir.ok || conferir.desfecho !== "auditar") throw new Error("a manchete nova precisa de auditoria");
+    expect((conferir.tarefa.instrucao as { user: string }).user).toContain(VARIACAO);
+    expect(((await d.tarefas.porId(escritaId))?.resultado as ResultadoDaEscrita).pronto).toBeUndefined();
+    const fim = await entregarTarefaDoPost(PROJETO, { id: conferir.tarefa.id, resultado: AUDITORIA_LIMPA, quem: "t" }, d);
+    expect(fim).toMatchObject({ ok: true, desfecho: "pronto" });
+    const gravada = (await d.tarefas.porId(escritaId))?.resultado as ResultadoDaEscrita;
+    expect(gravada.copy.headline).toBe(VARIACAO);
+    expect(gravada.manchete).toMatchObject({ original: COPY_BOA.headline, escolhida: VARIACAO });
+    expect(gravada.pronto).toBeTruthy();
+  });
+
+  it("avaliação sem nota para todas volta para reparo", async () => {
+    const { d, av, indice } = await ateAvaliacao();
+    const fim = await entregarTarefaDoPost(PROJETO, { id: av.id, resultado: notas([[indice(VARIACAO), true, 9]]), quem: "t" }, d);
+    expect(fim).toMatchObject({ ok: true, desfecho: "reparar" });
+  });
+
+  it("a manchete nova reprovada na auditoria volta para a original", async () => {
+    const { d, escritaId, av, indice } = await ateAvaliacao();
+    // O avaliador errou e marcou a inventada como fiel: a guarda determinista não pega afirmação, a auditoria pega.
+    const conferir = await entregarTarefaDoPost(
+      PROJETO,
+      { id: av.id, resultado: notas([[indice(INVENTADA), true, 10], [indice(VARIACAO), true, 9], [indice(COPY_BOA.headline), true, 6]]), quem: "t" },
+      d,
+    );
+    if (!conferir.ok || conferir.desfecho !== "auditar") throw new Error("a manchete nova precisa de auditoria");
+    const furo = { claims: [{ trecho: "acaba com a fila", tipo: "previsao", sustentada: false, motivo: "o pacote não diz", pauta: 0 }] };
+    const fim = await entregarTarefaDoPost(PROJETO, { id: conferir.tarefa.id, resultado: furo, quem: "t" }, d);
+    expect(fim).toMatchObject({ ok: true, desfecho: "pronto" });
+    const gravada = (await d.tarefas.porId(escritaId))?.resultado as ResultadoDaEscrita;
+    expect(gravada.copy.headline).toBe(COPY_BOA.headline);
+    expect(gravada.manchete?.motivo).toContain("reprovada na auditoria");
+  });
+
+  it("a original vencendo, nada muda", async () => {
+    const { d, escritaId, av, indice } = await ateAvaliacao();
+    await entregarTarefaDoPost(
+      PROJETO,
+      { id: av.id, resultado: notas([[indice(INVENTADA), true, 3], [indice(VARIACAO), true, 5], [indice(COPY_BOA.headline), true, 8]]), quem: "t" },
+      d,
+    );
+    expect(((await d.tarefas.porId(escritaId))?.resultado as ResultadoDaEscrita).copy.headline).toBe(COPY_BOA.headline);
+  });
+});

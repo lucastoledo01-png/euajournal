@@ -46,6 +46,16 @@ export function depsDoPost(client: SupabaseClient): DepsDoPost & DepsDoAgendamen
     tarefas: tarefasSupabase(client),
     marca: marcaDoPostDoClaude,
     comInstrucoes: (projeto, fn) => comInstrucoesDoProjeto(projeto, fn),
+    // O avaliador da manchete (08/12/2026): a régua do perfil e o feed dos últimos 7 dias.
+    contextoDaManchete: async (projectId, data) => {
+      const [{ calibracaoDoPerfil }, { manchetesDoPerfil }] = await Promise.all([import("./calibracao"), import("../dia/deps")]);
+      const desde = new Date(Date.parse(`${data}T12:00:00Z`) - 7 * 86_400_000).toISOString().slice(0, 10);
+      const [calibracao, recentes] = await Promise.all([
+        calibracaoDoPerfil(client, projectId),
+        manchetesDoPerfil(client, projectId, desde).catch(() => []),
+      ]);
+      return { calibracao, recentes: recentes.map((r) => r.split(" | ").slice(1).join(" | ")) };
+    },
     candidata: async (projectIdDaFonte, storyId) =>
       (await candidatos.buscarPorStoryIds(projectIdDaFonte, [storyId])).get(storyId) ?? null,
     material: async (projeto, storyId, data) => {

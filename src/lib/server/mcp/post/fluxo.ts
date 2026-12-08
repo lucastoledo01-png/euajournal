@@ -36,6 +36,22 @@ import {
 import { maximoDeReparos } from "@/lib/server/social/gerador";
 import { avaliarPostSocial, type ContextoDoPost, type VeredictoDoPost } from "@/lib/server/social/social-guard";
 import type { MaterialDoPost } from "./material";
+import {
+  BLOCO_DAS_VARIACOES,
+  AvaliacaoDaMancheteSchema,
+  candidatasParaAvaliar,
+  destaqueParaAManchete,
+  ESQUEMA_DA_AVALIACAO,
+  instrucaoDaAvaliacao,
+  lerVariacoes,
+  ordemDasCandidatas,
+  totalDaNota,
+  TIPO_DA_AVALIACAO,
+  VariacoesSchema,
+  type CalibracaoDoPerfil,
+  type CandidataDaManchete,
+  type Variacao,
+} from "./manchete";
 import type { Tarefa, TarefasStore } from "../tarefas-store";
 
 /**
@@ -99,6 +115,10 @@ export type ResultadoDaEscrita = {
   reparos: number;
   /** Preenchido quando a auditoria e a guarda passaram. Só aí o post pode ser montado. */
   pronto?: { auditoria: string; em: string };
+  /** As seis variações da manchete que a escrita entregou (08/12/2026). */
+  variacoes?: Variacao[];
+  /** O que o avaliador decidiu: a manchete original, a escolhida e as notas. */
+  manchete?: { original: string; escolhida: string; nota: number | null; motivo: string };
 };
 
 export type DepsDoPost = {
@@ -109,10 +129,19 @@ export type DepsDoPost = {
   material: (projeto: Project, storyId: string, data: string) => Promise<{ ok: true; material: MaterialDoPost } | { ok: false; motivo: string }>;
   env?: Record<string, string | undefined>;
   agora?: () => Date;
+  /**
+   * O que o avaliador de manchete lê além das candidatas (08/12/2026): a
+   * calibração do perfil e as manchetes recentes do feed. Ausente, não há
+   * avaliação: o post fica pronto com a manchete que a auditoria aprovou.
+   */
+  contextoDaManchete?: (projectId: string, data: string) => Promise<{ calibracao: CalibracaoDoPerfil | null; recentes: string[] }>;
 };
 
-export const ESQUEMA_DA_COPY = z.toJSONSchema(CopyDoPostSchema, { io: "input" }) as Record<string, unknown>;
-export const ESQUEMA_DO_CARROSSEL = z.toJSONSchema(CopyDoCarrosselSchema, { io: "input" }) as Record<string, unknown>;
+// O esquema que o Claude recebe pede também as variações da manchete; a esteira da OpenAI não muda.
+export const ESQUEMA_DA_COPY = z.toJSONSchema(CopyDoPostSchema.extend({ variacoes_de_manchete: VariacoesSchema }), { io: "input" }) as Record<string, unknown>;
+export const ESQUEMA_DO_CARROSSEL = z.toJSONSchema(CopyDoCarrosselSchema.extend({ variacoes_de_manchete: VariacoesSchema }), {
+  io: "input",
+}) as Record<string, unknown>;
 export const ESQUEMA_DA_AUDITORIA = z.toJSONSchema(RespostaDeClaimsSchema, { io: "input" }) as Record<string, unknown>;
 
 export const ORIENTACAO_DA_ESCRITA =
@@ -126,6 +155,7 @@ export const ORIENTACAO_DA_AUDITORIA =
 type Desfecho =
   | { desfecho: "reparar"; tarefa: Tarefa; motivos: string[] }
   | { desfecho: "auditar"; tarefa: Tarefa }
+  | { desfecho: "avaliar_manchete"; tarefa: Tarefa }
   | { desfecho: "pronto"; storyId: string }
   | { desfecho: "descartado"; storyId: string; motivos: string[] };
 
@@ -162,6 +192,8 @@ export async function iniciarPost(
           orientacao: ORIENTACAO_DA_ESCRITA,
         },
   );
+
+  if (deps.contextoDaManchete) instrucao.user = `${instrucao.user}\n\n${BLOCO_DAS_VARIACOES}`;
 
   const material: MaterialDaEscrita = {
     ...m.material,
@@ -255,7 +287,12 @@ async function entregarEscrita(tarefa: Tarefa, resultado: unknown, quem: string,
   }
 
   const reparos = (tarefa.resultado as Partial<ResultadoDaEscrita> | null)?.reparos ?? 0;
-  const entregue = await deps.tarefas.entregar(tarefa.id, { copy, reparos } satisfies ResultadoDaEscrita, quem);
+  const variacoes = lerVariacoes(resultado, copy.headline);
+  const entregue = await deps.tarefas.entregar(
+    tarefa.id,
+    { copy, reparos, ...(variacoes.length ? { variacoes } : {}) } satisfies ResultadoDaEscrita,
+    quem,
+  );
   const auditoria = await deps.tarefas.abrir({
     projectId: tarefa.projectId,
     editionDate: tarefa.editionDate,
@@ -280,12 +317,13 @@ async function entregarAuditoria(tarefa: Tarefa, resultado: unknown, quem: strin
     return { ok: true, desfecho: "reparar", motivos, tarefa: await deps.tarefas.pedirReparo(tarefa.id, resultado, motivos, quem) };
   }
   await deps.tarefas.entregar(tarefa.id, resultado, quem);
+  if ((tarefa.material as { mancheteNova?: unknown }).mancheteNova) return entregarAuditoriaDaManchete(tarefa, aceita, deps);
 
   const escritaId = String((tarefa.material as { escrita?: unknown }).escrita ?? "");
   const escrita = await deps.tarefas.porId(escritaId);
   if (!escrita) throw new Error(`a escrita ${escritaId} desta auditoria não existe`);
   const material = escrita.material as MaterialDaEscrita;
-  const { copy, reparos: reparosGastos } = escrita.resultado as ResultadoDaEscrita;
+  const { copy, reparos: reparosGastos, variacoes = [] } = escrita.resultado as ResultadoDaEscrita;
 
   // A auditoria da esteira, com o veredito do Claude no lugar da chamada à OpenAI.
   const problemasDoFormato = material.carrossel
@@ -301,8 +339,18 @@ async function entregarAuditoria(tarefa: Tarefa, resultado: unknown, quem: strin
   const veredicto = avaliarPostSocial(copy, { ...contexto, problemasDoFormato }, reparosGastos);
 
   if (veredicto.passed) {
+    // A avaliação da manchete (08/12/2026) vem antes de o post ficar pronto.
+    if (variacoes.length && deps.contextoDaManchete) {
+      const avaliacao = await abrirAvaliacao(escrita, tarefa.id, copy, variacoes, material, deps);
+      if (avaliacao) return { ok: true, desfecho: "avaliar_manchete", tarefa: avaliacao };
+    }
     const em = (deps.agora ? deps.agora() : new Date()).toISOString();
-    await deps.tarefas.anotar(escrita.id, { copy, reparos: reparosGastos, pronto: { auditoria: tarefa.id, em } } satisfies ResultadoDaEscrita);
+    await deps.tarefas.anotar(escrita.id, {
+      copy,
+      reparos: reparosGastos,
+      ...(variacoes.length ? { variacoes } : {}),
+      pronto: { auditoria: tarefa.id, em },
+    } satisfies ResultadoDaEscrita);
     return { ok: true, desfecho: "pronto", storyId: escrita.chave };
   }
 
@@ -338,6 +386,144 @@ async function entregarAuditoria(tarefa: Tarefa, resultado: unknown, quem: strin
   return { ok: true, desfecho: "descartado", storyId: escrita.chave, motivos };
 }
 
+type MaterialDaAvaliacao = { escrita: string; auditoria: string; storyId: string; candidatas: CandidataDaManchete[]; indiceDaOriginal: number };
+
+/** Abre a avaliação da manchete. Falha ao ler o contexto não segura o post: devolve null. */
+async function abrirAvaliacao(
+  escrita: Tarefa,
+  auditoriaId: string,
+  copy: CopyDoPost,
+  variacoes: Variacao[],
+  material: MaterialDaEscrita,
+  deps: DepsDoPost,
+): Promise<Tarefa | null> {
+  try {
+    const contexto = await deps.contextoDaManchete!(escrita.projectId, escrita.editionDate);
+    const { candidatas, indiceDaOriginal } = candidatasParaAvaliar(copy.headline, variacoes);
+    return await deps.tarefas.abrir({
+      projectId: escrita.projectId,
+      editionDate: escrita.editionDate,
+      tipo: TIPO_DA_AVALIACAO,
+      chave: `${escrita.chave}#manchete`,
+      instrucao: instrucaoDaAvaliacao({ candidatas, pacote: material.pacote, ...contexto }),
+      material: { escrita: escrita.id, auditoria: auditoriaId, storyId: escrita.chave, candidatas, indiceDaOriginal } satisfies MaterialDaAvaliacao,
+      esquema: ESQUEMA_DA_AVALIACAO,
+    });
+  } catch (e) {
+    console.warn(`[MANCHETE] ${escrita.chave}: a avaliação não abriu (${e instanceof Error ? e.message : String(e)})`);
+    return null;
+  }
+}
+
+/**
+ * A manchete escolhida pelo avaliador, se ela passar nas mesmas guardas
+ * deterministas da esteira. A ordem é da maior nota para a menor; a primeira
+ * que passa fica. A original já passou, então ela é o piso.
+ */
+async function entregarAvaliacao(tarefa: Tarefa, resultado: unknown, quem: string, deps: DepsDoPost): Promise<ResultadoDaEntrega> {
+  const m = tarefa.material as MaterialDaAvaliacao;
+  const lido = AvaliacaoDaMancheteSchema.safeParse(resultado);
+  const faltam = lido.success ? m.candidatas.filter((c) => !lido.data.notas.some((n) => n.indice === c.indice)) : [];
+  if (!lido.success || faltam.length) {
+    const motivos = [
+      lido.success
+        ? `faltou nota para as candidatas ${faltam.map((c) => c.indice).join(", ")}`
+        : `a resposta não cabe no esquema da avaliação: ${lido.error.issues[0]?.message ?? ""}`,
+    ];
+    return { ok: true, desfecho: "reparar", motivos, tarefa: await deps.tarefas.pedirReparo(tarefa.id, resultado, motivos, quem) };
+  }
+  await deps.tarefas.entregar(tarefa.id, lido.data, quem);
+
+  const escrita = await deps.tarefas.porId(m.escrita);
+  if (!escrita) throw new Error(`a escrita ${m.escrita} desta avaliação não existe`);
+  const material = escrita.material as MaterialDaEscrita;
+  const anterior = escrita.resultado as ResultadoDaEscrita;
+  const original = anterior.copy.headline;
+  const contexto = await contextoDaGuarda(material, deps);
+  const notas = new Map(lido.data.notas.map((n) => [n.indice, n]));
+
+  let escolhida = original;
+  for (const c of ordemDasCandidatas(m.candidatas, lido.data, m.indiceDaOriginal)) {
+    if (c.indice === m.indiceDaOriginal) break;
+    const copy = { ...anterior.copy, headline: c.texto, destaque: destaqueParaAManchete(anterior.copy.destaque ?? "", c.texto) };
+    const extras = material.carrossel
+      ? [
+          ...conferirDestaque(copy.destaque, copy.headline),
+          ...conferirLinguagemDoCarrossel(copy.headline, (copy as CopyDoCarrossel).slides, montarLegenda(copy)),
+        ]
+      : [];
+    if (extras.length) continue;
+    const veredicto = avaliarPostSocial(copy, { ...contexto, problemasDoFormato: [] }, anterior.reparos);
+    if (veredicto.passed) {
+      escolhida = c.texto;
+      break;
+    }
+  }
+
+  const daEscolhida = m.candidatas.find((c) => c.texto === escolhida);
+  const nota = daEscolhida ? notas.get(daEscolhida.indice) : undefined;
+  const manchete = { original, escolhida, nota: nota ? totalDaNota(nota) : null, motivo: nota?.motivo ?? "" };
+  if (escolhida === original) return marcarPronto(escrita, anterior, original, manchete, m.auditoria, deps);
+
+  /*
+   * A guarda determinista confere número, nome e forma, e não confere
+   * afirmação: "USCIS acaba com a fila" passaria por ela. A manchete nova vai
+   * à mesma auditoria semântica da escrita antes de valer; reprovada, fica a
+   * original, que já foi auditada.
+   */
+  await deps.tarefas.anotar(escrita.id, { ...anterior, manchete } satisfies ResultadoDaEscrita);
+  const auditoria = await deps.tarefas.abrir({
+    projectId: escrita.projectId,
+    editionDate: escrita.editionDate,
+    tipo: "auditar_post",
+    chave: `${escrita.chave}#manchete-nova`,
+    instrucao: {
+      system: montarSystemDeClaims({ comEscopo: true }),
+      user: montarUserDeClaims([{ indice: 0, titulo: escolhida, texto: escolhida, pacote: material.pacote }], { pacoteUmaVez: true }),
+      orientacao: ORIENTACAO_DA_AUDITORIA,
+    },
+    material: { escrita: escrita.id, storyId: escrita.chave, mancheteNova: escolhida, auditoriaDaEscrita: m.auditoria },
+    esquema: ESQUEMA_DA_AUDITORIA,
+  });
+  return { ok: true, desfecho: "auditar", tarefa: auditoria };
+}
+
+async function marcarPronto(
+  escrita: Tarefa,
+  anterior: ResultadoDaEscrita,
+  headline: string,
+  manchete: NonNullable<ResultadoDaEscrita["manchete"]>,
+  auditoria: string,
+  deps: DepsDoPost,
+): Promise<ResultadoDaEntrega> {
+  const em = (deps.agora ? deps.agora() : new Date()).toISOString();
+  await deps.tarefas.anotar(escrita.id, {
+    ...anterior,
+    copy: { ...anterior.copy, headline, destaque: destaqueParaAManchete(anterior.copy.destaque ?? "", headline) },
+    manchete: { ...manchete, escolhida: headline },
+    pronto: { auditoria, em },
+  } satisfies ResultadoDaEscrita);
+  return { ok: true, desfecho: "pronto", storyId: escrita.chave };
+}
+
+/** A auditoria da manchete escolhida pelo avaliador: aprovada, vale; reprovada, volta a original. */
+async function entregarAuditoriaDaManchete(tarefa: Tarefa, aceita: ClaimsAceitas, deps: DepsDoPost): Promise<ResultadoDaEntrega> {
+  const m = tarefa.material as { escrita: string; mancheteNova: string; auditoriaDaEscrita: string };
+  const escrita = await deps.tarefas.porId(m.escrita);
+  if (!escrita) throw new Error(`a escrita ${m.escrita} desta auditoria não existe`);
+  const material = escrita.material as MaterialDaEscrita;
+  const anterior = escrita.resultado as ResultadoDaEscrita;
+  const manchete = anterior.manchete ?? { original: anterior.copy.headline, escolhida: m.mancheteNova, nota: null, motivo: "" };
+  const { problemas } = await auditarEstatico(
+    { titulo: m.mancheteNova, texto: m.mancheteNova, pacote: material.pacote },
+    { auditor: async () => ({ ...aceita, custoUsd: 0, tokens: 0, erro: null }) },
+  );
+  if (problemas.length) {
+    return marcarPronto(escrita, anterior, manchete.original, { ...manchete, motivo: `a escolhida foi reprovada na auditoria: ${motivosDo({ issues: problemas } as never).join("; ")}` }, m.auditoriaDaEscrita, deps);
+  }
+  return marcarPronto(escrita, anterior, m.mancheteNova, manchete, tarefa.id, deps);
+}
+
 /**
  * Recebe a entrega de uma tarefa do post. O que não cabe no esquema volta
  * como reparo da própria tarefa, nunca como exceção: o Claude precisa saber o
@@ -355,5 +541,6 @@ export async function entregarTarefaDoPost(
   }
   if (tarefa.tipo === "escrever_post") return entregarEscrita(tarefa, pedido.resultado, pedido.quem, deps);
   if (tarefa.tipo === "auditar_post") return entregarAuditoria(tarefa, pedido.resultado, pedido.quem, deps);
+  if (tarefa.tipo === TIPO_DA_AVALIACAO) return entregarAvaliacao(tarefa, pedido.resultado, pedido.quem, deps);
   return erro(`a entrega de "${tarefa.tipo}" ainda não existe`);
 }

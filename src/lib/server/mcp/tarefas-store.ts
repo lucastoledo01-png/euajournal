@@ -25,6 +25,8 @@ export const TIPOS_DE_TAREFA = [
   "escrever_post",
   "auditar_post",
   "revisar_arte",
+  // O avaliador da manchete do post (08/12/2026): `mcp/post/manchete.ts`.
+  "avaliar_manchete",
   // O texto do Reel (28/10/2026): `mcp/reels/tarefa.ts`.
   "escrever_reel",
   // O dia pelo Claude (29/10/2026): `mcp/dia/`, `mcp/artigo/`, `mcp/newsletter/`.

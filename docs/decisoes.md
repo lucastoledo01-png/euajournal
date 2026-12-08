@@ -3373,3 +3373,21 @@ Código em `mcp/post/manchete.ts` e `mcp/post/calibracao.ts`.
   com a original. O destaque em vermelho acompanha a manchete escolhida.
 - **O registro** fica em `resultado.manchete` da escrita: a original, a
   escolhida, a nota e o motivo.
+
+## O agente do assunto da newsletter (08/12/2026)
+
+O dono: "agente para título da newsletter". Vale para o motor Claude (MCP).
+Código em `mcp/newsletter/assunto.ts` e `mcp/newsletter/calibracao-do-assunto.ts`.
+
+- **Um avaliador separado, `avaliar_assunto`, escolhe entre as opções** que a
+  redação já escreve, sem saber qual ela escolheu (ordem alfabética). Notas de
+  1 a 10 para abertura (peso 1,5), clareza e público; a fidelidade aos pacotes
+  é portão. Empate fica com o da redação.
+- **O rodízio das cinco formas não muda.** Com a forma da vez gravada na
+  edição, só concorrem as opções dessa forma, e só as que já passam na régua
+  de forma do código (`problemasDoAssunto`).
+- **A régua do público é a taxa de abertura** das campanhas do Listmonk nos
+  últimos 60 dias (`views / sent`, campanha terminada com 20 envios ou mais),
+  lida por `GET /api/campaigns` com a credencial do projeto. Só leitura:
+  nunca `PUT` no Listmonk. Sem dado, o avaliador roda sem calibração.
+- A avaliação é tarefa da newsletter: espera no fim do dia, como a redação.

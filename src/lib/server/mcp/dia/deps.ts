@@ -233,6 +233,8 @@ export function depsDaNewsletter(client: SupabaseClient, tarefas: TarefasStore):
     },
     reescrever: async (e, modelo) => (await import("@/lib/server/aprovacao/refazer-newsletter")).reescreverNewsletter(e, process.env, modelo),
     gravar: (projeto, data, r, contexto) => gravarNewsletterDoClaude(client, projeto, data, r, contexto),
+    // A régua do avaliador do assunto: as aberturas do Listmonk em 60 dias (08/12/2026).
+    calibracaoDoAssunto: async (projectId) => (await import("../newsletter/calibracao-do-assunto")).calibracaoDoAssunto(projectId),
   };
 }
 

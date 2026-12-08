@@ -18,6 +18,7 @@ import { EditionContentSchema, QAResultSchema } from "@/lib/server/newsroom/sche
 import type { ResultadoVisual } from "@/lib/server/visual/tipos";
 import type { Tarefa, TarefasStore } from "../tarefas-store";
 
+import { assuntoPeloAvaliador, problemaDaAvaliacaoDoAssunto, type CalibracaoDoAssunto } from "./assunto";
 /**
  * A newsletter pelo Claude (29/10/2026), sem reescrever a redação.
  *
@@ -32,7 +33,7 @@ import type { Tarefa, TarefasStore } from "../tarefas-store";
  * com as mesmas conferências e o mesmo HTML.
  */
 
-export const TIPOS_DA_NEWSLETTER = ["escrever_newsletter", "auditar_newsletter"] as const;
+export const TIPOS_DA_NEWSLETTER = ["escrever_newsletter", "auditar_newsletter", "avaliar_assunto"] as const;
 
 export class PedidoAoClaude extends Error {
   constructor(
@@ -109,6 +110,8 @@ export type DepsDaNewsletter = {
     modelo: NonNullable<OpcoesDoPortao["modelo"]>,
   ) => Promise<{ ok: true; edicao: Record<string, unknown>; html: string; avisos: string[] } | { ok: false; motivo: string }>;
   gravar: (projeto: Project, data: string, r: { edicao: Record<string, unknown>; html: string; avisos: string[] }, contexto: unknown) => Promise<string>;
+  /** A régua do avaliador do assunto (08/12/2026). Ausente, fica o assunto da redação. */
+  calibracaoDoAssunto?: (projectId: string) => Promise<CalibracaoDoAssunto | null>;
 };
 
 export type PassoDaNewsletter =
@@ -145,6 +148,13 @@ export async function avancarNewsletter(projeto: Project, data: string, deps: De
   try {
     const r = await deps.reescrever({ projeto, data, pautas, pacotes, imagens, legendas, instrucao: "" }, modeloDoClaude(data, respostas));
     if (!r.ok) return { ok: true, desfecho: "descartado", motivos: [r.motivo] };
+    // O avaliador do assunto (08/12/2026): entre as opções da forma da vez, a de maior nota fiel.
+    const assunto = await assuntoPeloAvaliador(projeto.id, data, r.edicao, pacotes, await deps.tarefas.doDia(projeto.id, data), {
+      tarefas: deps.tarefas,
+      calibracao: deps.calibracaoDoAssunto,
+    });
+    if ("tarefa" in assunto) return { ok: true, desfecho: "tarefa", tarefa: assunto.tarefa };
+    if (assunto.assunto && assunto.assunto !== r.edicao.subject) r.edicao.subject = assunto.assunto;
     const contexto = montarContexto({
       data,
       pautas: lista.map((p) => pautaAvaliadaDoContexto(pautaDaCandidata(p.candidata), p.candidata)),
@@ -211,6 +221,12 @@ export async function entregarTarefaDaNewsletter(
   deps: DepsDaNewsletter,
 ): Promise<PassoDaNewsletter | { ok: true; desfecho: "reparar"; tarefa: Tarefa; motivos: string[] }> {
   const etapa = (tarefa.material as { etapa?: string }).etapa;
+  if (etapa === "assunto") {
+    const problema = problemaDaAvaliacaoDoAssunto(tarefa, resultado);
+    if (problema) return { ok: true, desfecho: "reparar", motivos: [problema], tarefa: await deps.tarefas.pedirReparo(tarefa.id, resultado, [problema], quem) };
+    await deps.tarefas.entregar(tarefa.id, resultado, quem);
+    return avancarNewsletter(projeto, tarefa.editionDate, deps);
+  }
   const esquema = etapa === "redacao" ? null : etapa === "qa" ? QAResultSchema : RespostaDeClaimsSchema;
   const ok = esquema ? esquema.safeParse(resultado).success : Boolean(resultado && typeof resultado === "object");
   if (!ok) {

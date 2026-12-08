@@ -138,9 +138,10 @@ const PESO_DO_TIPO: Partial<Record<Tarefa["tipo"], number>> = {
   auditar_artigo: 2,
   escrever_newsletter: 3,
   auditar_newsletter: 3,
+  avaliar_assunto: 3,
 };
 
-export const ehDaNewsletter = (t: Tarefa) => t.tipo === "escrever_newsletter" || t.tipo === "auditar_newsletter";
+export const ehDaNewsletter = (t: Tarefa) => t.tipo === "escrever_newsletter" || t.tipo === "auditar_newsletter" || t.tipo === "avaliar_assunto";
 
 /** A pauta de uma tarefa: a chave é o storyId, e a auditoria leva `#n` no fim. */
 export function pautaDaTarefa(t: Pick<Tarefa, "chave">): string {

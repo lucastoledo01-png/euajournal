@@ -16,6 +16,15 @@
  */
 export const ESPACAMENTO_MINIMO_MINUTOS = 45;
 
+/**
+ * Quanto depois do horário planejado o post ainda conta como "no horário"
+ * (08/12/2026). O relógio da fila libera alguns segundos depois do horário
+ * marcado, e sem tolerância todo post liberado pelo relógio virava atrasado:
+ * ia para depois de todas as vagas reservadas do dia. Em 08/12 os posts das
+ * 11:30, 12:15 e 13:00 saíram às 21:15, 22:00 e 22:45.
+ */
+export const TOLERANCIA_DO_ATRASO_MINUTOS = 10;
+
 export function horarioSemColar(entrada: {
   planejadoMs: number | null;
   agoraMs: number;
@@ -33,7 +42,8 @@ export function horarioSemColar(entrada: {
 }): number {
   const espacamento = (entrada.espacamentoMinutos ?? ESPACAMENTO_MINIMO_MINUTOS) * 60_000;
   const planejado = entrada.planejadoMs !== null && Number.isFinite(entrada.planejadoMs) ? entrada.planejadoMs : null;
-  const atrasado = planejado === null || planejado < entrada.agoraMs;
+  const tolerancia = TOLERANCIA_DO_ATRASO_MINUTOS * 60_000;
+  const atrasado = planejado === null || planejado < entrada.agoraMs - tolerancia;
   let t = Math.max(planejado ?? entrada.agoraMs, entrada.agoraMs);
   const obstaculos = [...entrada.ocupadosMs, ...(atrasado ? (entrada.reservadosMs ?? []) : [])]
     .filter((o) => Number.isFinite(o))

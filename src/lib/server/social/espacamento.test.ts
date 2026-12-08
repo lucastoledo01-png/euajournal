@@ -69,4 +69,25 @@ describe("horarioSemColar", () => {
     });
     expect(r).toBe(t("2026-12-08T15:00:00Z"));
   });
+
+  it("08/12: liberado pelo relógio segundos depois do horário, sai no horário e não vai para o fim do dia", () => {
+    const reservados = [0, 1, 2, 3].map((n) => t("2026-12-08T16:45:00Z") + n * 45 * min);
+    const r = horarioSemColar({
+      planejadoMs: t("2026-12-08T14:30:00Z"),
+      agoraMs: t("2026-12-08T14:30:20Z"),
+      ocupadosMs: [t("2026-12-08T13:45:00Z")],
+      reservadosMs: reservados,
+    });
+    expect(r).toBe(t("2026-12-08T14:30:20Z"));
+  });
+
+  it("atrasado mais que a tolerância continua procurando intervalo livre", () => {
+    const r = horarioSemColar({
+      planejadoMs: t("2026-12-08T14:30:00Z"),
+      agoraMs: t("2026-12-08T14:45:00Z"),
+      ocupadosMs: [],
+      reservadosMs: [t("2026-12-08T15:00:00Z")],
+    });
+    expect(r).toBe(t("2026-12-08T15:45:00Z"));
+  });
 });

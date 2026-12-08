@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { MedicaoDoSite } from "@/components/medicao/MedicaoDoSite";
 import { MARCA, TITULO_DO_SITE } from "@/lib/marca";
 import { Archivo_Black, Inter, Sora, Space_Mono } from "next/font/google";
 import "./globals.css";
@@ -92,6 +93,7 @@ export default function RootLayout({
     >
       <body className="min-h-full bg-[var(--background)] text-[var(--foreground)]">
         {children}
+        <MedicaoDoSite />
       </body>
     </html>
   );

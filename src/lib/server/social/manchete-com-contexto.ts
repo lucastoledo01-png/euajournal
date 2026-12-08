@@ -76,6 +76,8 @@ export const FAMOSOS_PARA_O_PUBLICO_BRASILEIRO = [
   "Jeff Bezos",
   "Mark Zuckerberg",
   "Bill Gates",
+  // 08/12/2026, o dono: depois do caso Alice Huang, ele dispensa "CEO da Nvidia".
+  "Jensen Huang",
   "Warren Buffett",
   "Steve Jobs",
   "Taylor Swift",

@@ -161,6 +161,7 @@ export const REGRAS_DO_DONO_PARA_A_MANCHETE = `REGRAS DO DONO, que valem sobre q
 4. ${REGRA_DO_MES_COM_ANO}
 5. VARIAÇÃO DIZ O QUE VARIOU. "Sobe", "cai", "avança", "recua", "dispara", "despenca" com percentual ou valor nomeiam a métrica: as ações, o valor de mercado, a avaliação, a receita, o índice. Vale para a manchete e para o lide da legenda.
 6. QUEM, O QUE FEZ, QUANTO. A manchete abre por quem o público brasileiro reconhece (pessoa conhecida, empresa famosa, o governo, o Brasil) e traz o número que o pacote dá. Quando o fato liga o Brasil aos EUA, a ligação aparece na manchete. Nunca invente ligação com o Brasil nem número que o pacote não traz: sem eles, o fato com o sujeito nomeado basta.
+7. A REFERÊNCIA QUE O BRASILEIRO CONHECE, NO LUGAR DO JARGÃO. Produto ou termo que o público não conhece entra pelo que ele conhece ("concorrente do Mounjaro", não "supera o Zepbound"); jargão de mercado vira palavra comum ("subir os juros", não "alta de 25 pontos-base"). Tragédia fala em "vítimas", nunca em "mortos". Quando o fato se repete, a manchete diz ("volta ao Congresso nesta quinta, pela terceira vez") e a data vem em palavras próximas do leitor ("nesta sexta", não "em 10 de dezembro"). Conflito e consequência abrem a manchete; detalhe técnico fica para a legenda.
 
 Pares reais da fila de 07/10/2026 (o errado foi devolvido pelo dono; o certo foi escrito com o pacote factual da mesma pauta):
   Errado: "Bret Taylor: “É uma espécie de caos até que tal padrão exista”"
@@ -171,7 +172,18 @@ Pares reais da fila de 07/10/2026 (o errado foi devolvido pelo dono; o certo foi
   Certo:  "Votos anulados de Garotinho podem eleger Douglas Ruas governador do Rio sem segundo turno contra Eduardo Paes"
   Fraco:  "Ronaldo Caiado oficializa apoio a Flávio Bolsonaro no segundo turno em Goiânia"
   Certo:  "Ronaldo Caiado, derrotado no primeiro turno, oficializa apoio a Flávio Bolsonaro contra Lula"
-  Certo, e fica como está: "Anthropic amplia programa para startups com até US$ 45.000 em descontos e créditos"`;
+  Certo, e fica como está: "Anthropic amplia programa para startups com até US$ 45.000 em descontos e créditos"
+Pares reais da fila de 08/12/2026 (o errado foi devolvido pelo dono; o certo foi o que ele aprovou):
+  Errado: "Nova injeção da farmacêutica americana Lilly reduz em média 25,7% do peso e supera o Zepbound em estudo"
+  Certo:  "Remédio novo da Lilly supera o Mounjaro e faz pacientes perderem 25,7% do peso em estudo"
+  Errado: "Mercado dos EUA dá como certa alta de 25 pontos-base nos juros do Fed nesta semana"
+  Certo:  "Fed deve subir os juros dos EUA nesta semana, mesmo com o país perdendo empregos em novembro"
+  Errado: "Câmara e Senado dos EUA se dividem sobre como evitar paralisação do governo, com verba acabando na sexta-feira"
+  Certo:  "Governo dos EUA pode parar na sexta pela quarta vez desde a volta de Trump, com o Congresso dividido"
+  Errado: "Parlamentares dos EUA fecham acordo para exigir que aviões mostrem aeronaves próximas, após acidente com 67 mortos"
+  Certo:  "Congresso dos EUA fecha acordo para exigir nos aviões o alerta que teria evitado acidente com 67 vítimas"
+  Errado: "Jensen Huang, CEO da Nvidia, vai à Câmara dos EUA em sessão sigilosa em 10 de dezembro"
+  Certo:  "Jensen Huang volta ao Congresso dos EUA nesta quinta, pela terceira vez desde o caso com Alice Huang"`;
 
 /**
  * A regra do código, já com os números. É o texto que valia antes de 05/10/2026,

@@ -3344,3 +3344,32 @@ painel com o aviso `REVISAO_DA_ARTE`. O critério de parar o scroll (rosto de
 
 **`/api/versao`** responde a hora do build e a do processo: é a prova de
 deploy que não depende do SSH (que não alcança a VPS desta máquina).
+
+## O agente da manchete do post: seis variações e um avaliador separado (08/12/2026)
+
+O dono: "agente para headline do post ... deve parar o scrolling, ter aida,
+chamar atenção". Vale para o motor Claude (MCP); a esteira da OpenAI não mudou.
+Código em `mcp/post/manchete.ts` e `mcp/post/calibracao.ts`.
+
+- **A escrita entrega seis variações** além da `headline`, uma por ângulo
+  (número, conflito, pessoa, consequência, contraste, curiosidade), todas com
+  as regras da manchete e presas ao pacote. Adaptado de `hook-generator`, de
+  charlie947/social-media-skills (MIT).
+- **Uma tarefa separada, `avaliar_manchete`, dá nota a todas** sem saber qual
+  é a original (a ordem é alfabética). Quatro notas de 1 a 10 (clareza,
+  gancho com peso 1,5, regras do dono, público) e a fidelidade ao pacote como
+  PORTÃO, não como nota. Adaptado de `post-scorer`: "um avaliador generoso é
+  inútil".
+- **A régua do público é o nosso perfil**: as seis manchetes que mais e as seis
+  que menos renderam nos últimos 60 dias (curtidas + 3 x comentários, pela
+  listagem de mídia da Graph API; post com menos de dois dias fica fora). Em
+  08/12 o topo era o Brasil nos EUA com gente conhecida e o fundo era macro e
+  empresa americana sem rosto. `instagram_metricas_post` tinha 21 linhas e não
+  servia para isso.
+- **A trocada passa pelas guardas e pela auditoria.** A melhor variação fiel
+  ainda passa pela guarda determinista do post e, por ela não conferir
+  afirmação ("USCIS acaba com a fila" passaria), por uma auditoria semântica
+  própria. Reprovada, fica a original, que já tinha sido auditada. Empate fica
+  com a original. O destaque em vermelho acompanha a manchete escolhida.
+- **O registro** fica em `resultado.manchete` da escrita: a original, a
+  escolhida, a nota e o motivo.

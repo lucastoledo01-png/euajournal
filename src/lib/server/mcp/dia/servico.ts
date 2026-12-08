@@ -288,7 +288,7 @@ export async function proximoSeHouverDia(
 }
 
 /** A pauta que segue primeiro depois de uma entrega: a das tarefas de uma pauta só (foto, fatos, post, matéria, Reel). */
-const TIPOS_DE_UMA_PAUTA = new Set(["escolher_foto", "extrair_pacote", "escrever_post", "auditar_post", "revisar_arte", "escrever_artigo", "auditar_artigo"]);
+const TIPOS_DE_UMA_PAUTA = new Set(["escolher_foto", "extrair_pacote", "escrever_post", "auditar_post", "avaliar_manchete", "revisar_arte", "escrever_artigo", "auditar_artigo"]);
 
 export function prioridadeDaEntrega(tarefa: Pick<Tarefa, "tipo" | "chave">): string[] | undefined {
   return TIPOS_DE_UMA_PAUTA.has(tarefa.tipo) ? [pautaDaTarefa(tarefa)] : undefined;

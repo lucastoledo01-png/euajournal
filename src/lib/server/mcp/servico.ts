@@ -132,7 +132,7 @@ export async function entregar(acesso: AcessoDoMcp, args: { id?: unknown; result
       `esta tarefa foi encerrada (${tarefa.motivos.slice(-1)[0] ?? "sem motivo"}): não reenvie; chame fazer_o_dia (ou estado_do_dia) para o passo atual`,
     );
   }
-  if (tarefa && tarefa.tipo !== "escrever_post" && tarefa.tipo !== "auditar_post") {
+  if (tarefa && tarefa.tipo !== "escrever_post" && tarefa.tipo !== "auditar_post" && tarefa.tipo !== "avaliar_manchete") {
     // As tarefas do dia (29/10/2026): triagem, plano, fotos, pacotes, matéria, newsletter e Reel.
     const r = await entregarDoDia(acesso, tarefa, args.resultado, client);
     if (r) return r;

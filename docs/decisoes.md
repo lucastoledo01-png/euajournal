@@ -3262,3 +3262,26 @@ fotos à tarefa, ordenadas pela legenda que conta o mesmo acontecimento, pela
 data recente, com a "File Photo" no fim, e a legenda vai junto. A tarefa da
 foto espera o coletor (até 30 minutos) quando ele está ligado e a pauta está
 na fila dele. A capa prefere a pessoa no acontecimento ao retrato de estúdio.
+
+## O dia de 08/12/2026 é o padrão da triagem (07/12/2026)
+
+O dono leu o plano de 08/12 (20 carrosséis e 2 Reels, com Reuters e Bloomberg
+no topo) e pediu que esse resultado vire o padrão: "da pra padronizarmos isso?".
+Não é uma configuração nova. É a soma de seis mudanças da mesma semana, e
+**nenhuma delas deve ser desfeita sozinha**:
+
+| peça | o que faz | onde |
+|---|---|---|
+| Reuters pelo coletor | o coletor do computador lê as manchetes da Reuters com a sessão do Chrome do dono e grava a matéria inteira em `metadata_json.texto_da_fonte`; o pacote usa esse texto quando o lido pela plataforma tem menos de 400 caracteres | PR #216, #217; `reuters-scraper` |
+| pedido na frente | o pedido de notícias do Claude interrompe a fila de fotos do coletor | `reuters-scraper` PR #18 |
+| fontes prioritárias com ordem | Bloomberg acima do Not Journal, e as duas acima do resto | PR #215 |
+| alternância na triagem | a triagem intercala as fontes prioritárias em vez de deixar a mais produtiva encher o lote, e o teto subiu de 80 para 160 candidatas | PR #219 |
+| só as últimas 24 horas | pauta e vídeo do MCP só das últimas 24 horas | PR #214 |
+| gravação rápida | a gravação das candidatas lê só as URLs do lote, e a triagem não esgota o tempo | PR #220 |
+
+A triagem cancelada não conta (PR #218): o dia refeito abre triagem nova, em vez
+de herdar a que foi abandonada.
+
+**O que mantém o padrão vivo no dia a dia:** o coletor do computador ligado antes
+do "faça o dia". Sem ele, a Reuters chega só com a manchete, e a pauta mais forte
+do dia vira pacote raso.

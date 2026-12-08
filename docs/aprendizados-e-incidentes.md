@@ -2584,3 +2584,28 @@ para o nome interno do contêiner, que só resolve dentro da VPS.
 **Corrigido.** `coletando` sem notícia há mais de 10 minutos volta a ser
 coletada, e o coletor não retoma a que ele mesmo acabou de fazer
 (`reuters-scraper`, PR #10).
+
+### 07/12/2026: a triagem apagava o texto da Reuters que o coletor tinha gravado
+
+**Sintoma.** Na produção de 08/12, o `extrair_pacote` das pautas da Reuters
+chegou com o texto vazio, embora o coletor tivesse gravado a matéria inteira.
+
+**Causa.** O coletor grava a candidata sem classificação, com o texto em
+`metadata_json.texto_da_fonte`. Quando a triagem do Claude classifica,
+`gravarNovas` completa a linha (o caminho de 13/10, das candidatas sem
+crédito) e regravava `metadata_json` só com o que a classificação traz mais a
+verificação. `texto_da_fonte`, `origem` e `fonte` sumiam.
+
+**Corrigido** no PR #221: a linha completada parte do `metadata_json` que já
+estava no banco. As 20 linhas de 08/12 foram restauradas por script, relendo a
+Reuters com o perfil do Chrome do coletor (uma, a do recall da Ford, voltou com
+342 caracteres).
+
+**No mesmo PR.** A régua `COUNTRY_UNCLEAR` não reconhecia "US$", Tesla, Musk nem
+Nvidia como marca dos EUA, e a manchete da fusão Tesla e SpaceX só passou com
+"as empresas americanas de Musk", que é enchimento.
+
+**Lição.** É a "regra que lê uma chave e grava outra" com o campo inteiro:
+quem completa uma linha que outro escritor criou precisa partir do que está no
+banco, e não do que ele mesmo sabe. A fonte nova (o coletor) passou a ser mais
+um escritor de `metadata_json`, e o caminho de completar nunca soube disso.

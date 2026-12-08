@@ -21,6 +21,9 @@ import { entregarPacote, TIPO_DO_PACOTE } from "./pacotes";
 import { entregarPlano, TIPO_DO_PLANO } from "./plano";
 import { planosSupabase } from "./plano-store";
 import { entregarTriagem, TIPO_DA_TRIAGEM } from "./triagem";
+import { entregarRevisao, TIPO_DA_REVISAO, type CanalDaRevisao, type DepsDaEntregaDaRevisao, type MaterialDaRevisao } from "./revisao-da-arte";
+import type { Aprovacao } from "@/lib/server/aprovacao/contrato";
+import { DIAS_PARA_ACHAR_VAGA, somarDias } from "@/lib/server/social/proxima-vaga";
 import { comInstrucoesDoProjeto } from "@/lib/server/instrucoes";
 
 /**
@@ -28,6 +31,15 @@ import { comInstrucoesDoProjeto } from "@/lib/server/instrucoes";
  * de qualquer tarefa do dia. Toda resposta traz o próximo passo, para o Claude
  * seguir sozinho até o fim: tarefa, aguardar ou pronto.
  */
+
+const DIAS_SEM_REPETIR_FOTO = 30;
+
+async function lerImagemDaPautaAtual(client: SupabaseClient, projectId: string, storyId: string): Promise<string | null> {
+  const { lerImagemDaPauta } = await import("@/lib/server/visual/acervo/imagem-da-pauta");
+  const { identidadeDaImagem } = await import("@/lib/imagem-da-capa");
+  const r = await lerImagemDaPauta(client, projectId, storyId).catch(() => null);
+  return r?.asset?.imageUrl ? identidadeDaImagem(r.asset.imageUrl) : null;
+}
 
 type Resposta = { ok: true; [chave: string]: unknown } | { ok: false; error: string; status: number };
 type Imagem = { mime: string; base64: string };
@@ -63,6 +75,10 @@ export async function tarefaParaOClaude(t: Tarefa): Promise<{ tarefa: Record<str
     }
   } else if (t.tipo === "escrever_artigo") {
     material = { storyId: (t.material as { storyId?: string }).storyId };
+  } else if (t.tipo === TIPO_DA_REVISAO) {
+    const m = t.material as unknown as MaterialDaRevisao;
+    material = { storyId: m.storyId, canal: m.canal, rodada: m.rodada, imagens: m.imagens.map((i, n) => `[${n}] ${i.rotulo}`) };
+    imagens.push(...(await imagensDaRevisao(m)));
   }
   return {
     tarefa: { id: t.id, tipo: t.tipo, estado: t.estado, motivos: t.motivos, instrucao: t.instrucao, material, esquema: t.esquema },
@@ -178,15 +194,42 @@ export async function entregarDoDia(
     desfecho = await entregarFoto(tarefa, resultado, quem, {
       tarefas,
       fotoDaWeb: fotoIndicadaPeloClaude(projeto.id),
-      gravarFoto: (projectId, r) => gravarImagemDaPauta(client, projectId, r, true),
+      gravarFoto: async (projectId, r) => {
+        // Foto NOVA numa pauta que já tem peças (o revisor de arte pediu outra): vai para todos os canais (08/12/2026).
+        const { lerImagemDaPauta } = await import("@/lib/server/visual/acervo/imagem-da-pauta");
+        const { identidadeDaImagem } = await import("@/lib/imagem-da-capa");
+        const antes = await lerImagemDaPauta(client, projectId, r.storyId).catch(() => null);
+        await gravarImagemDaPauta(client, projectId, r, true);
+        const nova = r.status === "SELECTED" ? r.asset : null;
+        if (!nova || !antes?.asset || identidadeDaImagem(antes.asset.imageUrl) === identidadeDaImagem(nova.imageUrl)) return;
+        const p = projetoDaFila(projeto, projeto.id);
+        if (!p) return;
+        const { depsDaPropagacao } = await import("../imagem");
+        const { propagarFotoDaPauta } = await import("../propagar-foto");
+        const desfechos = await propagarFotoDaPauta(p, r.storyId, nova, depsDaPropagacao(client, p), undefined, { fotoJaGravada: true });
+        for (const d of desfechos) if (!d.ok) console.warn(`[MCP FOTO] ${r.storyId} ${d.ramo}: ${d.motivo}`);
+      },
       fotosDoDia: async (projectId, data, storyId) => {
         const { identidadeDaImagem } = await import("@/lib/imagem-da-capa");
+        /*
+         * 30 dias, e não só o dia (08/12/2026): o dono reclamou de foto repetida
+         * entre dias, e a régua do MCP só olhava o mesmo dia. A capa das
+         * matérias entra junto, porque a foto é uma por pauta em todos os canais.
+         */
+        const desde = new Date(Date.parse(`${data}T12:00:00Z`) - DIAS_SEM_REPETIR_FOTO * 86_400_000).toISOString().slice(0, 10);
         const { data: linhas } = await client
           .from("social_posts")
           .select("story_id, content_json")
           .eq("project_id", projectId)
-          .eq("edition_date", data)
+          .gte("edition_date", desde)
           .neq("story_id", storyId);
+        const { data: materias } = await client
+          .from("articles")
+          .select("cover_image, published_at")
+          .eq("project_id", projectId)
+          .gte("published_at", `${desde}T00:00:00Z`)
+          .in("status", ["published", "scheduled"]);
+        const minhaCapa = await lerImagemDaPautaAtual(client, projectId, storyId);
         const usadas = new Set<string>();
         for (const l of (linhas ?? []) as Array<{ content_json: Record<string, unknown> | null }>) {
           const c = l.content_json ?? {};
@@ -195,9 +238,14 @@ export async function entregarDoDia(
           const fotos = ((c.carrossel as { fotos?: unknown[] } | undefined)?.fotos ?? []) as Array<{ imageUrl?: string } | null>;
           for (const f of fotos) if (f?.imageUrl) usadas.add(identidadeDaImagem(f.imageUrl));
         }
+        for (const m of (materias ?? []) as Array<{ cover_image: string | null }>) if (m.cover_image) usadas.add(identidadeDaImagem(m.cover_image));
+        // A matéria desta mesma pauta usa a foto desta pauta: não conta como repetição.
+        if (minhaCapa) usadas.delete(minhaCapa);
         return usadas;
       },
     });
+  } else if (tarefa.tipo === TIPO_DA_REVISAO) {
+    desfecho = await entregarRevisao(tarefa, resultado, quem, depsDaEntregaDaRevisao(client, acesso));
   } else if (tarefa.tipo === "escrever_artigo" || tarefa.tipo === "auditar_artigo") {
     desfecho = await entregarTarefaDoArtigo(projeto, tarefa, resultado, quem, depsDoArtigo(client, tarefas));
   } else if ((TIPOS_DA_NEWSLETTER as readonly string[]).includes(tarefa.tipo)) {
@@ -289,4 +337,129 @@ export async function pautaDoLink(acesso: AcessoDoMcp, args: Record<string, unkn
       : "a pauta entrou no dia como extra: vira post, matéria e, se couber, newsletter. Siga o passo abaixo até \"pronto\"",
     ...(await passoParaOClaude(passo, acesso)),
   };
+}
+
+/** A linha da fila da peça deste canal e desta pauta, a mais recente (08/12/2026). */
+async function aprovacaoDaPeca(
+  client: SupabaseClient,
+  store: ReturnType<typeof depsDaFila>["store"],
+  projectId: string,
+  data: string,
+  storyId: string,
+  canal: CanalDaRevisao,
+): Promise<Aprovacao | null> {
+  if (canal === "post") {
+    const { data: linhas } = await client
+      .from("social_posts")
+      .select("id")
+      .eq("project_id", projectId)
+      .gte("edition_date", data)
+      .lte("edition_date", somarDias(data, DIAS_PARA_ACHAR_VAGA))
+      .eq("story_id", storyId)
+      .order("created_at", { ascending: false })
+      .limit(1);
+    const id = ((linhas ?? [])[0] as { id?: string } | undefined)?.id;
+    return id ? store.porPeca(projectId, "post", id) : null;
+  }
+  const { data: linhas } = await client
+    .from("aprovacoes")
+    .select("id")
+    .eq("project_id", projectId)
+    .eq("ramo", canal)
+    .contains("resumo", { contexto: { pautas: [{ storyId }] } })
+    .order("created_at", { ascending: false })
+    .limit(1);
+  const id = ((linhas ?? [])[0] as { id?: string } | undefined)?.id;
+  return id ? store.porId(id) : null;
+}
+
+/** O que a entrega do revisor de arte faz no banco (08/12/2026). */
+function depsDaEntregaDaRevisao(client: SupabaseClient, acesso: AcessoDoMcp): DepsDaEntregaDaRevisao {
+  const tarefas = tarefasSupabase(client);
+  const p = projetoDaFila(acesso.projeto, acesso.projeto.id);
+  const fila = p ? depsDaFila(client, p) : null;
+  return {
+    tarefas,
+    async moverRecorte(projectId, data, storyId, foco) {
+      if (!p || !fila) return "projeto ilegível para a fila";
+      const a = await aprovacaoDaPeca(client, fila.store, projectId, data, storyId, "post");
+      if (!a) return "o post não está na fila";
+      const { data: linha } = await client.from("social_posts").select("content_json").eq("id", a.pecaId).maybeSingle();
+      const cj = ((linha as { content_json?: Record<string, unknown> } | null)?.content_json ?? {}) as Record<string, unknown>;
+      const visual = { ...((cj.visual ?? {}) as Record<string, unknown>), foco };
+      const { error } = await client.from("social_posts").update({ content_json: { ...cj, visual } }).eq("id", a.pecaId);
+      if (error) return `o foco não foi gravado: ${error.message}`;
+      const [{ criarGanchosDeProducao, mundoDeProducao }, { gravarMantendoAprovacao }] = await Promise.all([
+        import("@/lib/server/aprovacao/ganchos-de-producao"),
+        import("../propagar-foto"),
+      ]);
+      const ganchos = criarGanchosDeProducao(mundoDeProducao());
+      const r = await gravarMantendoAprovacao(p, a, fila, async () => {
+        const arte = await ganchos.post?.arte?.({ aprovacao: a, etapa: "arte", naoRepetir: "", motivo: "recorte movido pelo revisor de arte", culpada: "arte" });
+        if (!arte) return "o post não tem refação de arte";
+        return arte.ok ? null : arte.motivo;
+      });
+      return r.ok ? null : r.motivo;
+    },
+    async pedirFotoNova(projectId, data, storyId, motivos) {
+      const daFoto = (await tarefas.doDia(projectId, data))
+        .filter((t) => t.tipo === TIPO_DA_FOTO && t.chave === storyId)
+        .sort((a, b) => b.criadaEm.localeCompare(a.criadaEm))[0];
+      if (!daFoto) return "a foto desta pauta não foi escolhida por uma tarefa do dia; troque pelo trocar_imagem";
+      if (daFoto.estado === "aberta" || daFoto.estado === "reparar") return null;
+      await tarefas.pedirReparo(daFoto.id, daFoto.resultado, motivos, "revisor de arte");
+      return null;
+    },
+    async devolverAAguardando(projectId, data, storyId, canal, motivo) {
+      if (!fila) return;
+      const a = await aprovacaoDaPeca(client, fila.store, projectId, data, storyId, canal);
+      if (!a || a.estado !== "aprovada" || a.liberadoEm) return;
+      await fila.store.atualizar(a.id, { estado: "aguardando", motivo, decididoPor: null, decididoEm: null }, ["aprovada"]);
+    },
+    async marcarAviso(projectId, data, storyId, canal, aviso) {
+      if (!fila) return;
+      const a = await aprovacaoDaPeca(client, fila.store, projectId, data, storyId, canal);
+      if (!a) return;
+      const [codigo, ...resto] = aviso.split(": ");
+      const novo = { codigo: resto.length ? codigo : "REVISAO_DA_ARTE", detalhe: resto.length ? resto.join(": ") : aviso };
+      if (a.avisos.some((x) => x.codigo === novo.codigo && x.detalhe === novo.detalhe)) return;
+      await fila.store.atualizar(a.id, { avisos: [...a.avisos, novo] });
+    },
+  };
+}
+
+/**
+ * As imagens do revisor recortadas como o canal mostra: `object-fit: cover`
+ * com `object-position` em fração, a mesma conta do CSS (a sobra da imagem
+ * escalada é dividida pela posição).
+ */
+async function imagensDaRevisao(m: MaterialDaRevisao): Promise<Imagem[]> {
+  const sharp = (await import("sharp")).default;
+  const saida: Imagem[] = [];
+  for (const i of m.imagens) {
+    try {
+      const r = await fetch(i.url, { signal: AbortSignal.timeout(15_000) });
+      if (!r.ok) continue;
+      const bruto = await sharp(Buffer.from(await r.arrayBuffer())).rotate().toBuffer();
+      let img = sharp(bruto);
+      if (i.recorte) {
+        const meta = await sharp(bruto).metadata();
+        const w = meta.width ?? 0;
+        const h = meta.height ?? 0;
+        if (!w || !h) continue;
+        const { largura: L, altura: A, posX, posY } = i.recorte;
+        const escala = Math.max(L / w, A / h);
+        const rw = Math.round(w * escala);
+        const rh = Math.round(h * escala);
+        const left = Math.round((rw - L) * posX);
+        const top = Math.round((rh - A) * posY);
+        img = sharp(await sharp(bruto).resize(rw, rh).extract({ left, top, width: Math.min(L, rw - left), height: Math.min(A, rh - top) }).toBuffer());
+      }
+      const buffer = await img.resize({ width: i.largura, withoutEnlargement: true }).jpeg({ quality: 82 }).toBuffer();
+      saida.push({ mime: "image/jpeg", base64: buffer.toString("base64") });
+    } catch {
+      // A imagem que não abre fica de fora; a lista na instrução diz ao Claude o que cada uma é.
+    }
+  }
+  return saida;
 }

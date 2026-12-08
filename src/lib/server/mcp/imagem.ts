@@ -6,7 +6,6 @@ import { creditoDoAsset, htmlDoCredito, legendaNeutra } from "@/lib/credito-da-c
 import { enderecoLimpoDaImagem } from "@/lib/imagem-da-capa";
 import { htmlDaLegenda } from "@/lib/server/legenda-da-capa";
 import { depsDaFila } from "@/lib/server/aprovacao/integracao";
-import { gravarComAFila } from "@/lib/server/aprovacao/manutencao";
 import { comoProjetoDaFila } from "@/lib/server/aprovacao/rotas";
 import type { Aprovacao } from "@/lib/server/aprovacao/contrato";
 import { criarGanchosDeProducao, mundoDeProducao } from "@/lib/server/aprovacao/ganchos-de-producao";
@@ -17,6 +16,9 @@ import { buscarFotosDeBanco } from "@/lib/server/prompt-system/stock";
 import type { AssetVisual, EntidadeVisual, ResultadoVisual } from "@/lib/server/visual/tipos";
 import { getSupabaseAdminClient } from "@/lib/server/supabase-admin";
 import { linkDoPainel } from "./dia";
+import { gravarImagemDaPauta } from "@/lib/server/visual/acervo/imagem-da-pauta";
+import type { DepsDaFila, ProjetoDaFila } from "@/lib/server/aprovacao/fila";
+import { gravarMantendoAprovacao, pecasDaPautaNoBanco, propagarFotoDaPauta, type DepsDaPropagacao } from "./propagar-foto";
 import type { AcessoDoMcp } from "./tokens";
 
 /**
@@ -498,7 +500,7 @@ async function assetEscolhido(id: string): Promise<AssetVisual | string> {
   return conv.asset;
 }
 
-function resultadoFixo(storyId: string, asset: AssetVisual): ResultadoVisual {
+export function resultadoFixo(storyId: string, asset: AssetVisual): ResultadoVisual {
   return {
     storyId,
     entidade: null,
@@ -513,7 +515,7 @@ function resultadoFixo(storyId: string, asset: AssetVisual): ResultadoVisual {
   } as ResultadoVisual;
 }
 
-async function trocarNoArtigo(client: SupabaseClient, a: Aprovacao, asset: AssetVisual, legenda: string): Promise<string | null> {
+export async function trocarNoArtigo(client: SupabaseClient, a: Aprovacao, asset: AssetVisual, legenda: string): Promise<string | null> {
   const { data: linha, error: erroDeLeitura } = await client
     .from("articles")
     .select("id, cover_image, content_html, tags, category, status")
@@ -544,7 +546,7 @@ async function trocarNoArtigo(client: SupabaseClient, a: Aprovacao, asset: Asset
   return null;
 }
 
-async function trocarNoPost(a: Aprovacao, asset: AssetVisual, client: SupabaseClient): Promise<string | null> {
+export async function trocarNoPost(a: Aprovacao, asset: AssetVisual, client: SupabaseClient): Promise<string | null> {
   const { data: linha } = await client.from("social_posts").select("story_id").eq("id", a.pecaId).maybeSingle();
   const storyId = typeof linha?.story_id === "string" && linha.story_id ? linha.story_id : a.pecaId;
   const ganchos = criarGanchosDeProducao({ ...mundoDeProducao(), imagem: async () => resultadoFixo(storyId, asset) });
@@ -556,6 +558,52 @@ async function trocarNoPost(a: Aprovacao, asset: AssetVisual, client: SupabaseCl
   if (!arte) return "o post não tem refação de arte";
   if (!arte.ok) return `a foto foi gravada, mas a arte não recongelou: ${arte.motivo}`;
   return null;
+}
+
+/**
+ * Troca só a foto desta história na newsletter, e redesenha o HTML (o texto não muda).
+ *
+ * O gancho devolve o contexto com a foto nova; ele vai para o `resumo` da
+ * fila, senão a próxima refação (ou a próxima troca) redesenharia o e-mail
+ * com a foto velha guardada lá.
+ */
+export async function trocarNaNewsletter(
+  a: Aprovacao,
+  storyId: string,
+  asset: AssetVisual,
+  store?: Pick<DepsDaFila["store"], "porId" | "atualizar">,
+): Promise<string | null> {
+  const ganchos = criarGanchosDeProducao({ ...mundoDeProducao(), imagem: async () => resultadoFixo(storyId, asset) });
+  const r = await ganchos.newsletter?.imagem?.({ aprovacao: a, etapa: "imagem", naoRepetir: "", motivo: "foto da pauta trocada", alvo: storyId, culpada: "imagem" });
+  if (!r) return "a newsletter não tem troca de imagem";
+  if (!r.ok) return r.motivo;
+  const contexto = (r.resumo as { contexto?: unknown } | undefined)?.contexto as Aprovacao["resumo"]["contexto"] | undefined;
+  if (store && contexto) {
+    const atual = (await store.porId(a.id)) ?? a;
+    await store.atualizar(a.id, { resumo: { ...atual.resumo, contexto } as Aprovacao["resumo"] });
+  }
+  return null;
+}
+
+/** A pauta de uma peça da fila: a `story_id` do post, ou a primeira pauta do contexto da matéria e da newsletter. */
+export async function pautaDaPeca(client: SupabaseClient, a: Aprovacao): Promise<string | null> {
+  if (a.ramo === "post") {
+    const { data } = await client.from("social_posts").select("story_id").eq("id", a.pecaId).maybeSingle();
+    return typeof data?.story_id === "string" && data.story_id ? data.story_id : null;
+  }
+  const pautas = (a.resumo as { contexto?: { pautas?: Array<{ storyId?: string }> } } | null)?.contexto?.pautas ?? [];
+  return pautas.length === 1 && pautas[0]?.storyId ? pautas[0].storyId : null;
+}
+
+export function depsDaPropagacao(client: SupabaseClient, projeto: ProjetoDaFila): DepsDaPropagacao {
+  const fila = depsDaFila(client, projeto);
+  return {
+    pecasDaPauta: pecasDaPautaNoBanco(client, fila.store),
+    gravarFotoDaPauta: (projectId, storyId, asset) => gravarImagemDaPauta(client, projectId, resultadoFixo(storyId, asset), true),
+    trocarNaPeca: (a, storyId, asset) =>
+      a.ramo === "artigo" ? trocarNoArtigo(client, a, asset, "") : a.ramo === "post" ? trocarNoPost(a, asset, client) : trocarNaNewsletter(a, storyId, asset, fila.store),
+    fila,
+  };
 }
 
 export async function trocarImagem(
@@ -617,8 +665,20 @@ export async function trocarImagem(
         const linha = await enfileirar(projeto, { ramo: a.ramo, pecaId: a.pecaId, hash: peca.hashAtual, publicarEm: a.publicarEm, avisos: a.avisos, resumo: {} }, deps);
         return { gravou: true as const, filaAtualizada: Boolean(linha), motivo: linha ? `de volta à fila (${linha.estado})` : "gravou, mas a fila não devolveu a linha" };
       })()
-    : await gravarComAFila({ projeto, ramo: a.ramo, pecaId: a.pecaId, deps, gravar });
+    : await (async () => {
+        // A troca é pedida pelo dono: a peça aprovada continua aprovada, com a versão nova (08/12/2026).
+        const r = await gravarMantendoAprovacao(projeto, a, deps, gravar);
+        return r.ok ? { gravou: true as const, filaAtualizada: true, motivo: r.motivo } : { gravou: false as const, motivo: r.motivo };
+      })();
   if (!desfecho.gravou) return recusa(422, desfecho.motivo);
+
+  // Uma foto por pauta (08/12/2026): a mesma foto vai para o post, a matéria e a newsletter da pauta.
+  const storyId = await pautaDaPeca(client, a);
+  const propagada = storyId
+    ? await propagarFotoDaPauta(projeto, storyId, asset, depsDaPropagacao(client, projeto), { ramo: a.ramo, pecaId: a.pecaId }).catch((e: unknown) => [
+        { ramo: a.ramo, pecaId: "", ok: false, motivo: `a foto não foi levada aos outros canais: ${e instanceof Error ? e.message : String(e)}` },
+      ])
+    : [];
 
   // O Claude confere o resultado vendo: a capa nova da matéria, ou a arte recongelada do post.
   let previa: string | null = previaLeve(asset.imageUrl);
@@ -634,6 +694,7 @@ export async function trocarImagem(
     peca: { ramo: a.ramo, titulo: a.resumo?.titulo ?? null },
     credito: asset.attribution || asset.author || "",
     fila: desfecho.filaAtualizada ? "continua aguardando a aprovação do dono, com a versão nova" : desfecho.motivo,
+    outrosCanais: propagada.map((d) => `${d.ramo}: ${d.ok ? "trocada" : "NÃO trocada"} (${d.motivo})`),
     painel: linkDoPainel(acesso.projeto.slug),
     imagens: img ? [img] : [],
   };

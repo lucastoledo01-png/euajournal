@@ -12,6 +12,13 @@ const HOSTS_QUE_REDIRECIONAM = [
 
 const nextConfig: NextConfig = {
   /*
+   * A hora em que este código foi montado (08/12/2026). O SSH da VPS não
+   * alcança daqui, e o webhook responde 200 mesmo quando o build falha: a
+   * prova de deploy passou a ser `/api/versao`, que devolve este carimbo.
+   */
+  env: { MONTADO_EM: new Date().toISOString() },
+
+  /*
    * Um endereço só para cada página (auditoria de SEO, 05/10/2026).
    * `www.casaloti.ia.br` respondia 200 com o mesmo conteúdo, e o
    * rastreador via duas cópias do portal. O `www` vai para o domínio sem ele,

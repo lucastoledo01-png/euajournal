@@ -4,6 +4,7 @@ import type { CandidatoDeReel } from "@/lib/server/social/reels/candidatos";
 import type { ResultadoVisual } from "@/lib/server/visual/tipos";
 import type { Tarefa, TarefasStore } from "../tarefas-store";
 import { abrirComPrazo } from "./triagem-com-prazo";
+import type { CanalDaRevisao } from "./revisao-da-arte";
 import { COMPLEMENTOS_AUTOMATICOS, COMPLEMENTOS_POR_DIA, TIPO_DO_COMPLEMENTO } from "./complemento";
 import { volumesDoProjeto } from "./plano";
 import {
@@ -90,6 +91,12 @@ export type DepsDoDiretor = {
   iniciarArtigo: (projeto: Project, plano: PlanoDoDia, storyId: string) => Promise<Tarefa | { erro: string }>;
   newsletterGravada: (projeto: Project, data: string) => Promise<boolean>;
   avancarNewsletter: (projeto: Project, data: string) => Promise<{ tarefa?: Tarefa; pronta?: boolean; motivo?: string }>;
+  /**
+   * O revisor de enquadramento do canal (08/12/2026): com a peça gravada,
+   * abre `revisar_arte` quando ela ainda não foi revista nesta versão.
+   * Devolve null quando não há o que revisar. Ausente, nada é revisto.
+   */
+  revisarArte?: (projeto: Project, data: string, storyId: string, canal: CanalDaRevisao, doDia: Tarefa[]) => Promise<Tarefa | null>;
 };
 
 export type OpcoesDoDiretor = {
@@ -231,9 +238,26 @@ export async function proximoPassoDoDia(projeto: Project, data: string, deps: De
       avisos.push(`${nome(id)}: sem pacote de fatos, então sem post e sem matéria`);
     }
 
+    /** A revisão da peça gravada; falha vira aviso e nunca segura o dia. */
+    const revisar = async (id: string, canal: CanalDaRevisao): Promise<PassoDoDia | null> => {
+      if (!deps.revisarArte) return null;
+      try {
+        const t = await deps.revisarArte(projeto, data, id, canal, doDia);
+        return t ? tarefa(t, `revisão de arte (${canal}): ${nome(id)}`) : null;
+      } catch (e) {
+        avisos.push(`${nome(id)}: a revisão de arte (${canal}) não abriu (${erroEmTexto(e)})`);
+        return null;
+      }
+    };
+
     for (const id of alvos.posts) {
       try {
-        if (!candidatas.get(id) || !pacoteOk(id) || (await deps.postAgendado(projeto, data, id))) continue;
+        if (!candidatas.get(id) || !pacoteOk(id)) continue;
+        if (await deps.postAgendado(projeto, data, id)) {
+          const r = await revisar(id, "post");
+          if (r) return r;
+          continue;
+        }
         if (!(await fotoOk(id))) {
           /*
            * Recusar todas as candidatas derrubava o post (06/11/2026). A
@@ -289,6 +313,10 @@ export async function proximoPassoDoDia(projeto: Project, data: string, deps: De
         if (postPronto(escrita)) {
           const r = await deps.agendarPost(projeto, data, id);
           if (!r.ok) avisos.push(`${nome(id)}: o post ficou pronto mas não entrou na fila (${r.error})`);
+          else {
+            const rev = await revisar(id, "post");
+            if (rev) return rev;
+          }
         }
       } catch (e) {
         avisos.push(`${nome(id)}: o post falhou (${erroEmTexto(e)})`);
@@ -297,7 +325,12 @@ export async function proximoPassoDoDia(projeto: Project, data: string, deps: De
 
     for (const id of alvos.artigos) {
       try {
-        if (!candidatas.get(id) || !pacoteOk(id) || (await deps.artigoGravado(projeto, data, id))) continue;
+        if (!candidatas.get(id) || !pacoteOk(id)) continue;
+        if (await deps.artigoGravado(projeto, data, id)) {
+          const r = await revisar(id, "artigo");
+          if (r) return r;
+          continue;
+        }
         // A matéria espera a foto do post da mesma pauta: as duas usam a mesma foto.
         if (alvos.posts.includes(id) && !(await fotoOk(id))) continue;
         const escrita = doDia.find((t) => t.tipo === "escrever_artigo" && t.chave === id);
@@ -320,6 +353,11 @@ export async function proximoPassoDoDia(projeto: Project, data: string, deps: De
           const r = await deps.avancarNewsletter(projeto, data);
           if (r.tarefa) return tarefa(r.tarefa, "newsletter");
           if (r.motivo) avisos.push(`newsletter: ${r.motivo}`);
+        } else {
+          for (const id of alvos.newsletter) {
+            const r = await revisar(id, "newsletter");
+            if (r) return r;
+          }
         }
       } catch (e) {
         avisos.push(`newsletter não saiu: ${erroEmTexto(e)}`);

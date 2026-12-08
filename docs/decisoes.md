@@ -3306,3 +3306,41 @@ lugares:
 
 Correção feita à mão fora do painel não ensina nada: quando o dono pedir uma,
 a lição vai para uma destas três camadas no mesmo dia.
+
+## Uma foto por pauta em todos os canais, e um revisor de arte por canal (08/12/2026)
+
+O dono, depois de revisar os carrosséis de 08/12: "pediu pra trocar imagem de
+post, deve trocar na newsletter, no portal em todas outras pautas. cada canal
+deve ter seu agente para validar enquadramento e correcao da imagem".
+
+**A troca de foto vale para todos os canais da pauta.** Isto DESFAZ, por
+decisão do dono, "A foto refeita é da peça, não da pauta" (06/10/2026). Trocar
+a foto pelo `trocar_imagem`, ou entregar uma foto nova na `escolher_foto` de
+uma pauta que já tem peças, grava `imagem_da_pauta` e leva a foto ao post
+(recongela a arte), à matéria (capa, crédito e legenda) e à história da
+newsletter (redesenha o HTML e grava a foto no contexto da fila). O código
+está em `mcp/propagar-foto.ts`. Não toca peça cancelada, descartada,
+reprovada, em refação, post publicado nem newsletter enviada.
+
+**A peça aprovada continua aprovada** (escolha do dono): a troca foi pedida
+por ele, então a linha da fila recebe o hash novo sem voltar a aguardar. A
+condição é o revisor do canal aprovar a versão nova; reprovou, a peça volta
+para `aguardando`.
+
+**O revisor de enquadramento** (`mcp/dia/revisao-da-arte.ts`, tarefa
+`revisar_arte`) olha a peça MONTADA, como o leitor vê, e não a foto crua: a
+capa e os slides congelados do post, a capa no card 16:9 do portal e a foto
+da história no recorte 600x360 do e-mail, cada uma também no tamanho do
+celular. Uma rodada por versão da peça, por canal. Reprovou: no post pode
+mover o recorte (`visual.foco`) e recongelar; em qualquer canal pede outra
+foto, que reabre a `escolher_foto` e vai para todos os canais. Até DUAS
+refações sozinhas (escolha do dono); na terceira reprovação a peça vai ao
+painel com o aviso `REVISAO_DA_ARTE`. O critério de parar o scroll (rosto de
+30% a 50%, expressão, um foco, contraste, conferir a 360 px) é adaptado de
+`youtube-thumbnail`, de charlie947/social-media-skills (MIT).
+
+**Foto não repete em 30 dias**, entre post e matéria, na escolha do MCP
+(era só o mesmo dia).
+
+**`/api/versao`** responde a hora do build e a do processo: é a prova de
+deploy que não depende do SSH (que não alcança a VPS desta máquina).

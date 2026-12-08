@@ -40,4 +40,33 @@ describe("horarioSemColar", () => {
       t("2026-11-10T12:55:00Z"),
     );
   });
+
+  it("08/12: aprovado às 09:00 com o horário vencido não toma a vaga planejada dos outros", () => {
+    // Horários em UTC; Brasília é 3 horas a menos. Planejados de 45 em 45 a partir das 13:45.
+    const reservados = [0, 1, 2, 3, 4, 5].map((n) => t("2026-12-08T13:45:00Z") + n * 45 * min);
+    const r = horarioSemColar({
+      planejadoMs: t("2026-12-08T09:15:00Z"),
+      agoraMs: t("2026-12-08T12:00:00Z"),
+      ocupadosMs: [t("2026-12-08T12:00:00Z")],
+      reservadosMs: reservados,
+    });
+    for (const o of [t("2026-12-08T12:00:00Z"), ...reservados]) expect(Math.abs(r - o)).toBeGreaterThanOrEqual(45 * min);
+    expect(r).toBe(t("2026-12-08T12:45:00Z"));
+  });
+
+  it("sem intervalo livre no dia, o atrasado vai para depois do último planejado", () => {
+    const reservados = [0, 1, 2].map((n) => t("2026-12-08T12:30:00Z") + n * 45 * min);
+    const r = horarioSemColar({ planejadoMs: t("2026-12-08T09:15:00Z"), agoraMs: t("2026-12-08T12:00:00Z"), ocupadosMs: [], reservadosMs: reservados });
+    expect(r).toBe(reservados[2] + 45 * min);
+  });
+
+  it("o post no horário planejado não é empurrado pelos reservados", () => {
+    const r = horarioSemColar({
+      planejadoMs: t("2026-12-08T15:00:00Z"),
+      agoraMs: t("2026-12-08T12:00:00Z"),
+      ocupadosMs: [],
+      reservadosMs: [t("2026-12-08T15:10:00Z")],
+    });
+    expect(r).toBe(t("2026-12-08T15:00:00Z"));
+  });
 });

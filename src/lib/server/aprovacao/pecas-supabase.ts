@@ -269,6 +269,21 @@ export function criarAdaptadorSupabase(
           .gte("scheduled_at", new Date(base - 6 * 3_600_000).toISOString())
           .lte("scheduled_at", new Date(base + 48 * 3_600_000).toISOString());
         if (erroDosVizinhos) return { ok: false, motivo: `os posts agendados não puderam ser lidos: ${erroDosVizinhos.message}` };
+        /*
+         * As vagas dos posts que ainda vão ser liberados (08/12/2026): o post
+         * atrasado não toma o horário planejado de outro, procura um intervalo
+         * livre. Falha nesta leitura não segura a liberação: vale a régua antiga.
+         */
+        const { data: pendentes } = await client
+          .from("aprovacoes")
+          .select("peca_id, publicar_em")
+          .eq("project_id", projeto.id)
+          .eq("ramo", "post")
+          .is("liberado_em", null)
+          .in("estado", ["aguardando", "aprovada", "refazendo"])
+          .neq("peca_id", pecaId)
+          .gte("publicar_em", new Date(agora.getTime() - 3_600_000).toISOString())
+          .lte("publicar_em", new Date(base + 48 * 3_600_000).toISOString());
         const quando = new Date(
           horarioSemColar({
             planejadoMs: Number.isFinite(planejado) ? planejado : null,
@@ -276,6 +291,9 @@ export function criarAdaptadorSupabase(
             ocupadosMs: (vizinhos ?? [])
               .filter((v) => v.dry_run !== true)
               .map((v) => Date.parse(String(v.scheduled_at ?? ""))),
+            reservadosMs: ((pendentes ?? []) as Array<{ publicar_em: string | null }>)
+              .map((p) => Date.parse(String(p.publicar_em ?? "")))
+              .filter((ms) => ms >= agora.getTime()),
           }),
         );
         const { data, error } = await client

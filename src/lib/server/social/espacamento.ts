@@ -21,15 +21,26 @@ export function horarioSemColar(entrada: {
   agoraMs: number;
   /** Instantes dos OUTROS posts agendados ou publicados. */
   ocupadosMs: number[];
+  /**
+   * Horários planejados dos outros posts que ainda vão ser liberados
+   * (08/12/2026). Só valem para o post ATRASADO: ele procura um intervalo
+   * livre que não tome a vaga de ninguém. Sem isso, aprovar a fila às 09:00
+   * pôs os cinco posts vencidos de 06:15 a 09:15 em sequência, e cada post do
+   * resto do dia foi empurrado para depois deles, terminando às 23:15.
+   */
+  reservadosMs?: number[];
   espacamentoMinutos?: number;
 }): number {
   const espacamento = (entrada.espacamentoMinutos ?? ESPACAMENTO_MINIMO_MINUTOS) * 60_000;
-  const base = entrada.planejadoMs !== null && Number.isFinite(entrada.planejadoMs) ? entrada.planejadoMs : entrada.agoraMs;
-  let t = Math.max(base, entrada.agoraMs);
-  const ocupados = entrada.ocupadosMs.filter((o) => Number.isFinite(o)).sort((a, b) => a - b);
+  const planejado = entrada.planejadoMs !== null && Number.isFinite(entrada.planejadoMs) ? entrada.planejadoMs : null;
+  const atrasado = planejado === null || planejado < entrada.agoraMs;
+  let t = Math.max(planejado ?? entrada.agoraMs, entrada.agoraMs);
+  const obstaculos = [...entrada.ocupadosMs, ...(atrasado ? (entrada.reservadosMs ?? []) : [])]
+    .filter((o) => Number.isFinite(o))
+    .sort((a, b) => a - b);
   // Cada volta empurra para depois de um post; com N posts, N voltas bastam.
-  for (let i = 0; i <= ocupados.length; i++) {
-    const colado = ocupados.find((o) => Math.abs(o - t) < espacamento);
+  for (let i = 0; i <= obstaculos.length; i++) {
+    const colado = obstaculos.find((o) => Math.abs(o - t) < espacamento);
     if (colado === undefined) return t;
     t = colado + espacamento;
   }

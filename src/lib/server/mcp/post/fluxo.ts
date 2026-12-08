@@ -264,7 +264,7 @@ async function entregarEscrita(tarefa: Tarefa, resultado: unknown, quem: string,
     chave: `${tarefa.chave}#${entregue.tentativas}`,
     instrucao: {
       system: montarSystemDeClaims({ comEscopo: true }),
-      user: montarUserDeClaims(itensDaAuditoria(copy, material)),
+      user: montarUserDeClaims(itensDaAuditoria(copy, material), { pacoteUmaVez: true }),
       orientacao: ORIENTACAO_DA_AUDITORIA,
     },
     material: { escrita: tarefa.id, storyId: tarefa.chave },

@@ -135,31 +135,45 @@ export type ResultadoDeClaims = {
  * (27/10/2026): a tarefa de auditoria servida ao Claude Desktop leva este
  * texto, o mesmo que a OpenAI recebe.
  */
-export function montarUserDeClaims(pautas: PautaAuditavel[]): string {
+export function montarUserDeClaims(
+  pautas: PautaAuditavel[],
+  opcoes: { pacoteUmaVez?: boolean } = {},
+): string {
+  /*
+   * O carrossel do motor Claude manda cinco itens com o MESMO pacote, e o
+   * pacote repetido por slide fazia a tarefa passar de 100 KB e encher a
+   * conversa do Claude em dois posts (08/12/2026). Com `pacoteUmaVez`, o
+   * pacote igual ao de uma pauta anterior vira uma referência a ela. Sem a
+   * opção, o texto é byte a byte o de antes.
+   */
+  const jaEscritos = new Map<string, number>();
   return pautas
-    .map((p) =>
-      [
+    .map((p) => {
+      const pacote = JSON.stringify(
+        {
+          verified_facts: p.pacote.verified_facts,
+          people: p.pacote.people,
+          organizations: p.pacote.organizations,
+          places: p.pacote.places,
+          dates: p.pacote.dates,
+          numbers: p.pacote.numbers,
+          gaps: p.pacote.gaps,
+        },
+        null,
+        1
+      );
+      const anterior = opcoes.pacoteUmaVez ? jaEscritos.get(pacote) : undefined;
+      if (opcoes.pacoteUmaVez && anterior === undefined) jaEscritos.set(pacote, p.indice);
+      return [
         `PAUTA ${p.indice}: ${p.titulo}`,
         "",
-        "Pacote factual:",
-        JSON.stringify(
-          {
-            verified_facts: p.pacote.verified_facts,
-            people: p.pacote.people,
-            organizations: p.pacote.organizations,
-            places: p.pacote.places,
-            dates: p.pacote.dates,
-            numbers: p.pacote.numbers,
-            gaps: p.pacote.gaps,
-          },
-          null,
-          1
-        ),
+        anterior === undefined ? "Pacote factual:" : `Pacote factual: o mesmo da PAUTA ${anterior}.`,
+        ...(anterior === undefined ? [pacote] : []),
         "",
         "Texto escrito:",
         p.texto,
-      ].join("\n")
-    )
+      ].join("\n");
+    })
     .join("\n\n=====\n\n");
 }
 

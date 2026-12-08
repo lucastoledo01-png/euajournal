@@ -141,6 +141,15 @@ export async function entregar(acesso: AcessoDoMcp, args: { id?: unknown; result
   const r = await entregarTarefaDoPost(acesso.projeto, { id, resultado: args.resultado, quem: acesso.quem }, depsDoPost(client));
   if (!r.ok) return recusa(422, r.error);
   const proximo = tarefa ? await proximoSeHouverDia(acesso, tarefa.editionDate, client, tarefa) : null;
+  /*
+   * A tarefa seguinte já vai em `proximo`, compacta. Devolver também a
+   * `tarefa` crua do fluxo mandava a mesma instrução duas vezes, e a resposta
+   * passava de 100 KB (08/12/2026).
+   */
+  if (proximo && "tarefa" in r) {
+    const { tarefa: _repetida, ...semTarefa } = r;
+    return { ...semTarefa, proximo };
+  }
   return { ...r, ...(proximo ? { proximo } : {}) };
 }
 

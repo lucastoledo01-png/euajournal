@@ -1,4 +1,5 @@
 import { execFileSync } from "node:child_process";
+import { argsDeCookies } from "./cookies-do-youtube";
 import { copyFileSync, existsSync, readdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { medidasDoVideo } from "./corte";
@@ -45,6 +46,7 @@ export async function baixarVideo(
       [
         "--no-playlist", "--no-progress", "--max-filesize", "200M",
         "--js-runtimes", "node",
+        ...argsDeCookies(),
         "-f", "bv*[ext=mp4][height<=1080]+ba[ext=m4a]/b[ext=mp4][height<=1080]/b",
         "--merge-output-format", "mp4",
         "-o", path.join(pasta, "yt.%(ext)s"),

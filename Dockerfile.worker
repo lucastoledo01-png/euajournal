@@ -40,7 +40,7 @@ RUN npx playwright install --with-deps chromium \
 # Reels (28/10/2026): o ffmpeg corta e compõe o vídeo no molde, e o yt-dlp
 # baixa o vídeo do YouTube. O yt-dlp é um binário com versão fixada: o YouTube
 # muda e a versão precisa subir junto, então ela é um ARG, não a "latest".
-ARG YTDLP_VERSION=2026.10.26
+ARG YTDLP_VERSION=2026.12.06
 RUN apt-get update \
   && apt-get install -y --no-install-recommends ffmpeg ca-certificates curl \
   && curl -fsSL -o /usr/local/bin/yt-dlp \

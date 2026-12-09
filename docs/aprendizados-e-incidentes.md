@@ -2609,3 +2609,20 @@ Nvidia como marca dos EUA, e a manchete da fusão Tesla e SpaceX só passou com
 quem completa uma linha que outro escritor criou precisa partir do que está no
 banco, e não do que ele mesmo sabe. A fonte nova (o coletor) passou a ser mais
 um escritor de `metadata_json`, e o caminho de completar nunca soube disso.
+
+### 09/12/2026: nenhum Reel do YouTube desde 30/11, e o painel não avisava
+
+**Sintoma.** Achado no ensaio do dia antes da Bruna: os três Reels de vídeo
+escolhidos falharam no preparo. Contando no banco, todo candidato do YouTube
+falhou desde 30/11 com o mesmo motivo, "Sign in to confirm you're not a bot".
+
+**Causa.** O YouTube passou a barrar o IP do servidor. O yt-dlp do worker não
+tinha conta nenhuma, e o motivo só ficava em `reels_candidatos.motivo`.
+
+**Corrigido.** `YTDLP_COOKIES` (o cookies.txt de uma conta secundária do
+YouTube, cru ou em base64) no worker; `argsDeCookies` passa `--cookies` às duas
+chamadas do yt-dlp. O yt-dlp subiu para 2026.12.06.
+
+**Lição.** Com a regra de 80% de Reel de vídeo, a descoberta que acha vídeo e o
+worker que não consegue baixar é um dia sem Reel que parece dia sem vídeo bom.
+Antes de um ensaio de produção, contar os candidatos `falhou` por motivo.

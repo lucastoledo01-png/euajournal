@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { conferirNarracao, vozConfigurada } from "@/lib/server/social/reels/narracao";
 import type { PacoteFactual } from "@/lib/server/editorial/pacote-factual";
 import { validarAncoragem } from "@/lib/server/editorial/pacote-factual";
 import { REGRA_DO_DOLAR } from "@/lib/server/editorial/dolar-em-portugues";
@@ -60,6 +61,14 @@ export const TextoDoReelSchema = z.object({
     .max(80)
     .optional()
     .describe("A fala traduzida para o português, em pedaços curtos (até 7 palavras), em segundos do Reel montado: o 0 é o começo do primeiro trecho, e os trechos ficam colados."),
+  narracao: z
+    .object({
+      modo: z.enum(["gancho", "narrado"]),
+      texto: z.string().min(1).max(800),
+    })
+    .nullable()
+    .optional()
+    .describe('Só quando a VOZ DO EUA.JOURNAL estiver disponível. "gancho": 1 ou 2 frases que abrem o Reel antes da fala. "narrado": o vídeo sem ninguém falando, contado pela voz do começo ao fim. Sem narração: null.'),
   enquadramento: z
     .enum(["cheio", "quadrado"])
     .optional()
@@ -92,6 +101,8 @@ export type MaterialDoReel = {
   cenas?: number[] | null;
   /** Da reprovação no painel, quando é uma reescrita. */
   reprovacao?: string;
+  /** A voz do eua.journal está ligada no worker (09/12/2026): a tarefa oferece gancho e narração. */
+  vozDisponivel?: boolean;
 };
 
 export type DepsDaEscritaDoReel = {
@@ -150,8 +161,22 @@ function transcricaoDoPrompt(segmentos: Segmento[], teto = 14_000): string {
   return linhas.join("\n");
 }
 
+/*
+ * A voz do eua.journal (09/12/2026). Adaptado de `hook-writer`, de
+ * charlie947/social-media-skills (MIT): o gancho abre uma lacuna com o
+ * elemento mais forte do material, e a fala que vem depois paga a promessa.
+ */
+const SYSTEM_DA_VOZ = [
+  "A VOZ DO EUA.JOURNAL ESTÁ DISPONÍVEL (campo narracao). Use quando ela ajuda, não em todo Reel.",
+  'GANCHO (modo "gancho"): para vídeo de alguém falando que precisa de contexto (quem é, por que isso importa agora). De 6 a 22 palavras, 1 ou 2 frases curtas, faladas, com vírgula onde se respira. Abra com o elemento mais forte do material: o número mais específico, o que está em jogo, a contradição ou a consequência. A frase abre uma lacuna que a fala da pessoa fecha logo depois: nunca entregue a resposta no gancho e nunca prometa o que a fala não diz. A manchete na tela reforça o gancho sem repetir as mesmas palavras.',
+  'NARRADO (modo "narrado"): só para vídeo SEM ninguém falando para a câmera (bastidores, cenas, imagens do lugar). De 30 a 95 palavras: a primeira frase é o gancho, depois o fato, o número e o que vem a seguir, em frases curtas. Escolha em trechos as cenas que casam com o que a voz diz, somando o tempo da narração (cerca de 2,6 palavras por segundo). Não mande legendas: a legenda do narrado é a própria narração.',
+  "Vídeo que se explica sozinho (a pessoa já diz quem é e o que aconteceu nos primeiros segundos) vai sem narração: narracao null.",
+  'Proibido na narração: saudação, "você não vai acreditar", "o segredo", pergunta retórica vazia, travessão, e qualquer nome, número ou data que não esteja no material. Pode abrir com uma indicação de tom entre colchetes, como [animado] ou [sério], conforme a notícia.',
+].join("\n");
+
 function systemDoMaterial(m: MaterialDoReel): string {
-  return m.transcricao?.length ? `${SYSTEM}\n\n${SYSTEM_DA_FALA}` : SYSTEM;
+  const base = m.transcricao?.length ? `${SYSTEM}\n\n${SYSTEM_DA_FALA}` : SYSTEM;
+  return m.vozDisponivel ? `${base}\n\n${SYSTEM_DA_VOZ}` : base;
 }
 
 function userDoReel(m: MaterialDoReel): string {
@@ -220,7 +245,9 @@ export async function abrirEscritaDoReel(
   data: string,
   material: MaterialDoReel,
   tarefas: TarefasStore,
+  env: Record<string, string | undefined> = process.env,
 ): Promise<Tarefa> {
+  material = { ...material, vozDisponivel: vozConfigurada(env) };
   return tarefas.abrir({
     projectId,
     editionDate: data,
@@ -242,13 +269,14 @@ const arred = (n: number) => Math.round(n * 100) / 100;
 export function conferirTrechosELegendas(
   t: { trechos?: Array<{ inicio: number; fim: number }>; legendas?: Array<{ inicio: number; fim: number; texto: string }> },
   material: Pick<MaterialDoReel, "original" | "transcricao" | "idioma"> & Partial<Pick<MaterialDoReel, "cenas">>,
+  narrado = false,
 ): string[] {
   const motivos: string[] = [];
   const trechos = t.trechos ?? [];
   const legendas = t.legendas ?? [];
   const duracao = material.original.segundos;
 
-  if (material.idioma === "en") {
+  if (material.idioma === "en" && !narrado) {
     if (!trechos.length) motivos.push("[TRECHO] o vídeo é em inglês: escolha os trechos da fala (trechos), de 15 a 45 s somados");
     if (!legendas.length) motivos.push("[LEGENDA_PT] o vídeo é em inglês: a fala precisa da legenda em português (legendas)");
   }
@@ -287,7 +315,8 @@ export function conferirTrechosELegendas(
       });
     }
     // Só a FALA: pelo menos metade de cada trecho tem de cair em segmento da transcrição.
-    const falas = material.transcricao ?? [];
+    // No narrado (09/12/2026) o vídeo é de cena: a fala original fica de fundo, e a regra não vale.
+    const falas = narrado ? [] : (material.transcricao ?? []);
     if (falas.length) {
       trechos.forEach((x, i) => {
         const coberto = falas.reduce((s, f) => s + Math.max(0, Math.min(f.fim, x.fim) - Math.max(f.inicio, x.inicio)), 0);
@@ -367,12 +396,20 @@ export function conferirTextoDoReel(
   if (/[—–]/.test(`${manchete} ${corpo} ${t.rotulo} ${t.categoria}`)) motivos.push("[TRAVESSAO] travessão não entra; use vírgula, dois-pontos ou frase nova");
   if (t.destaque >= t.linhas.length) motivos.push(`[DESTAQUE] a linha ${t.destaque} não existe`);
 
-  const ancoragem = validarAncoragem(`${manchete}\n${corpo}`, pacoteDoMaterial(material));
+  const narracao = t.narracao ?? null;
+  if (narracao && !material.vozDisponivel) {
+    motivos.push("[NARRACAO] a voz do eua.journal não está ligada: mande narracao null");
+  }
+  if (narracao) motivos.push(...conferirNarracao(narracao));
+  if (narracao?.modo === "narrado" && t.legendas?.length) {
+    motivos.push("[NARRACAO] no narrado a legenda é a própria narração: não mande legendas");
+  }
+  const ancoragem = validarAncoragem(`${manchete}\n${corpo}${narracao ? `\n${narracao.texto.replace(/\[[^\]]*\]/g, " ")}` : ""}`, pacoteDoMaterial(material));
   for (const c of ancoragem.naoSustentadas.filter((x) => x.severidade === "bloqueio")) {
     motivos.push(`[SEM_LASTRO] "${c.valor}" (${c.onde}) não está no material do vídeo`);
   }
   for (const p of conferirFormaDaLegenda(corpo, manchete)) motivos.push(`[LEGENDA] ${p.detalhe}`);
-  motivos.push(...conferirTrechosELegendas(t, material));
+  motivos.push(...conferirTrechosELegendas(t, material, narracao?.modo === "narrado"));
   motivos.push(...conferirEtiqueta(t.categoria, material.credito));
 
   if (t.corte) {
@@ -402,6 +439,7 @@ export function conferirTextoDoReel(
         ? { legendas: t.legendas.map((l) => ({ inicio: arred(l.inicio), fim: arred(l.fim), texto: l.texto.trim() })) }
         : {}),
       ...(t.enquadramento ? { enquadramento: t.enquadramento } : {}),
+      ...(narracao ? { narracao: { modo: narracao.modo, texto: narracao.texto.trim() } } : {}),
     },
   };
 }
@@ -461,7 +499,7 @@ export async function reabrirEscritaDoReel(
   const tarefaId = candidato.texto?.tarefaId;
   const tarefa = tarefaId ? await deps.tarefas.porId(tarefaId) : null;
   if (!tarefa || !candidato.preparo) return null;
-  const material: MaterialDoReel = { ...materialDoCandidato(candidato, candidato.preparo), reprovacao: motivo };
+  const material: MaterialDoReel = { ...materialDoCandidato(candidato, candidato.preparo), reprovacao: motivo, vozDisponivel: vozConfigurada() };
   await deps.candidatos.reabrir(candidato.id, `reprovado no painel: ${motivo}`);
   return deps.tarefas.pedirReparo(tarefa.id, tarefa.resultado, [`[PAINEL] ${motivo}`], "painel", {
     system: systemDoMaterial(material),

@@ -3451,3 +3451,29 @@ que o post entre agora ou de madrugada, e o Claude chama
 `publicar_de_madrugada`, que grava `content_json.publicar_de_madrugada` no post
 (o campo sobrevive à refação, ao contrário do resumo da fila). Post já agendado
 com a marca sai no próximo giro do worker.
+
+## A voz do eua.journal nos Reels de vídeo (09/12/2026)
+
+Teste do dono, com a voz clonada no ElevenLabs (assinatura até 24/12/2026),
+para medir o efeito no alcance. A voz escolhida foi a amostra "expressiva v3":
+`eleven_v3`, estabilidade 0.5, semelhança 0.8, tom `[animado]` quando o texto
+não traz outro. Código em `social/reels/narracao.ts`.
+
+- **Dois modos, e quem escolhe é o Claude** na tarefa `escrever_reel`
+  (campo `narracao`): `gancho`, de 6 a 22 palavras antes da fala de quem
+  aparece, para vídeo que precisa de contexto; `narrado`, de 30 a 95 palavras,
+  para vídeo de bastidores ou de cena sem ninguém falando para a câmera, com a
+  legenda gerada da própria narração. Vídeo que se explica sozinho vai sem voz.
+- **A instrução do gancho é adaptada de `hook-writer`**, de
+  charlie947/social-media-skills (MIT): abrir com o elemento mais forte do
+  material, abrir uma lacuna que a fala fecha, nunca prometer o que a fala não
+  diz. Saudação, isca vazia e travessão voltam para reparo, e o texto da
+  narração passa pela mesma ancoragem da manchete.
+- **Onde a voz entra:** no gancho, o primeiro trecho é adiantado e a voz fala
+  sobre os segundos de vídeo antes da fala, com a pessoa ainda em quadro; com
+  corte de cena no caminho, vai por cima do começo. O som original fica em 15%
+  enquanto a voz fala. O encaixe fica gravado em `desenho.narracao`, para
+  comparar Reel com voz e sem voz.
+- **Sem as variáveis `ELEVENLABS_API_KEY` e `ELEVENLABS_VOICE_ID`, nada muda**:
+  a tarefa nem oferece a voz. Falha do ElevenLabs não segura o Reel: ele sai sem
+  narração, com o motivo em `desenho.narracao_falhou`.

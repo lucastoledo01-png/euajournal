@@ -374,12 +374,15 @@ export function depsDoDiretor(client: SupabaseClient): DepsDoDiretor {
     async pecasDoInstagram(projeto, data, ids) {
       const { data: linhas, error } = await client
         .from("social_posts")
-        .select("status")
+        .select("status, error_message")
         .eq("project_id", projeto.id)
         .eq("edition_date", data)
         .eq("platform", "instagram");
       if (error) throw new Error(`os posts do dia não puderam ser lidos: ${error.message}`);
-      const posts = (linhas ?? []).filter((l) => !["cancelled", "failed"].includes(String(l.status))).length;
+      // O post cancelado vira rascunho com "CANCELADO" no motivo (a tabela não tem status de cancelado): não conta.
+      const posts = (linhas ?? []).filter(
+        (l) => !["cancelled", "failed"].includes(String(l.status)) && !String(l.error_message ?? "").startsWith("CANCELADO"),
+      ).length;
       const comOWorker = (await Promise.all(ids.map((id) => reels.porId(id)))).filter((r) => r && (r.estado === "escolhida" || r.estado === "renderizando")).length;
       return posts + comOWorker;
     },

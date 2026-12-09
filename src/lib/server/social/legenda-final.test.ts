@@ -138,11 +138,11 @@ describe("hashtag só com o projeto pedindo", () => {
     expect(t.endsWith("\n\n#EconomiaEUA #Fed\n\nSiga @eua.journal\nFoto: Daniel Torok")).toBe(true);
   });
 
-  it("a chave do projeto: só true liga", () => {
+  it("a chave do projeto: ligada por padrão desde 09/12/2026, só false desliga", () => {
     expect(hashtagsLigadasNoProjeto({ instagram: { hashtags: true } })).toBe(true);
-    expect(hashtagsLigadasNoProjeto({ instagram: { hashtags: "sim" } })).toBe(false);
-    expect(hashtagsLigadasNoProjeto({})).toBe(false);
-    expect(hashtagsLigadasNoProjeto(null)).toBe(false);
+    expect(hashtagsLigadasNoProjeto({})).toBe(true);
+    expect(hashtagsLigadasNoProjeto(null)).toBe(true);
+    expect(hashtagsLigadasNoProjeto({ instagram: { hashtags: false } })).toBe(false);
   });
 });
 

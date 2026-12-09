@@ -3517,3 +3517,14 @@ Pausa de respiração fica. As legendas vão para o tempo novo, e o número de
 cortes fica em `desenho.pausas_cortadas`. Não vale no narrado, onde a fala
 original não entra. No mesmo dia, o som original sob a voz caiu para 8% no
 gancho e 3% no narrado: a narração em inglês a 15% disputava com a nossa.
+
+## As hashtags voltam por padrão, também no Reel de vídeo (09/12/2026)
+
+Decisão do dono: "por padrão vamos resgatar as hashtags". `settings.instagram.hashtags`
+ausente passa a valer ligado; só `false` desliga. Isto desfaz o padrão de
+06/10/2026 ("A hashtag, por padrão", na legenda do método do Not Journal).
+A regra continua a de 14/10/2026: de 3 a 5, só as que o assunto sustenta,
+sem completar o máximo com hashtag inventada. O Reel de vídeo de terceiros,
+que saía sem nenhuma, passa pela mesma regra (`hashtagsDoReel`, sobre a
+manchete, a legenda e a etiqueta). No mesmo dia, "vaga" sozinha deixou de
+gerar #MercadoDeTrabalho: casava "vaga no Senado".

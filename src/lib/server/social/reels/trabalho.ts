@@ -1,4 +1,6 @@
 import { semPausasLongas } from "./pausas";
+import { hashtagsLigadasNoProjeto } from "@/lib/server/social/legenda-final";
+import { hashtagsDaPauta } from "@/lib/server/social/legenda";
 import { execFileSync } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { disfarcarPalavrasPesadas } from "@/lib/server/social/palavras-pesadas";
@@ -326,6 +328,7 @@ export async function renderizarCandidato(c: CandidatoDeReel, deps: DepsDoTrabal
       },
       manchete: t.manchete,
       legenda: t.legenda,
+      ...(hashtagsLigadasNoProjeto(projeto.settings) ? { hashtags: hashtagsDoReel(t) } : {}),
       molde: t.molde,
       desenho: {
         rotulo: t.rotulo,
@@ -449,4 +452,14 @@ export async function giroDosReels(deps: DepsDoTrabalho): Promise<{ preparados: 
     }
   }
   return saida;
+}
+
+/*
+ * As hashtags do Reel de vídeo (09/12/2026). O dono perguntou por elas: o
+ * carrossel saía com 3 a 5 e o Reel de vídeo com nenhuma, porque a legenda
+ * dele não passava pela regra. É a mesma regra do carrossel, sobre o que o
+ * Reel diz: a manchete, a legenda e a etiqueta.
+ */
+export function hashtagsDoReel(t: { manchete: string; legenda: string; categoria: string }): string[] {
+  return hashtagsDaPauta({ titulo: t.manchete, resumo: t.legenda, categoria: t.categoria.toLowerCase(), keyword: "" });
 }

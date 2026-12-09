@@ -28,3 +28,18 @@ describe("pausas longas", () => {
     expect(semPausasLongas(trechos, undefined, null).trechos).toBe(trechos);
   });
 });
+
+import { hashtagsDoReel } from "./trabalho";
+
+describe("hashtags do Reel de vídeo", () => {
+  it("vaga no Senado não é mercado de trabalho", () => {
+    const tags = hashtagsDoReel({
+      manchete: "AOC vai disputar o Senado em 2028 e não a Casa Branca",
+      legenda: "Alexandria Ocasio-Cortez vai disputar uma vaga no Senado.",
+      categoria: "POLÍTICA",
+    });
+    expect(tags).not.toContain("#MercadoDeTrabalho");
+    expect(tags.length).toBeGreaterThanOrEqual(3);
+    expect(tags.length).toBeLessThanOrEqual(5);
+  });
+});

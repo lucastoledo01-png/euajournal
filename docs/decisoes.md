@@ -3496,3 +3496,14 @@ abre.
   tempo; sem ela, cai no whisper. Crédito na legenda do post: "Vídeo: Reuters".
 - A Bloomberg pede verificação de robô no primeiro acesso: quem produz o dia
   resolve uma vez no Chrome do coletor.
+
+## O Reel de vídeo abre na pessoa, centralizada (09/12/2026)
+
+Aprovado pelo dono no Reel do Musk (vídeo da Reuters, com o gancho da voz):
+"enquadramento sempre centralizado". O rosto de quem fala fica no centro do
+corte em todas as cenas, o primeiro quadro mostra a pessoa, e os trechos saem
+só das cenas em que ela aparece. Quem decide é o Claude na `escrever_reel`,
+olhando a folha de quadros: o corte proposto é medido pelo movimento e não
+sabe onde está o rosto. Entrevista horizontal vai quase sempre no quadrado. A
+voz lê nome famoso em inglês na grafia original ("Elon Musk"); grafia
+adaptada só para nome raro, e só depois de ouvida.

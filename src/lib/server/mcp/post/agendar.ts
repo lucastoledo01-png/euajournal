@@ -245,8 +245,12 @@ export async function montarPost(
   const pronto = await postPronto(projeto, pedido.storyId, pedido.data, deps);
   if (!pronto.ok) return pronto;
   let credito = linhaDeCredito([visualDoMaterial(pronto.material).asset]);
-  // Imagem estática não sai mais (10/11/2026): o pedido "estatico" e o sem formato viram Reel de foto.
-  let formato: FormatoDaPeca = pedido.formato === "carrossel" ? "carrossel" : "reel";
+  /*
+   * O post de notícia é publicado como carrossel, slides separados (09/12/2026,
+   * dono: "não um vídeo de reels com os slides"). "reel" no plano é lido como
+   * carrossel; o Reel de foto só sai quando o carrossel não fecha.
+   */
+  let formato = "carrossel" as FormatoDaPeca;
   let nota: string | undefined;
   let png: Buffer | undefined;
   let telas: Buffer[] | undefined;
@@ -260,7 +264,7 @@ export async function montarPost(
       telas = artes.slice(1).map((a) => a.jpeg);
       credito = linhaDeCredito([visualDoMaterial(pronto.material).asset, ...c.fotos]);
     } else {
-      nota = formato === "reel" ? `sem slides para o Reel (${c.error}); vai como Reel de foto` : `o carrossel não fecha (${c.error}); vai como Reel de foto`;
+      nota = `o carrossel não fecha (${c.error}); vai como Reel de foto`;
       formato = "reel";
     }
   }
@@ -313,8 +317,8 @@ export async function agendarPost(
 
   const capa = capaDo(pronto);
   const chave = chaveDeIdempotencia(dataDaVaga, pedido.storyId);
-  // Imagem estática não sai mais (10/11/2026): o pedido "estatico" e o sem formato viram Reel de foto.
-  let formato: FormatoDaPeca = pedido.formato === "carrossel" ? "carrossel" : "reel";
+  // Ver `montarPost`: o post de notícia é sempre carrossel de slides separados (09/12/2026).
+  let formato = "carrossel" as FormatoDaPeca;
   let artefatos: ArtefatoDeSlide[] = [];
   let quadro: Buffer | undefined;
   let registroDoReel: RegistroDoReelDeFoto | undefined;

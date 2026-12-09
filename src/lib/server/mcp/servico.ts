@@ -170,7 +170,7 @@ async function pedidoDeMontagem(args: Record<string, unknown>, acesso: AcessoDoM
   if (args.formato === "reel" || args.formato === "estatico" || args.formato === "carrossel") formato = args.formato;
   else {
     const plano = await planosSupabase(client).doDia(acesso.projeto.id, base.data);
-    formato = postsDoPlano(plano.itens).includes(base.storyId) ? formatoDoPost(plano.itens, base.storyId) : "reel";
+    formato = postsDoPlano(plano.itens).includes(base.storyId) ? formatoDoPost(plano.itens, base.storyId) : "carrossel";
   }
   return { ...base, formato, ...(foco && (foco.x !== undefined || foco.y !== undefined) ? { foco } : {}) };
 }
@@ -186,7 +186,7 @@ export async function montar(acesso: AcessoDoMcp, args: Record<string, unknown>,
     manchete: r.manchete,
     legenda: r.legenda,
     ...(r.formato === "reel"
-      ? { nota: `${r.nota ? `${r.nota}. ` : ""}Reel de foto: a imagem é o primeiro quadro do vídeo de 10 s (zoom lento e trilha). Rosto cortado? Agende com foco {x, y} onde está o rosto.` }
+      ? { nota: `${r.nota ? `${r.nota}. ` : ""}O carrossel não fechou e saiu como Reel de foto: a imagem é o primeiro quadro do vídeo de 10 s, sem música. Rosto cortado? Agende com foco {x, y} onde está o rosto.` }
       : r.nota
         ? { nota: r.nota }
         : {}),

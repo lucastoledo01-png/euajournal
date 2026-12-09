@@ -107,9 +107,8 @@ describe("o complemento do dia", () => {
     expect(m).toContain("s3 já saiu no Instagram");
     expect(m).toContain("falta o formato do post s3");
     expect(m).toContain("falta a busca da foto de contexto de s1");
-    // 09/12/2026: o complemento é quase todo Reel; com 2 peças não cabe carrossel.
-    const comCarrossel = conferirComplemento({ ...bom, formatos: { s1: "carrossel" } }, material).join(" | ");
-    expect(comCarrossel).toContain("o teto é 0");
+    // 09/12/2026: o teto de carrossel caiu no mesmo dia; todo post de notícia sai em carrossel.
+    expect(conferirComplemento({ ...bom, formatos: { s1: "carrossel" } }, material)).toEqual([]);
   });
 
   it("os posts entram como extras, com formato e cena, e o dia volta ao preparo", async () => {

@@ -394,7 +394,8 @@ export function conferirPlano(itens: ItensDoPlano, material: MaterialDoPlano): s
 
   const formatos = itens.formatos ?? {};
   for (const id of Object.keys(formatos)) if (!itens.posts.includes(id)) motivos.push(`formatos: ${id} não está em posts`);
-  motivos.push(...motivosDeFormato(itens.posts, formatos, tetoDeCarrosseis(itens.posts.length + itens.reels.length)));
+  // O teto de 20% caiu no mesmo dia (09/12/2026): todo post de notícia sai em carrossel de slides.
+  motivos.push(...motivosDeFormato(itens.posts, formatos));
   // O vídeo que o plano recusou com motivo (velho, repetido) não conta para o mínimo do dia.
   const videosRecusados = (itens.porque?.reels ?? "").trim().length >= 15;
   const minimoDoDia = minimoDoInstagram(material, videosRecusados ? itens.reels.length : material.reels.length);
@@ -423,8 +424,8 @@ const SYSTEM = [
   REGRA_DO_ASSUNTO_ANTIGO,
   "Prefira NARRATIVAS: a história que está andando e rende capítulo (personagem conhecido, conflito, virada, número que surpreende, decisão com consequência), e não o comunicado frio ou a matéria de serviço. Pauta fria só completa o dia.",
   "Newsletter: as pautas mais fortes do dia, a mais forte primeiro. Matérias do portal: pautas com material para um texto completo e que alguém procuraria no Google. Posts: as mais quentes e visuais, com gente ou marca conhecida no centro. Reels sugeridos (vídeos de terceiros): só vídeo que conte uma notícia, sem humor.",
-  "O INSTAGRAM É 80% REEL E 20% CARROSSEL (09/12/2026, decisão do dono): o crescimento do perfil vem do Reel. O dia leva todas as peças da cadência: os posts de notícia em `posts` e os Reels de vídeo de terceiros em `reels`. Reel de vídeo e post em \"reel\" contam juntos como Reel.",
-  "Formato de cada post, em `formatos`: \"reel\" é o PADRÃO, a notícia em slides (capa com o protagonista em close, de 1 a 4 passos com foto cada e o fechamento) montada como vídeo, sem música. \"carrossel\" só para a pauta que rende guia, comparação, checklist ou lista que dá vontade de salvar, e no máximo 20% das peças do dia (1 em 5). A pauta de pouco material vira o Reel curto (capa, um passo e o fechamento). \"estatico\" é recusado.",
+  "O INSTAGRAM É CARROSSEL E REEL DE VÍDEO (09/12/2026): o dia leva todas as peças da cadência, os posts de notícia em `posts` (todos em carrossel de slides) e os Reels de vídeo de terceiros em `reels`, pelo menos 3 quando houver vídeo que sirva.",
+  "Formato de cada post, em `formatos`: \"carrossel\", a notícia em slides (capa com o protagonista em close, de 1 a 4 passos com foto cada e o fechamento da newsletter), publicada como carrossel. A pauta de pouco material vira o carrossel curto. Não existe vídeo montado com os slides.",
   "SÓ O QUE ESTÁ QUENTE AGORA, de hoje ou de ontem: notícia que requenta fato de dias atrás (mesmo publicada hoje por outro veículo) não entra, vídeo publicado antes de ontem não entra, e nada que já saiu no perfil volta, nem como pauta nem como vídeo. Desdobramento só com fato NOVO de hoje. Sem vídeo novo que sirva, deixe `reels` vazio: não complete com vídeo velho.",
   "VÍDEO DA PAUTA (04/12/2026): o vídeo marcado VÍDEO DA PAUTA é o vídeo cru de um canal da lista (Bloomberg, Reuters, AP, AFP, a Casa Branca, o C-SPAN) sobre uma pauta da lista; prefira-o a qualquer outro. BLOOMBERG E REUTERS na frente (09/12/2026, pedido do dono): entre vídeos de valor parecido, escolha o deles. O marcado REEL EDITADO POR VEÍCULO chega com o logotipo e a legenda do veículo gravados: só entra quando não houver vídeo de canal que sirva.",
   "VÍDEO PRIMEIRO: os Reels de vídeo (a fala da pessoa, legendada em português) são o formato que mais rende. Havendo vídeo sugerido que conte notícia, ponha em `reels` de 3 a 6 por dia, os mais quentes primeiro (CEO, presidente, autoridade falando do assunto do dia). Se nenhum sugerido serve (velho, já saiu no perfil, não conta notícia), leve menos ou nenhum e diga por quê em `porque.reels`.",

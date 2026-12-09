@@ -34,11 +34,13 @@ export async function baixarVideo(
   } else if (/^https:\/\/[^?#]+\.(m3u8|mp4)(\?|#|$)/i.test(url)) {
     /*
      * O vídeo do site da Reuters e da Bloomberg (09/12/2026): o coletor manda
-     * o endereço do HLS ou do MP4, e o ffmpeg baixa direto, sem yt-dlp.
+     * o endereço do HLS ou do MP4, e o ffmpeg baixa direto, sem yt-dlp. Sem
+     * "-map": a escolha padrão do ffmpeg é a variante de maior resolução; com
+     * "-map 0:v:0" ele pegava a primeira da lista, 320x180 na Reuters.
      */
     execFileSync(
       "ffmpeg",
-      ["-v", "error", "-y", "-i", url, "-t", String((opcoes.segundos ?? 60) + 5), "-map", "0:v:0", "-map", "0:a:0?", "-c", "copy", bruto],
+      ["-v", "error", "-y", "-i", url, "-t", String((opcoes.segundos ?? 60) + 5), "-sn", "-c", "copy", bruto],
       { stdio: "pipe", timeout: 300_000 },
     );
   } else if (origem.fonte === "instagram" && origem.urlVideo) {

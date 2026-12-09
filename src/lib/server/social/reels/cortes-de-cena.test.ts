@@ -33,3 +33,13 @@ describe.skipIf(!temFfmpeg())("cortesDeCena", () => {
     }
   });
 });
+
+import { tetoDeBitrate } from "./baixar";
+
+describe("tetoDeBitrate", () => {
+  it("vídeo curto fica com 4 Mbps, o de 240 s cabe em 45 MB", () => {
+    expect(tetoDeBitrate(56)).toEqual(["-maxrate", "4000k", "-bufsize", "8000k"]);
+    const [, kbps] = tetoDeBitrate(240);
+    expect(((parseInt(kbps) + 160) * 240) / 8 / 1000).toBeLessThanOrEqual(45);
+  });
+});

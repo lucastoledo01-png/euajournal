@@ -3440,3 +3440,14 @@ carrossel completa o dia; vídeo velho ou repetido nunca entra para cumprir a
 conta. A busca passou a guardar até 50 vídeos por rodada
 (`settings.reels.maximo_por_rodada`); a semana anterior teve de 4 a 40 vídeos
 achados por dia, então nos dias fracos o carrossel ainda vai completar.
+
+## Nunca de madrugada, salvo o dono forçar (09/12/2026)
+
+Regra do dono: de madrugada há pouca gente online. A liberação da fila, porta
+de todo post, empurra o horário que cai entre 22:30 e 06:15 de Brasília para as
+06:15 da manhã seguinte, e a régua dos 45 minutos roda de novo a partir dali
+(`foraDaMadrugada`, em `social/espacamento.ts`). Exceção: o dono pede no chat
+que o post entre agora ou de madrugada, e o Claude chama
+`publicar_de_madrugada`, que grava `content_json.publicar_de_madrugada` no post
+(o campo sobrevive à refação, ao contrário do resumo da fila). Post já agendado
+com a marca sai no próximo giro do worker.

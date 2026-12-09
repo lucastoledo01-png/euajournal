@@ -208,3 +208,51 @@ export async function agendar(acesso: AcessoDoMcp, args: Record<string, unknown>
     ...(quadro ? { imagens: [{ mime: "image/jpeg", base64: quadro.toString("base64") }] } : {}),
   };
 }
+
+
+/**
+ * O dono forçou no chat que o post entre agora ou de madrugada (09/12/2026).
+ * Sem isso, a liberação empurra o que cai entre 22:30 e 06:15 para a manhã.
+ * Post ainda não liberado: a liberação respeita a marca depois da aprovação.
+ * Post já agendado: sai no próximo giro do worker.
+ */
+export async function publicarDeMadrugada(
+  acesso: AcessoDoMcp,
+  args: { aprovacao_id?: unknown },
+  client: SupabaseClient = getSupabaseAdminClient(),
+): Promise<Resposta> {
+  const id = typeof args.aprovacao_id === "string" ? args.aprovacao_id.trim() : "";
+  if (!id) return recusa(400, "informe aprovacao_id (de ver_fila)");
+  const projeto = comoProjetoDaFila(acesso.projeto);
+  const a = await depsDaFila(client, projeto).store.porId(id);
+  if (!a || a.projectId !== acesso.projeto.id) return recusa(404, "a peça não está na fila deste projeto");
+  if (a.ramo !== "post") return recusa(422, "só post do Instagram tem horário de madrugada");
+  const { data: post, error } = await client
+    .from("social_posts")
+    .select("id, status, scheduled_at, content_json")
+    .eq("id", a.pecaId)
+    .eq("project_id", acesso.projeto.id)
+    .maybeSingle();
+  if (error || !post) return recusa(404, `o post não foi lido: ${error?.message ?? "não existe"}`);
+  if (post.status === "published") return recusa(409, "o post já foi publicado");
+  const agora = new Date();
+  const jaLiberado = Boolean(a.liberadoEm) && post.status === "scheduled";
+  const { error: erro } = await client
+    .from("social_posts")
+    .update({
+      content_json: { ...((post.content_json ?? {}) as Record<string, unknown>), publicar_de_madrugada: true },
+      ...(jaLiberado ? { scheduled_at: agora.toISOString() } : {}),
+      updated_at: agora.toISOString(),
+    })
+    .eq("id", post.id)
+    .eq("project_id", acesso.projeto.id)
+    .neq("status", "published");
+  if (erro) return recusa(500, `a marca não foi gravada: ${erro.message}`);
+  return {
+    ok: true,
+    aprovacao_id: id,
+    situacao: jaLiberado
+      ? "o post já estava agendado e sai no próximo giro do worker, mesmo de madrugada"
+      : "marcado: depois que o dono aprovar no painel, o post sai no horário dele mesmo de madrugada, sem ir para a manhã",
+  };
+}

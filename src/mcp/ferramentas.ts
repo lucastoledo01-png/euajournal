@@ -39,6 +39,7 @@ export const NOMES_DAS_FERRAMENTAS = [
   "ver_imagem",
   "imagens_da_pagina",
   "trocar_imagem",
+  "publicar_de_madrugada",
 ] as const;
 
 export type NomeDaFerramenta = (typeof NOMES_DAS_FERRAMENTAS)[number];
@@ -518,6 +519,18 @@ export function criarServidorMcp(backend: Backend, versao = "0.4.0"): McpServer 
       },
     },
     (args) => chamar("trocar_imagem", args as Record<string, unknown>),
+  );
+
+  servidor.registerTool(
+    "publicar_de_madrugada",
+    {
+      title: "Liberar um post para sair agora ou de madrugada",
+      description:
+        "Post nenhum sai entre 22:30 e 06:15: a plataforma empurra para as 06:15 da manhã seguinte. Use SÓ quando o dono pedir no chat, com todas as letras, que o post entre agora ou de madrugada. " +
+        "Já agendado, sai no próximo giro do worker; ainda na fila, sai no horário dele depois da aprovação do dono.",
+      inputSchema: { aprovacao_id: z.string().min(1).describe("O id da peça, como ver_fila devolve.") },
+    },
+    (args) => chamar("publicar_de_madrugada", args as Record<string, unknown>),
   );
 
   return servidor;

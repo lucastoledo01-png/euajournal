@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { getImageProps } from "next/image";
-import { logoDoSite, MARCA } from "@/lib/marca";
+import { ehNatalNoPortal, LOGO_DE_NATAL, logoDoPortal, logoDoSite, MARCA } from "@/lib/marca";
 import { EDITORIAS, hrefDaEditoria } from "@/lib/editorias";
 import { NewsletterSignup } from "@/components/NewsletterSignup";
 import { PortalMenuMovel } from "@/components/PortalMenuMovel";
@@ -85,9 +85,9 @@ export function dataDeHoje(agora: Date = new Date()): { longa: string; curta: st
  */
 const LARGURA_DO_LOGO = "180px";
 
-function propsDoLogo(escuro: boolean, carregamento: "eager" | "lazy") {
+function propsDoLogo(escuro: boolean, carregamento: "eager" | "lazy", normal = false) {
   return getImageProps({
-    src: logoDoSite(escuro),
+    src: normal ? logoDoSite(escuro) : logoDoPortal(escuro),
     alt: MARCA.nome,
     width: 800,
     height: 143,
@@ -96,16 +96,38 @@ function propsDoLogo(escuro: boolean, carregamento: "eager" | "lazy") {
   }).props;
 }
 
+/**
+ * Página guardada em cache antes do dia 26 (a matéria fica 5 minutos, a página
+ * estática até o próximo deploy) ainda traz o logotipo de Natal no HTML. Estes
+ * atributos guardam o de sempre, e `TrocaDoLogoDeNatal` o põe no lugar no
+ * navegador quando a data já passou.
+ */
+function atributosDoLogoNormal(escuro: boolean): Record<string, string> {
+  if (!ehNatalNoPortal()) return {};
+  const n = propsDoLogo(escuro, "lazy", true);
+  return { "data-logo-normal-srcset": n.srcSet ?? "", "data-logo-normal-src": String(n.src) };
+}
+
 function LogoDoTopo() {
   const { srcSet: claro } = propsDoLogo(false, "eager");
   const escuro = propsDoLogo(true, "eager");
   return (
     <picture>
-      <source media="(min-width: 768px)" srcSet={claro} sizes={LARGURA_DO_LOGO} />
+      <source media="(min-width: 768px)" srcSet={claro} sizes={LARGURA_DO_LOGO} {...atributosDoLogoNormal(false)} />
       {/* eslint-disable-next-line @next/next/no-img-element, jsx-a11y/alt-text */}
-      <img {...escuro} className="h-7 w-auto md:h-8" />
+      <img {...escuro} {...atributosDoLogoNormal(true)} className="h-7 w-auto md:h-8" />
     </picture>
   );
+}
+
+/** Troca o logotipo de Natal pelo de sempre no navegador, se a página veio do cache e o Natal já passou. */
+function TrocaDoLogoDeNatal() {
+  if (!ehNatalNoPortal()) return null;
+  const fim = Date.parse(LOGO_DE_NATAL.ate);
+  const codigo =
+    `(function(){if(Date.now()<${fim})return;document.querySelectorAll("[data-logo-normal-srcset]").forEach(function(e){` +
+    `e.srcset=e.getAttribute("data-logo-normal-srcset");if(e.tagName==="IMG")e.src=e.getAttribute("data-logo-normal-src");});})();`;
+  return <script dangerouslySetInnerHTML={{ __html: codigo }} />;
 }
 
 export function TopoDoPortal() {
@@ -200,7 +222,7 @@ export function RodapeDoPortal() {
         <div className="col-span-2 lg:col-span-1">
           <Link href="/" aria-label={`${MARCA.nome}, página inicial`} className="inline-block">
             {/* eslint-disable-next-line @next/next/no-img-element, jsx-a11y/alt-text */}
-            <img {...propsDoLogo(true, "lazy")} className="h-8 w-auto lg:h-9" />
+            <img {...propsDoLogo(true, "lazy")} {...atributosDoLogoNormal(true)} className="h-8 w-auto lg:h-9" />
           </Link>
           <p className="mt-6 max-w-sm text-sm leading-relaxed text-[#A1A1AA]">{MARCA.descricao}</p>
           <a
@@ -298,6 +320,7 @@ export function MolduraDoPortal({ children }: { children: React.ReactNode }) {
       <TopoDoPortal />
       {children}
       <RodapeDoPortal />
+      <TrocaDoLogoDeNatal />
     </div>
   );
 }

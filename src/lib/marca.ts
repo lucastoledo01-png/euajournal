@@ -220,3 +220,25 @@ export function logoDoSite(escuro = false): string {
     return url;
   }
 }
+
+
+/*
+ * O logotipo de Natal do portal (09/12/2026, pedido do dono): o gorro no "eua"
+ * até o fim do dia 25/12 de Brasília; a partir de 26/12 volta o de sempre,
+ * sem deploy. Vale só para o topo e o rodapé do portal: e-mail e arte do feed
+ * não mudam.
+ */
+export const LOGO_DE_NATAL = {
+  ate: "2026-12-26T00:00:00-03:00",
+  claro: "/marca/eua-journal-natal-fundo-claro.png",
+  escuro: "/marca/eua-journal-natal-fundo-escuro.png",
+} as const;
+
+export function ehNatalNoPortal(agora: Date = new Date()): boolean {
+  return agora.getTime() < Date.parse(LOGO_DE_NATAL.ate);
+}
+
+/** O logotipo do portal: o de Natal dentro da janela, o de sempre fora dela. */
+export function logoDoPortal(escuro = false, agora: Date = new Date()): string {
+  return ehNatalNoPortal(agora) ? (escuro ? LOGO_DE_NATAL.escuro : LOGO_DE_NATAL.claro) : logoDoSite(escuro);
+}

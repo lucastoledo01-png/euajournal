@@ -69,6 +69,8 @@ export type ImagemDaRevisao = {
   recorte?: { largura: number; altura: number; posX: number; posY: number };
   /** Largura da miniatura, para conferir no tamanho do celular. */
   largura: number;
+  /** No Reel (09/12/2026), o segundo do vídeo de onde sai o quadro desta tela. */
+  segundo?: number;
 };
 
 export type MaterialDaRevisao = {

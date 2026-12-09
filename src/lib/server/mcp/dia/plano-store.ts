@@ -78,6 +78,16 @@ export function formatoDoPost(itens: Pick<ItensDoPlano, "formatos">, storyId: st
   return f === "carrossel" ? "carrossel" : "reel";
 }
 
+/*
+ * Desde 09/12/2026 todo post do plano é escrito como carrossel: o "reel" é o
+ * mesmo carrossel montado como vídeo (`social/reel-do-carrossel.ts`). As fotos
+ * dos slides e a escrita em passos valem para os dois formatos.
+ */
+export function postEscritoEmSlides(itens: Pick<ItensDoPlano, "formatos">, storyId: string): boolean {
+  const f = formatoDoPost(itens, storyId);
+  return f === "carrossel" || f === "reel";
+}
+
 export const PLANO_VAZIO: ItensDoPlano = { newsletter: [], artigos: [], posts: [], reels: [], porque: {}, cenas: {} };
 
 export type PlanoDoDia = {

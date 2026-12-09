@@ -110,6 +110,8 @@ export type MundoDosGanchos = {
   congelar: (entrada: EntradaDoCongelamento) => Promise<ResultadoDoCongelamento>;
   /** O congelamento das N telas do carrossel (06/10/2026). */
   congelarCarrossel?: (entrada: EntradaDoCarrossel) => Promise<ResultadoDoCarrossel>;
+  /** Só para teste: o Reel do carrossel de verdade abre o Chromium e o ffmpeg. */
+  congelarReelDoCarrossel?: typeof import("../social/reel-do-carrossel").congelarReelDoCarrossel;
   agora?: () => number;
 } & Partial<Omit<MundoDaRefacao, "client" | "projeto" | "imagem" | "agora">>;
 
@@ -607,6 +609,46 @@ export function criarGanchosDeProducao(mundo: MundoDosGanchos): GanchosDeRefazer
         gramatica,
         ...(gramatica === "recorte" ? { corpo } : {}),
       }).entradas;
+      /*
+       * O carrossel montado como Reel (09/12/2026): as mesmas telas viram o
+       * vídeo de novo, sem música, e nunca um carrossel de imagens no lugar
+       * do Reel aprovado.
+       */
+      if (cj.formato === "reel" && cj.reel_do_carrossel) {
+        const { congelarReelDoCarrossel } = await import("../social/reel-do-carrossel");
+        const { subirArquivoComMotivo } = await import("../social/instagram/armazenamento");
+        const v = await (mundo.congelarReelDoCarrossel ?? congelarReelDoCarrossel)({
+          entradas,
+          pasta: caminho,
+          subir: async (b, c, m) => {
+            const up = await subirArquivoComMotivo(b, c, m, "reels");
+            if ("erro" in up) throw new Error(up.erro);
+            return up.url;
+          },
+        });
+        if (!v.ok) return falha(v.motivo);
+        const artefato = { ...v.artefato, index: 1 };
+        const { error } = await client
+          .from("social_posts")
+          .update({
+            content_json: {
+              ...cj,
+              reel_do_carrossel: { ...((cj.reel_do_carrossel ?? {}) as Linha), ...v.registro },
+              arte: { ...arte, artefato, artefatos: [artefato], gramatica, variante: varianteDaCapa(Boolean(foto), gramatica), bolha: false, ...registroDoAprendizado },
+            },
+            asset_paths: [v.artefato.url],
+            slides_manifest: [
+              { index: 1, url: v.artefato.url, filename: v.artefato.filename, sha256: v.artefato.sha256, bytes: v.artefato.bytes, provider_child_id: null },
+            ],
+            updated_at: new Date(agora).toISOString(),
+          })
+          .eq("id", ctx.aprovacao.pecaId)
+          .eq("project_id", projeto.id)
+          .is("provider_creation_id", null)
+          .neq("status", "published");
+        if (error) return falha(`o Reel novo não foi gravado: ${error.message}`);
+        return { ok: true, resumo: { imagens: [v.artefato.url] } };
+      }
       const r = await mundo.congelarCarrossel({ slides: entradas, path: caminho });
       if (!r.ok) return falha(`o carrossel não fechou: ${r.motivo}`);
       const registro = (a: (typeof r.artefatos)[number]) => ({

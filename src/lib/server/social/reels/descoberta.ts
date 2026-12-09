@@ -4,7 +4,7 @@ import { horaLocal } from "@/lib/server/social/quente-da-tarde";
 import { videosDoPerfil, type LeituraDeVideos } from "./instagram";
 import { consultasDoYoutube, ordenarVideos, type LinhaDoRanking, type VideoOrdenado } from "./ordem";
 import type { VideoAchado } from "./tipos";
-import { lerCanais, videosDosCanais, type CanalDoYoutube, type LeituraDoCanal } from "./canais";
+import { canalDoCandidato, lerCanais, videosDosCanais, type CanalDoYoutube, type LeituraDoCanal } from "./canais";
 import { videosDoYoutube, type LeituraDoYoutube } from "./youtube";
 
 /**
@@ -54,6 +54,20 @@ function lista(v: unknown): string[] | null {
 
 function horario(v: unknown, padrao: string): string {
   return typeof v === "string" && /^([01]\d|2[0-3]):[0-5]\d$/.test(v) ? v : padrao;
+}
+
+/*
+ * Bloomberg e Reuters na frente (09/12/2026, pedido do dono): pela nota de
+ * visualização por hora, a Fox e a CNN levavam quase toda a rodada (56 de 159
+ * vídeos numa semana, contra 6 da Bloomberg e 1 da Reuters). O canal marcado
+ * `prioritario` tem vagas reservadas na rodada, até metade dela, e o resto
+ * segue a nota de sempre.
+ */
+export function escolherComPrioridade<T extends { metricas?: Record<string, unknown> | null }>(ordenados: T[], maximo: number): T[] {
+  const reserva = Math.ceil(maximo / 2);
+  const prioritarios = ordenados.filter((v) => canalDoCandidato(v.metricas)?.prioritario).slice(0, reserva);
+  const resto = ordenados.filter((v) => !prioritarios.includes(v)).slice(0, Math.max(0, maximo - prioritarios.length));
+  return [...prioritarios, ...resto];
 }
 
 /** `settings.reels` do projeto; campo ausente ou torto vale o padrão daquele campo. */
@@ -161,7 +175,7 @@ export async function rodarDescoberta(
 
   const unicos = [...new Map(achados.map((v) => [`${v.fonte}:${v.origemId}`, v])).values()];
   const { ordenados, foraDoNicho } = ordenarVideos(unicos, ranking);
-  const escolhidos = ordenados.slice(0, config.maximoPorRodada);
+  const escolhidos = escolherComPrioridade(ordenados, config.maximoPorRodada);
   desfecho.achados = unicos.length;
   desfecho.foraDoNicho = foraDoNicho.length;
   desfecho.topo = escolhidos.slice(0, 10).map((v) => ({

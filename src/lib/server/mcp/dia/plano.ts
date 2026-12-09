@@ -5,6 +5,7 @@ import { nomesDoTitulo } from "@/lib/server/editorial/termometro";
 import { FAMOSOS_PARA_O_PUBLICO_BRASILEIRO } from "@/lib/server/social/manchete-com-contexto";
 import type { CandidataPersistida } from "@/lib/server/editorial/candidatos-store";
 import type { CandidatoDeReel } from "@/lib/server/social/reels/candidatos";
+import { canalDoCandidato } from "@/lib/server/social/reels/canais";
 import type { Tarefa, TarefasStore } from "../tarefas-store";
 import { FORMATOS_DO_POST, type ItensDoPlano, type PlanoDoDia, type PlanosStore } from "./plano-store";
 
@@ -59,6 +60,8 @@ export type PautaDoPlano = {
   soBrasil?: boolean;
   /** Uma pessoa conhecida do grande público brasileiro está no fato. */
   famoso?: boolean;
+  /** Política brasileira sem dinheiro nem acordo com os EUA: fora da linha desde 09/12/2026. */
+  politicaBr?: boolean;
   /**
    * A primeira notícia com os mesmos nomes nos últimos dias (ISO), quando é de
    * antes de ontem (04/12/2026): o caso Buffett, morte de 01/12 voltando em
@@ -71,7 +74,7 @@ export type MaterialDoPlano = {
   data: string;
   volumes: { newsletter: { minimo: number; maximo: number }; artigos: number; instagram: number };
   pautas: PautaDoPlano[];
-  reels: Array<{ id: string; fonte: string; autor: string | null; titulo: string | null; nota: number; link: string | null; publicado?: string | null; pauta?: string }>;
+  reels: Array<{ id: string; fonte: string; autor: string | null; titulo: string | null; nota: number; link: string | null; publicado?: string | null; pauta?: string; prioritario?: boolean }>;
   jaUsadas: { newsletter: string[]; artigos: string[]; instagram: string[] };
   /** O que já foi ao feed nos últimos dias (manchete ou primeira linha da legenda): nem pauta nem vídeo repete. */
   noPerfil?: string[];
@@ -167,6 +170,25 @@ function semAcento(t: string): string {
 const GANCHO_DOS_EUA =
   /\b(eua|estados unidos|american[oa]s?|washington|casa branca|trump|vance|rubio|biden|obama|fed|federal reserve|wall street|nasdaq|nova york|nova iorque|miami|florida|california|texas|vale do silicio|dolar|musk|bezos|zuckerberg|tesla|spacex|nvidia|apple|google|amazon|meta|openai|microsoft)\b|us\$/;
 
+/*
+ * Sem política brasileira (09/12/2026, decisão do dono): o perfil é dos EUA e
+ * da relação Brasil e EUA. Político brasileiro, eleição, STF e Congresso
+ * pesam contra, salvo quando o fato é dinheiro ou acordo entre os dois países
+ * (tarifa, comércio, dólar, juros, investimento).
+ */
+const POLITICO_BRASILEIRO =
+  /\b(lula|bolsonaro|flavio|eduardo bolsonaro|michelle bolsonaro|moraes|stf|tse|tarcisio|caiado|nikolas|haddad|alckmin|gleisi|boulos|ciro gomes|hugo motta|alcolumbre)\b/;
+const POLITICA_INSTITUCIONAL = /\b(eleicao|eleitoral|campanha|candidat[oa]s?|pesquisa eleitoral|congresso|senado|camara dos deputados|deputad[oa]s?|senador(a|es)?|partido|planalto|impeachment|cpi)\b/;
+const ASSUNTO_DE_DINHEIRO = /\b(tarifas?|tarifaco|comercio|comercial|exporta\w*|importa\w*|dolar|cambio|juros|investimentos?|acordo comercial|petroleo|soja|cafe|carne|etanol)\b/;
+
+/** Pura: o fato é política brasileira, fora da linha desde 09/12/2026. */
+export function politicaBrasileira(titulo: string, resumo = ""): boolean {
+  const texto = semAcento(`${titulo} ${resumo.slice(0, 240)}`);
+  const doBrasil = GANCHO_DO_BRASIL.test(texto);
+  const politica = POLITICO_BRASILEIRO.test(texto) || (doBrasil && POLITICA_INSTITUCIONAL.test(texto));
+  return politica && !ASSUNTO_DE_DINHEIRO.test(texto);
+}
+
 /** Pura: se o fato liga o Brasil aos EUA, se é só do Brasil, e se tem gente conhecida no centro. */
 export function interesseDoPublico(
   titulo: string,
@@ -193,7 +215,8 @@ const SOBRENOME_FAMOSO =
  * Pura: o peso da pauta na ordem. Veículos contam até 6; o Brasil ligado aos
  * EUA vale 4, a gente conhecida 2, e o fato sem os EUA à vista perde 3.
  */
-export function pesoDaPauta(p: Pick<PautaDoPlano, "veiculos" | "brasil" | "soBrasil" | "famoso">): number {
+export function pesoDaPauta(p: Pick<PautaDoPlano, "veiculos" | "brasil" | "soBrasil" | "famoso" | "politicaBr">): number {
+  if (p.politicaBr) return Math.min(p.veiculos, 6) - 8;
   return Math.min(p.veiculos, 6) + (p.brasil ? 4 : 0) + (p.famoso ? 2 : 0) - (p.soBrasil ? 3 : 0);
 }
 
@@ -209,7 +232,7 @@ export function ordemDasPautas(a: PautaDoPlano, b: PautaDoPlano): number {
 /** Pura: as marcas da pauta na lista que o Claude lê. */
 export function marcasDaPauta(p: PautaDoPlano): string {
   const desde = p.assuntoDesde ? ` | ASSUNTO DESDE ${p.assuntoDesde.slice(8, 10)}/${p.assuntoDesde.slice(5, 7)}` : "";
-  return `${desde}${p.quente ? " | QUENTE" : ""}${p.brasil ? " | BRASIL E EUA" : ""}${p.soBrasil ? " | SÓ BRASIL" : ""}${p.famoso ? " | GENTE CONHECIDA" : ""}${p.prioritaria ? " | FONTE PRIORITÁRIA" : ""}`;
+  return `${desde}${p.quente ? " | QUENTE" : ""}${p.brasil ? " | BRASIL E EUA" : ""}${p.soBrasil ? " | SÓ BRASIL" : ""}${p.famoso ? " | GENTE CONHECIDA" : ""}${p.prioritaria ? " | FONTE PRIORITÁRIA" : ""}${p.politicaBr ? " | POLÍTICA BRASILEIRA (fora)" : ""}`;
 }
 /*
  * O feed é vídeo e carrossel (10/11/2026, decisão do dono): a imagem estática
@@ -224,17 +247,40 @@ export function marcasDaPauta(p: PautaDoPlano): string {
  */
 export const FORMATO_DO_POST_DE_NOTICIA = "carrossel" as const;
 
-/** Pura: todo post de notícia é carrossel (02/12/2026). Vale no plano e no complemento. */
-export function motivosDeFormato(posts: string[], formatos: Record<string, string>): string[] {
+/*
+ * 80% Reel, 20% carrossel (09/12/2026, decisão do dono depois da análise do
+ * perfil): o crescimento vem do Reel. O post de notícia em "reel" é o mesmo
+ * carrossel (capa, passos com foto, fechamento) montado como vídeo, SEM
+ * música (`social/reel-do-carrossel.ts`); "carrossel" fica para a pauta que
+ * rende guia, comparação ou lista para salvar. O Reel de vídeo de terceiros
+ * continua em `reels` e conta como Reel.
+ */
+export const FORMATOS_DE_NOTICIA = ["reel", "carrossel"] as const;
+export const FATIA_DE_CARROSSEL = 0.2;
+
+/** Pura: quantos carrosséis cabem em `pecas` do Instagram (posts e Reels juntos). */
+export function tetoDeCarrosseis(pecas: number): number {
+  if (pecas <= 0) return 0;
+  return Math.max(1, Math.round(pecas * FATIA_DE_CARROSSEL));
+}
+
+/** Pura: cada post de notícia sai em "reel" ou "carrossel", e o carrossel não passa do teto. Vale no plano e no complemento. */
+export function motivosDeFormato(posts: string[], formatos: Record<string, string>, tetoDeCarrossel = Number.POSITIVE_INFINITY): string[] {
   const motivos: string[] = [];
   for (const id of posts) {
     const f = formatos[id];
-    if (!f) motivos.push(`formatos: falta o formato do post ${id} ("carrossel")`);
-    else if (f !== FORMATO_DO_POST_DE_NOTICIA) {
+    if (!f) motivos.push(`formatos: falta o formato do post ${id} ("reel" ou "carrossel")`);
+    else if (!(FORMATOS_DE_NOTICIA as readonly string[]).includes(f)) {
       motivos.push(
-        `formatos: ${id} está em "${f}"; todo post de notícia sai em "carrossel" (o carrossel curto, capa, um passo e o fechamento, serve à pauta de pouco material). O Reel é só de vídeo de verdade, em \`reels\``,
+        `formatos: ${id} está em "${f}"; o post de notícia sai em "reel" (o carrossel montado como vídeo, sem música, o padrão) ou em "carrossel" (só guia, comparação ou lista para salvar)`,
       );
     }
+  }
+  const carrosseis = posts.filter((id) => formatos[id] === "carrossel").length;
+  if (carrosseis > tetoDeCarrossel) {
+    motivos.push(
+      `formatos: ${carrosseis} carrossel(éis), o teto é ${tetoDeCarrossel} (80% do Instagram em Reel, 20% em carrossel). Passe os outros para "reel"`,
+    );
   }
   return motivos;
 }
@@ -245,7 +291,7 @@ export function motivosDeFormato(posts: string[], formatos: Record<string, strin
  * leva até 2 deles, sem passar dos vídeos que existem e deixando ao menos uma
  * vaga do Instagram para os posts.
  */
-export const REELS_DE_VIDEO_POR_DIA = 2;
+export const REELS_DE_VIDEO_POR_DIA = 3;
 
 export function minimoDeReelsDeVideo(sugeridos: number, tetoDoInstagram: number): number {
   return Math.max(0, Math.min(REELS_DE_VIDEO_POR_DIA, sugeridos, tetoDoInstagram - 1));
@@ -289,6 +335,7 @@ export function pautaDoPlano(
     ...(interesse.brasil ? { brasil: true } : {}),
     ...(interesse.soBrasil ? { soBrasil: true } : {}),
     ...(interesse.famoso ? { famoso: true } : {}),
+    ...(politicaBrasileira(c.title, c.summary ?? "") ? { politicaBr: true } : {}),
     ...(desde ? { assuntoDesde: desde } : {}),
   };
 }
@@ -347,7 +394,7 @@ export function conferirPlano(itens: ItensDoPlano, material: MaterialDoPlano): s
 
   const formatos = itens.formatos ?? {};
   for (const id of Object.keys(formatos)) if (!itens.posts.includes(id)) motivos.push(`formatos: ${id} não está em posts`);
-  motivos.push(...motivosDeFormato(itens.posts, formatos));
+  motivos.push(...motivosDeFormato(itens.posts, formatos, tetoDeCarrosseis(itens.posts.length + itens.reels.length)));
   // O vídeo que o plano recusou com motivo (velho, repetido) não conta para o mínimo do dia.
   const videosRecusados = (itens.porque?.reels ?? "").trim().length >= 15;
   const minimoDoDia = minimoDoInstagram(material, videosRecusados ? itens.reels.length : material.reels.length);
@@ -369,19 +416,19 @@ export function conferirPlano(itens: ItensDoPlano, material: MaterialDoPlano): s
 const SYSTEM = [
   "Você é o editor-chefe do eua.journal: notícias dos Estados Unidos para brasileiros que sonham em morar, trabalhar ou investir lá.",
   "Monte o plano de produção do dia a partir das pautas que a triagem aprovou e dos vídeos sugeridos para Reel.",
-  "O PERFIL É UM JORNAL DOS EUA. Notícia só do Brasil, sem os Estados Unidos no fato (STF, briga política interna, Congresso, polícia), não entra em canal nenhum, nem com gente conhecida no centro. A marca SÓ BRASIL quer dizer que o título não cita os EUA: confira no resumo. Se o fato acontece nos EUA ou envolve os EUA (Flávio nos EUA, americano no Brasil, Washington reagindo), ele serve; se não, fica de fora.",
-  "Critérios, nesta ordem: 1) BRASIL E EUA, o fato que liga o Brasil aos Estados Unidos (brasileiro nos EUA, Trump ou o governo americano falando do Brasil, Lula e Washington, dólar e mercado brasileiro reagindo aos EUA), marcado BRASIL E EUA; 2) GENTE CONHECIDA do público brasileiro no centro (Trump, Musk, Bezos, Zuckerberg, Lula, Bolsonaro), marcado GENTE CONHECIDA; 3) o que está QUENTE (mais veículos contando o mesmo fato; as marcadas QUENTE têm 3 ou mais); 4) utilidade que dá vontade de mandar para alguém (o teste de alerta na TV, a taxa das compras até US$ 50). Variedade de editorias, nada de imigração.",
+  "O PERFIL É UM JORNAL DOS EUA, e desde 09/12/2026 SEM POLÍTICA BRASILEIRA (regra do dono). Notícia só do Brasil, sem os Estados Unidos no fato, não entra. Político brasileiro, eleição, campanha, STF, TSE e Congresso também ficam fora, mesmo com os EUA na história (marca POLÍTICA BRASILEIRA): a relação Brasil e EUA entra pelo dinheiro e pelo acordo (tarifa, comércio, exportação, dólar, juros, investimento, empresa brasileira nos EUA), nunca pela disputa política. A marca SÓ BRASIL quer dizer que o título não cita os EUA: confira no resumo.",
+  "Critérios, nesta ordem: 1) BRASIL E EUA pelo bolso, o fato que liga o Brasil aos Estados Unidos sem política partidária (tarifa, exportação, dólar e mercado brasileiro reagindo aos EUA, empresa ou profissional brasileiro nos EUA), marcado BRASIL E EUA; 2) GENTE CONHECIDA do público brasileiro no centro (Trump, Musk, Bezos, Zuckerberg, Jensen Huang, Sam Altman), marcado GENTE CONHECIDA; 3) o que está QUENTE (mais veículos contando o mesmo fato; as marcadas QUENTE têm 3 ou mais); 4) utilidade para quem quer trabalhar, investir ou morar nos EUA (profissão em alta, salário, custo de vida, tecnologia, carreira). Variedade de editorias, nada de imigração.",
   "O QUE O PERFIL NÃO QUER (auditoria de 02/12/2026): notícia de empresa americana sem rosto e sem ligação com o Brasil (balanço de varejista, índice de bolsa batendo recorde, investimento de outro país nos EUA, bilheteria) e vídeo de curiosidade sem notícia (bicho, óvni, desfile) ficaram entre 100 e 300 views, contra mais de 2 mil do Brasil nos EUA. Só entram para completar o dia, nunca na frente de uma pauta marcada BRASIL E EUA ou GENTE CONHECIDA.",
   REGRA_DA_RELEVANCIA,
   REGRA_DO_ASSUNTO_ANTIGO,
   "Prefira NARRATIVAS: a história que está andando e rende capítulo (personagem conhecido, conflito, virada, número que surpreende, decisão com consequência), e não o comunicado frio ou a matéria de serviço. Pauta fria só completa o dia.",
   "Newsletter: as pautas mais fortes do dia, a mais forte primeiro. Matérias do portal: pautas com material para um texto completo e que alguém procuraria no Google. Posts: as mais quentes e visuais, com gente ou marca conhecida no centro. Reels sugeridos (vídeos de terceiros): só vídeo que conte uma notícia, sem humor.",
-  "O INSTAGRAM É CARROSSEL E VÍDEO DE VERDADE, como o Not Journal (74% carrossel, o resto vídeo, nenhum Reel de foto com música). O dia leva todas as peças da cadência: os posts de notícia em `posts` e os Reels de vídeo em `reels`.",
-  "Formato de cada post, em `formatos`: SEMPRE \"carrossel\", a notícia em slides (capa com o protagonista em close, de 1 a 4 passos com foto cada e o fechamento \"Siga @eua.journal\"). A pauta de pouco material vira o carrossel curto (capa, um passo e o fechamento). \"reel\" e \"estatico\" são recusados em `posts`: o Reel é só o vídeo de verdade, em `reels`.",
+  "O INSTAGRAM É 80% REEL E 20% CARROSSEL (09/12/2026, decisão do dono): o crescimento do perfil vem do Reel. O dia leva todas as peças da cadência: os posts de notícia em `posts` e os Reels de vídeo de terceiros em `reels`. Reel de vídeo e post em \"reel\" contam juntos como Reel.",
+  "Formato de cada post, em `formatos`: \"reel\" é o PADRÃO, a notícia em slides (capa com o protagonista em close, de 1 a 4 passos com foto cada e o fechamento) montada como vídeo, sem música. \"carrossel\" só para a pauta que rende guia, comparação, checklist ou lista que dá vontade de salvar, e no máximo 20% das peças do dia (1 em 5). A pauta de pouco material vira o Reel curto (capa, um passo e o fechamento). \"estatico\" é recusado.",
   "SÓ O QUE ESTÁ QUENTE AGORA, de hoje ou de ontem: notícia que requenta fato de dias atrás (mesmo publicada hoje por outro veículo) não entra, vídeo publicado antes de ontem não entra, e nada que já saiu no perfil volta, nem como pauta nem como vídeo. Desdobramento só com fato NOVO de hoje. Sem vídeo novo que sirva, deixe `reels` vazio: não complete com vídeo velho.",
-  "VÍDEO DA PAUTA (04/12/2026): o vídeo marcado VÍDEO DA PAUTA é o vídeo cru de um canal da lista (Reuters, AP, AFP, Bloomberg, a Casa Branca, o C-SPAN) sobre uma pauta da lista; prefira-o a qualquer outro. O Instagram fica perto de três carrosséis para um vídeo: dos posts do dia, 1 a 3 são Reels de vídeo. O marcado REEL EDITADO POR VEÍCULO chega com o logotipo e a legenda do veículo gravados: só entra quando não houver vídeo de canal que sirva.",
-  "VÍDEO PRIMEIRO: os Reels de vídeo (a fala da pessoa, legendada em português) são o formato que mais rende. Havendo vídeo sugerido que conte notícia, ponha em `reels` até 3 por dia, os mais quentes primeiro (CEO, presidente, autoridade falando do assunto do dia). Se nenhum sugerido serve (velho, já saiu no perfil, não conta notícia), leve menos ou nenhum e diga por quê em `porque.reels`.",
-  "A HISTÓRIA MAIS QUENTE DO DIA pode sair em dois formatos no Instagram: o carrossel dela em `posts` e um Reel de vídeo sobre ela em `reels` (a fala de quem está no centro da história). É variação, não repetição: cada peça conta um lado.",
+  "VÍDEO DA PAUTA (04/12/2026): o vídeo marcado VÍDEO DA PAUTA é o vídeo cru de um canal da lista (Bloomberg, Reuters, AP, AFP, a Casa Branca, o C-SPAN) sobre uma pauta da lista; prefira-o a qualquer outro. BLOOMBERG E REUTERS na frente (09/12/2026, pedido do dono): entre vídeos de valor parecido, escolha o deles. O marcado REEL EDITADO POR VEÍCULO chega com o logotipo e a legenda do veículo gravados: só entra quando não houver vídeo de canal que sirva.",
+  "VÍDEO PRIMEIRO: os Reels de vídeo (a fala da pessoa, legendada em português) são o formato que mais rende. Havendo vídeo sugerido que conte notícia, ponha em `reels` de 3 a 6 por dia, os mais quentes primeiro (CEO, presidente, autoridade falando do assunto do dia). Se nenhum sugerido serve (velho, já saiu no perfil, não conta notícia), leve menos ou nenhum e diga por quê em `porque.reels`.",
+  "A HISTÓRIA MAIS QUENTE DO DIA pode sair em dois formatos no Instagram: o post dela em `posts` e um Reel de vídeo sobre ela em `reels` (a fala de quem está no centro da história). É variação, não repetição: cada peça conta um lado.",
   "A mesma pauta pode sair em mais de um canal. O Instagram tem um teto só para posts e Reels juntos.",
   "Para cada pauta, dê em `cenas` a busca em inglês de uma foto de contexto (o lugar, o objeto ou o ambiente do assunto, sem pessoa identificável e sem texto), e em `porque` uma frase dizendo por que ela entra.",
 ].join("\n");
@@ -389,7 +436,9 @@ const SYSTEM = [
 /** Pura: a linha de um vídeo sugerido, com a data de publicação, para o Claude ver a idade. */
 export function linhaDoReel(r: MaterialDoPlano["reels"][number]): string {
   const quando = r.publicado ? ` | publicado ${r.publicado.slice(0, 16).replace("T", " ")} UTC` : "";
-  const marca = r.pauta ? ` | VÍDEO DA PAUTA ${r.pauta}` : r.fonte === "instagram" ? " | REEL EDITADO POR VEÍCULO (logo e legenda dele gravados)" : "";
+  const marca =
+    (r.pauta ? ` | VÍDEO DA PAUTA ${r.pauta}` : r.fonte === "instagram" ? " | REEL EDITADO POR VEÍCULO (logo e legenda dele gravados)" : "") +
+    (r.prioritario ? " | CANAL PRIORITÁRIO" : "");
   return `- ${r.id} | ${r.fonte} @${r.autor ?? "?"} | nota ${r.nota}${quando}${marca} | ${r.titulo ?? ""} | ${r.link ?? ""}`;
 }
 
@@ -510,7 +559,9 @@ export function reelsDoPlano(lista: CandidatoDeReel[]): MaterialDoPlano["reels"]
    * gravados, e a nossa legenda entra por cima. A ordem é estável dentro de
    * cada grupo, a da nota.
    */
-  const peso = (r: CandidatoDeReel) => (r.fonte === "instagram" ? 1 : 0);
+  // Bloomberg e Reuters na frente (09/12/2026), depois o vídeo cru, depois o Reel pronto de perfil.
+  const prioritario = (r: CandidatoDeReel) => canalDoCandidato(r.metricas)?.prioritario === true;
+  const peso = (r: CandidatoDeReel) => (prioritario(r) ? -1 : r.fonte === "instagram" ? 1 : 0);
   return [...lista]
     .sort((a, b) => peso(a) - peso(b))
     .map((r) => {
@@ -518,6 +569,7 @@ export function reelsDoPlano(lista: CandidatoDeReel[]): MaterialDoPlano["reels"]
       return {
         id: r.id, fonte: r.fonte, autor: r.autor, titulo: r.titulo, nota: r.nota, link: r.permalink, publicado: r.publicadoEm,
         ...(pauta ? { pauta } : {}),
+        ...(prioritario(r) ? { prioritario: true } : {}),
       };
     });
 }

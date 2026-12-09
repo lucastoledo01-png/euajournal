@@ -8,7 +8,7 @@ import { modeloDoClaude, PedidoAoClaude } from "../newsletter/fluxo";
 import { proximoPassoDoDia, type DepsDoDiretor } from "./diretor";
 import { conferenteQueAnota, resultadoDaEscolha, type MaterialDaFoto } from "./fotos";
 import { pacoteDaEntrega } from "./pacotes";
-import { conferirPlano, minimoDeReelsDeVideo, minimoDoInstagram, veiculosLexicos, type MaterialDoPlano } from "./plano";
+import { conferirPlano, minimoDeReelsDeVideo, minimoDoInstagram, politicaBrasileira, tetoDeCarrosseis, veiculosLexicos, type MaterialDoPlano } from "./plano";
 import { itensEditados } from "./plano-na-fila";
 import { planosEmMemoria, PLANO_VAZIO } from "./plano-store";
 import { linhasDaTriagem, preFiltrar, type Coletada } from "./triagem";
@@ -122,7 +122,7 @@ describe("o plano", () => {
     reels: ["r1"],
     porque: { p1: "quente", p2: "visual", r1: "vídeo forte" },
     cenas: { p1: { consulta: "steel factory", objeto: "fábrica" }, p2: { consulta: "white house", objeto: "Casa Branca" } },
-    formatos: { p1: "carrossel" as const, p2: "carrossel" as const },
+    formatos: { p1: "reel" as const, p2: "carrossel" as const },
   };
 
   it("passa quando respeita volume, pool, cena e porquê", () => {
@@ -132,7 +132,7 @@ describe("o plano", () => {
   it("vídeo primeiro: com vídeo sugerido, o dia leva Reel de vídeo (09/11/2026)", () => {
     expect(minimoDeReelsDeVideo(0, 5)).toBe(0);
     expect(minimoDeReelsDeVideo(1, 5)).toBe(1);
-    expect(minimoDeReelsDeVideo(6, 5)).toBe(2);
+    expect(minimoDeReelsDeVideo(6, 5)).toBe(3);
     expect(minimoDeReelsDeVideo(6, 2)).toBe(1);
     const semVideo = conferirPlano({ ...bom, reels: [] }, material);
     expect(semVideo.some((m) => m.startsWith("reels:") && m.includes("pelo menos 1"))).toBe(true);
@@ -146,7 +146,7 @@ describe("o plano", () => {
     expect(conferirPlano(motivoVazio, material).some((m) => m.startsWith("reels:"))).toBe(true);
   });
 
-  it("todo post de notícia é carrossel; o Reel é só de vídeo (02/12/2026, benchmark do Not Journal)", () => {
+  it("80% Reel e 20% carrossel: o post sai em reel ou carrossel, e o carrossel tem teto (09/12/2026)", () => {
     const tres = {
       ...bom,
       posts: ["p1", "p2", "p4"],
@@ -154,20 +154,37 @@ describe("o plano", () => {
       cenas: { ...bom.cenas, p4: { consulta: "x y", objeto: "" } },
     };
     const m = { ...material, pautas: [...material.pautas, { ...material.pautas[0], storyId: "p4", titulo: "p4" }] };
-    const semFormato = conferirPlano({ ...tres, formatos: { p1: "carrossel" } }, m);
+    const semFormato = conferirPlano({ ...tres, formatos: { p1: "reel" } }, m);
     expect(semFormato.some((x) => x.includes("falta o formato do post p2"))).toBe(true);
-    const comEstatico = conferirPlano({ ...tres, formatos: { p1: "carrossel", p2: "carrossel", p4: "estatico" } }, m);
-    expect(comEstatico.some((x) => x.includes("p4 está em \"estatico\""))).toBe(true);
-    const reelDeFoto = conferirPlano({ ...tres, formatos: { p1: "carrossel", p2: "reel", p4: "carrossel" } }, m);
-    expect(reelDeFoto.some((x) => x.includes("p2 está em \"reel\"") && x.includes("vídeo de verdade"))).toBe(true);
-    expect(conferirPlano({ ...tres, formatos: { p1: "carrossel", p2: "carrossel", p4: "carrossel" } }, m)).toEqual([]);
+    const comEstatico = conferirPlano({ ...tres, formatos: { p1: "reel", p2: "reel", p4: "estatico" } }, m);
+    expect(comEstatico.some((x) => x.includes('p4 está em "estatico"'))).toBe(true);
+    // 4 peças (3 posts e 1 Reel de vídeo): cabe 1 carrossel.
+    const doisCarrosseis = conferirPlano({ ...tres, formatos: { p1: "carrossel", p2: "carrossel", p4: "reel" } }, m);
+    expect(doisCarrosseis.some((x) => x.includes("2 carrossel(éis), o teto é 1"))).toBe(true);
+    expect(conferirPlano({ ...tres, formatos: { p1: "carrossel", p2: "reel", p4: "reel" } }, m)).toEqual([]);
+    expect(conferirPlano({ ...tres, formatos: { p1: "reel", p2: "reel", p4: "reel" } }, m)).toEqual([]);
+  });
+
+  it("o teto de carrossel é 20% das peças, nunca menos de 1", () => {
+    expect(tetoDeCarrosseis(0)).toBe(0);
+    expect(tetoDeCarrosseis(3)).toBe(1);
+    expect(tetoDeCarrosseis(5)).toBe(1);
+    expect(tetoDeCarrosseis(22)).toBe(4);
+  });
+
+  it("política brasileira pesa contra, salvo dinheiro ou acordo com os EUA (09/12/2026)", () => {
+    expect(politicaBrasileira("Flávio Bolsonaro discursa em evento conservador nos EUA")).toBe(true);
+    expect(politicaBrasileira("STF decide sobre eleição de 2026")).toBe(true);
+    expect(politicaBrasileira("Lula e Trump fecham acordo e tarifa sobre o café cai")).toBe(false);
+    expect(politicaBrasileira("Nvidia anuncia fábrica nos EUA")).toBe(false);
+    expect(politicaBrasileira("Senado dos EUA aprova orçamento")).toBe(false);
   });
 
   it("o Instagram leva o dia inteiro da cadência quando há pauta e vídeo para isso (10/11/2026)", () => {
     expect(minimoDoInstagram(material)).toBe(3);
     const curto = conferirPlano({ ...bom, posts: ["p1"] }, material);
     expect(curto.some((x) => x.includes("o Instagram leva 3 peças hoje"))).toBe(true);
-    const comMotivo = { ...bom, posts: ["p1"], formatos: { p1: "carrossel" as const }, porque: { ...bom.porque, instagram: "a outra pauta já saiu no perfil por outro veículo" } };
+    const comMotivo = { ...bom, posts: ["p1"], formatos: { p1: "reel" as const }, porque: { ...bom.porque, instagram: "a outra pauta já saiu no perfil por outro veículo" } };
     expect(conferirPlano(comMotivo, material)).toEqual([]);
   });
 

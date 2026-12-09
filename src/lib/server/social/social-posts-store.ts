@@ -121,6 +121,8 @@ export type PostParaGravar = {
   formato: FormatoDoPost | "reel";
   /** O Reel de foto: destaque, foco e chapéu, para a troca de foto e a refação refazerem o vídeo igual. */
   reelDeFoto?: Record<string, unknown>;
+  /** O carrossel montado como Reel (09/12/2026): as telas e a duração, para a refação montar o vídeo de novo. */
+  reelDoCarrossel?: Record<string, unknown>;
   /**
    * Esta capa saiu com o círculo da segunda foto?
    *
@@ -431,6 +433,7 @@ export function criarSocialPostsStore(client: SupabaseClient, fila: OpcoesDaFila
              */
             formato: p.formato,
             ...(p.reelDeFoto ? { reel_de_foto: p.reelDeFoto } : {}),
+            ...(p.reelDoCarrossel ? { reel_do_carrossel: p.reelDoCarrossel } : {}),
             copy: p.post.copy,
             /*
              * A forma do carrossel, para a fila de aprovação refazer o texto

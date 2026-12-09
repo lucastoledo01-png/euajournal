@@ -74,7 +74,8 @@ export function conferirComplemento(c: Complemento, m: MaterialDoComplemento): s
     else if (t) titulos.set(t, id);
   }
   for (const id of c.reels) if (!reels.has(id)) motivos.push(`reels: ${id} não está entre os vídeos sugeridos`);
-  motivos.push(...motivosDeFormato(c.posts, c.formatos));
+  // O complemento é quase todo Reel: carrossel só a partir de 5 peças (09/12/2026).
+  motivos.push(...motivosDeFormato(c.posts, c.formatos, Math.floor(total * 0.2)));
   for (const id of c.posts) if (!c.cenas[id]?.consulta) motivos.push(`cenas: falta a busca da foto de contexto de ${id}`);
   for (const id of [...c.posts, ...c.reels]) if (!c.porque[id]) motivos.push(`porque: falta a frase de ${id}`);
   return motivos;
@@ -95,12 +96,12 @@ export function itensComComplemento(itens: ItensDoPlano, c: Complemento): ItensD
 
 const SYSTEM = [
   "Você é o editor-chefe do eua.journal. O plano do dia já foi aprovado e produzido, e o Instagram ficou abaixo do alvo: algumas peças foram reprovadas, canceladas ou não fecharam.",
-  "Escolha MAIS pautas para completar o dia, das listadas, com os mesmos critérios do plano, nesta ordem: o Brasil ligado aos EUA (marcado BRASIL E EUA), gente conhecida do público brasileiro no centro (marcado GENTE CONHECIDA), o que está QUENTE (mais veículos contando o mesmo fato), utilidade que dá vontade de mandar para alguém. Variedade de editorias, nada de imigração.",
-  "Notícia de empresa americana sem rosto e sem ligação com o Brasil, e vídeo de curiosidade sem notícia, só entram se não houver nada marcado BRASIL E EUA ou GENTE CONHECIDA (auditoria de 02/12/2026: 100 a 300 views, contra mais de 2 mil). O perfil é um jornal dos EUA: notícia só do Brasil não entra, e a marca SÓ BRASIL pede que você confira no resumo se o fato envolve os EUA.",
+  "Escolha MAIS pautas para completar o dia, das listadas, com os mesmos critérios do plano, nesta ordem: o Brasil ligado aos EUA pelo bolso, sem política partidária (marcado BRASIL E EUA), gente conhecida do público brasileiro no centro (marcado GENTE CONHECIDA), o que está QUENTE (mais veículos contando o mesmo fato), utilidade que dá vontade de mandar para alguém. Variedade de editorias, nada de imigração.",
+  "Notícia de empresa americana sem rosto e sem ligação com o Brasil, e vídeo de curiosidade sem notícia, só entram se não houver nada marcado BRASIL E EUA ou GENTE CONHECIDA (auditoria de 02/12/2026: 100 a 300 views, contra mais de 2 mil). O perfil é um jornal dos EUA: notícia só do Brasil não entra, política brasileira (marca POLÍTICA BRASILEIRA: político, eleição, STF, Congresso) não entra desde 09/12/2026, e a marca SÓ BRASIL pede que você confira no resumo se o fato envolve os EUA.",
   "Não repita assunto que o dia já tem (a lista JÁ NO DIA): a mesma história por outra fonte não conta como pauta nova.",
   "Havendo vídeo sugerido que conte notícia, um Reel de vídeo em `reels` vale como uma das peças.",
   "Cada post escolhido vira também matéria do blog e entra na newsletter, se ainda couber: escolha pauta com material para isso.",
-  "Formato de cada post em `formatos`: SEMPRE \"carrossel\" (a pauta de pouco material vira o carrossel curto: capa, um passo e o fechamento). O Reel é só o vídeo de verdade, em `reels`. Para cada post, a busca em inglês de uma foto de contexto em `cenas` e uma frase em `porque`.",
+  "Formato de cada post em `formatos`: \"reel\", a notícia em slides montada como vídeo, sem música (o padrão desde 09/12/2026, 80% do Instagram é Reel). \"carrossel\" só para guia, comparação ou lista para salvar, e só com 5 peças ou mais no complemento (1 em 5). Para cada post, a busca em inglês de uma foto de contexto em `cenas` e uma frase em `porque`.",
   REGRA_DA_RELEVANCIA,
   REGRA_DO_ASSUNTO_ANTIGO,
   "Se nenhuma pauta da lista vale um post, devolva as listas vazias: é melhor que encher o dia.",

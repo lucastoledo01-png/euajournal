@@ -24,6 +24,8 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { url: MARCA.site, changeFrequency: "daily", priority: 1 },
     { url: `${MARCA.site}/artigos`, changeFrequency: "daily", priority: 0.8 },
     { url: `${MARCA.site}/newsletter`, changeFrequency: "monthly", priority: 0.5 },
+    { url: `${MARCA.site}/termos`, changeFrequency: "yearly", priority: 0.1 },
+    { url: `${MARCA.site}/privacidade`, changeFrequency: "yearly", priority: 0.1 },
     // As páginas de editoria (05/10/2026): fixas, uma por editoria do menu.
     ...EDITORIAS.map((e) => ({
       url: `${MARCA.site}${hrefDaEditoria(e.id)}`,

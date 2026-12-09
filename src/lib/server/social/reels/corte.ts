@@ -1,4 +1,4 @@
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 
 /**
  * O corte automático do vídeo de origem (28/10/2026).
@@ -326,17 +326,15 @@ export function folhaDeQuadros(arquivo: string, saida: string, corte: Corte | nu
  * ffmpeg (diferença entre quadros acima de 0,25).
  */
 export function cortesDeCena(arquivo: string, limiar = 0.25): number[] {
-  let saida = "";
-  try {
-    saida = execFileSync(
-      "ffmpeg",
-      ["-hide_banner", "-i", arquivo, "-vf", `select='gt(scene,${limiar})',showinfo`, "-an", "-f", "null", "-"],
-      { maxBuffer: 64 * 1024 * 1024, stdio: ["ignore", "pipe", "pipe"] },
-    ).toString();
-  } catch (e) {
-    saida = String((e as { stderr?: Buffer }).stderr ?? "");
-  }
-  return tempoDosCortes(saida);
+  // O showinfo escreve no stderr. Até 09/12/2026 só o stdout era lido quando o
+  // ffmpeg terminava bem, e todo Reel gravava zero cortes de cena: o gancho da
+  // voz entrava por cima do entrevistador e a tarefa não mostrava os cortes.
+  const r = spawnSync(
+    "ffmpeg",
+    ["-hide_banner", "-i", arquivo, "-vf", `select='gt(scene,${limiar})',showinfo`, "-an", "-f", "null", "-"],
+    { maxBuffer: 64 * 1024 * 1024, stdio: ["ignore", "pipe", "pipe"] },
+  );
+  return tempoDosCortes(`${r.stdout ?? ""}${r.stderr ?? ""}`);
 }
 
 /** Pura: os tempos `pts_time` da saída do `showinfo`, em ordem e com 2 casas. */

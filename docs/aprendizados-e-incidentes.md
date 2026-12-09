@@ -2626,3 +2626,21 @@ chamadas do yt-dlp. O yt-dlp subiu para 2026.12.06.
 **Lição.** Com a regra de 80% de Reel de vídeo, a descoberta que acha vídeo e o
 worker que não consegue baixar é um dia sem Reel que parece dia sem vídeo bom.
 Antes de um ensaio de produção, contar os candidatos `falhou` por motivo.
+
+### 09/12/2026: todo Reel gravou zero cortes de cena desde novembro
+
+**Sintoma.** No primeiro Reel com a voz (Musk, vídeo da Reuters), o gancho
+entrou por cima do entrevistador e do plano aberto da sala, e não sobre o Musk.
+
+**Causa.** `cortesDeCena` lia só o stdout do ffmpeg quando ele terminava bem, e
+o `showinfo` escreve no stderr. O stderr só era lido quando o comando falhava.
+Medido no banco: os dez últimos Reels com `preparo.cenas` tinham a lista vazia.
+Sem cortes, `encaixarVoz` adiantava o trecho sem saber que havia troca de cena
+no caminho, e a tarefa `escrever_reel` não mostrava os cortes ao Claude.
+
+**Corrigido.** `spawnSync` lendo os dois canais, e um teste que gera um vídeo
+com uma troca de cena e exige que ela seja achada.
+
+**Lição.** Função que lê a saída de outro programa se testa contra o programa,
+não só contra o texto que se imagina que ele escreve: `tempoDosCortes` tinha
+teste e passava, com um texto que nunca chegava a ela.

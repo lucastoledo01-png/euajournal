@@ -284,8 +284,12 @@ export function criarAdaptadorSupabase(
           .neq("peca_id", pecaId)
           .gte("publicar_em", new Date(agora.getTime() - 3_600_000).toISOString())
           .lte("publicar_em", new Date(base + 48 * 3_600_000).toISOString());
+        // Madrugada só quando o dono forçou no chat (09/12/2026): `content_json.publicar_de_madrugada`.
+        const { data: estePost } = await client.from("social_posts").select("content_json").eq("id", pecaId).maybeSingle();
+        const madrugadaLiberada = (estePost?.content_json as { publicar_de_madrugada?: unknown } | null)?.publicar_de_madrugada === true;
         const quando = new Date(
           horarioSemColar({
+            madrugadaLiberada,
             planejadoMs: Number.isFinite(planejado) ? planejado : null,
             agoraMs: agora.getTime(),
             ocupadosMs: (vizinhos ?? [])

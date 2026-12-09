@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { horarioSemColar } from "./espacamento";
+import { horarioSemColar, foraDaMadrugada } from "./espacamento";
 
 const t = (iso: string) => Date.parse(iso);
 const min = 60_000;
@@ -89,5 +89,32 @@ describe("horarioSemColar", () => {
       reservadosMs: [t("2026-12-08T15:00:00Z")],
     });
     expect(r).toBe(t("2026-12-08T15:45:00Z"));
+  });
+});
+
+describe("nunca de madrugada (09/12/2026)", () => {
+  const brasilia = (iso: string) => Date.parse(`${iso}-03:00`);
+  it("o horário entre 22:30 e 06:15 vai para 06:15 da manhã seguinte", () => {
+    expect(foraDaMadrugada(brasilia("2026-12-09T23:10:00"))).toBe(brasilia("2026-12-10T06:15:00"));
+    expect(foraDaMadrugada(brasilia("2026-12-10T02:00:00"))).toBe(brasilia("2026-12-10T06:15:00"));
+    expect(foraDaMadrugada(brasilia("2026-12-09T22:30:00"))).toBe(brasilia("2026-12-09T22:30:00"));
+    expect(foraDaMadrugada(brasilia("2026-12-09T06:15:00"))).toBe(brasilia("2026-12-09T06:15:00"));
+    expect(foraDaMadrugada(brasilia("2026-12-09T14:00:00"))).toBe(brasilia("2026-12-09T14:00:00"));
+  });
+  it("aprovado à 01:00 com o horário vencido, sai às 06:15, depois dos posts já marcados ali", () => {
+    const t = horarioSemColar({
+      planejadoMs: brasilia("2026-12-09T21:15:00"),
+      agoraMs: brasilia("2026-12-10T01:00:00"),
+      ocupadosMs: [brasilia("2026-12-10T06:15:00")],
+    });
+    expect(t).toBe(brasilia("2026-12-10T07:00:00"));
+  });
+  it("empurrado pelo espaçamento para depois das 22:30, vai para a manhã", () => {
+    const t = horarioSemColar({
+      planejadoMs: brasilia("2026-12-09T22:00:00"),
+      agoraMs: brasilia("2026-12-09T21:00:00"),
+      ocupadosMs: [brasilia("2026-12-09T22:00:00")],
+    });
+    expect(t).toBe(brasilia("2026-12-10T06:15:00"));
   });
 });

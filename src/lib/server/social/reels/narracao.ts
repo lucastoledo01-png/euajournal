@@ -75,10 +75,11 @@ export const TOM_PADRAO = "[animado]";
 export const VOLUME_DO_ORIGINAL_SOB_A_VOZ = 0.08;
 /*
  * No narrado o som original costuma ser outra narração, em inglês, e a 15%
- * ela disputava com a nossa voz (o dono, 09/12/2026, no Reel de cripto). Fica
- * só como ambiente, quase inaudível.
+ * ela disputava com a nossa voz (o dono, 09/12/2026, no Reel de cripto). A 3%
+ * ainda se ouvia; regra do dono no mesmo dia: sem ninguém falando para a
+ * câmera, o original sai mudo e só a nossa voz fica.
  */
-export const VOLUME_DO_ORIGINAL_NO_NARRADO = 0.03;
+export const VOLUME_DO_ORIGINAL_NO_NARRADO = 0;
 
 /** Limites em palavras de cada modo; a fala em português roda perto de 2,6 palavras por segundo. */
 export const PALAVRAS_DO_GANCHO = { minimo: 6, maximo: 22 } as const;

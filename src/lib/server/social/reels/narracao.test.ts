@@ -57,7 +57,7 @@ describe("a voz do eua.journal", () => {
 
   it("baixa o original só enquanto a voz fala no gancho, e o tempo todo no narrado", () => {
     expect(filtroDaMistura({ modo: "gancho", segundosDaVoz: 5, atraso: 0.3, temOriginal: true })).toContain("if(lt(t,5.55),0.08,1)");
-    expect(filtroDaMistura({ modo: "narrado", segundosDaVoz: 20, atraso: 0.3, temOriginal: true })).toContain("volume=0.03[orig]");
+    expect(filtroDaMistura({ modo: "narrado", segundosDaVoz: 20, atraso: 0.3, temOriginal: true })).toContain("volume=0[orig]");
     expect(filtroDaMistura({ modo: "gancho", segundosDaVoz: 5, atraso: 0.3, temOriginal: false })).not.toContain("[0:a]");
   });
 

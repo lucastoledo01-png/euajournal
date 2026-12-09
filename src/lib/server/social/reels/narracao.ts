@@ -72,7 +72,13 @@ export const MODELO_DA_VOZ = "eleven_v3";
 export const TOM_PADRAO = "[animado]";
 
 /** Volume do áudio original enquanto a voz fala: alto o bastante para dar ambiente, baixo para não disputar. */
-export const VOLUME_DO_ORIGINAL_SOB_A_VOZ = 0.15;
+export const VOLUME_DO_ORIGINAL_SOB_A_VOZ = 0.08;
+/*
+ * No narrado o som original costuma ser outra narração, em inglês, e a 15%
+ * ela disputava com a nossa voz (o dono, 09/12/2026, no Reel de cripto). Fica
+ * só como ambiente, quase inaudível.
+ */
+export const VOLUME_DO_ORIGINAL_NO_NARRADO = 0.03;
 
 /** Limites em palavras de cada modo; a fala em português roda perto de 2,6 palavras por segundo. */
 export const PALAVRAS_DO_GANCHO = { minimo: 6, maximo: 22 } as const;
@@ -190,7 +196,7 @@ export function filtroDaMistura(o: { modo: ModoDaNarracao; segundosDaVoz: number
   const ate = (o.atraso + o.segundosDaVoz + 0.25).toFixed(2);
   const original =
     o.modo === "narrado"
-      ? `[0:a]volume=${VOLUME_DO_ORIGINAL_SOB_A_VOZ}[orig]`
+      ? `[0:a]volume=${VOLUME_DO_ORIGINAL_NO_NARRADO}[orig]`
       : `[0:a]volume='if(lt(t,${ate}),${VOLUME_DO_ORIGINAL_SOB_A_VOZ},1)':eval=frame[orig]`;
   return `${original};${voz};[orig][voz]amix=inputs=2:duration=first:normalize=0[a]`;
 }

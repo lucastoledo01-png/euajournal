@@ -58,7 +58,7 @@ export type TextoDoReel = {
   /** "quadrado": o vídeo 1:1 no meio, sobre ele mesmo desfocado; "cheio" (o padrão): tela cheia. */
   enquadramento?: "cheio" | "quadrado";
   /** A voz do eua.journal (09/12/2026): o gancho antes da fala, ou o vídeo de cena narrado inteiro. */
-  narracao?: { modo: "gancho" | "narrado"; texto: string };
+  narracao?: { modo: "gancho" | "narrado"; texto: string; pronuncia?: Array<{ escrita: string; falada: string }> };
 };
 
 export type CandidatoDeReel = {

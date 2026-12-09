@@ -98,3 +98,21 @@ describe("onde a voz entra", () => {
     expect(encaixarVoz("narrado", 20, [{ inicio: 0, fim: 25 }], undefined, [])).toEqual({ como: "narrado" });
   });
 });
+
+import { legendaComAGrafia, textoFalado } from "./narracao";
+
+describe("a pronúncia dos nomes estrangeiros", () => {
+  it("troca o nome só no texto da voz, com pontuação e caixa", () => {
+    expect(textoFalado("O Fed cortou, e Powell explica.")).toBe("O Féd cortou, e Páuel explica.");
+    expect(textoFalado("Jerome Powell falou.", [{ escrita: "Jerome Powell", falada: "Djêrom Páuel" }])).toBe("Djêrom Páuel falou.");
+  });
+
+  it("não troca quando a falada muda o número de palavras", () => {
+    expect(textoFalado("Powell falou.", [{ escrita: "Powell", falada: "Pá uel" }, ...[]].slice(0, 1))).toBe("Powell falou.");
+  });
+
+  it("a legenda volta à grafia escrita", () => {
+    const p = ["O", "Féd", "cortou"].map((t, i) => ({ texto: t, inicio: i, fim: i + 1 }));
+    expect(legendaComAGrafia(p, "[animado] O Fed cortou").map((x) => x.texto)).toEqual(["O", "Fed", "cortou"]);
+  });
+});

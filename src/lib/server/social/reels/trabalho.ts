@@ -232,7 +232,7 @@ export async function renderizarCandidato(c: CandidatoDeReel, deps: DepsDoTrabal
     let vozFalhou: string | null = null;
     if (t.narracao && vozConfigurada(env)) {
       try {
-        voz = await (deps.narrar ?? narrar)(t.narracao.texto, { env });
+        voz = await (deps.narrar ?? narrar)(t.narracao.texto, { env, pronuncias: t.narracao.pronuncia });
       } catch (erro) {
         vozFalhou = erro instanceof Error ? erro.message : String(erro);
       }

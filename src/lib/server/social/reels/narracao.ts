@@ -19,6 +19,61 @@ export type ModoDaNarracao = "gancho" | "narrado";
 
 export type Palavra = { texto: string; inicio: number; fim: number };
 
+/** Como a voz deve falar um nome estrangeiro: "Powell" falado "Páuel". A legenda continua com a grafia certa. */
+export type Pronuncia = { escrita: string; falada: string };
+
+/*
+ * Nomes que a voz em português lê errado (09/12/2026: "Powell" saiu "Paulo").
+ * A grafia falada só vai para a voz; a legenda e o registro ficam com a escrita.
+ */
+export const PRONUNCIAS_PADRAO: Pronuncia[] = [
+  { escrita: "Powell", falada: "Páuel" },
+  { escrita: "Fed", falada: "Féd" },
+  { escrita: "Trump", falada: "Trâmp" },
+  { escrita: "Bessent", falada: "Béssent" },
+  { escrita: "Musk", falada: "Mâsk" },
+  { escrita: "Bezos", falada: "Bêizos" },
+  { escrita: "Nvidia", falada: "Envídia" },
+  { escrita: "Huang", falada: "Ruáng" },
+  { escrita: "Altman", falada: "Áltman" },
+  { escrita: "Rubio", falada: "Rúbio" },
+  { escrita: "Vance", falada: "Vénss" },
+  { escrita: "Wall Street", falada: "Uól Strít" },
+];
+
+const palavrasDe = (t: string) => t.split(/\s+/).filter(Boolean);
+const semPontuacao = (w: string) => w.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, "");
+
+/**
+ * Pura: o texto que vai para a voz, com cada nome trocado pela grafia falada.
+ * Só troca quando a falada tem o mesmo número de palavras da escrita, para a
+ * legenda poder voltar palavra por palavra à grafia certa.
+ */
+export function textoFalado(texto: string, pronuncias: Pronuncia[] = PRONUNCIAS_PADRAO): string {
+  let palavras = palavrasDe(texto);
+  for (const p of pronuncias) {
+    const e = palavrasDe(p.escrita);
+    const f = palavrasDe(p.falada);
+    if (!e.length || e.length !== f.length) continue;
+    const alvo = e.map((w) => w.toLowerCase());
+    for (let i = 0; i + e.length <= palavras.length; i++) {
+      const trecho = palavras.slice(i, i + e.length).map((w) => semPontuacao(w).toLowerCase());
+      if (trecho.every((w, k) => w === alvo[k])) {
+        const novas = palavras.slice(i, i + e.length).map((w, k) => w.replace(semPontuacao(w), f[k]));
+        palavras = [...palavras.slice(0, i), ...novas, ...palavras.slice(i + e.length)];
+      }
+    }
+  }
+  return palavras.join(" ");
+}
+
+/** Pura: devolve à legenda a grafia escrita, palavra por palavra, quando a contagem bate. */
+export function legendaComAGrafia(palavras: Palavra[], textoEscrito: string): Palavra[] {
+  const escritas = palavrasDe(textoEscrito.replace(/\[[^\]]*\]/g, " ")).filter((p) => /[\p{L}\p{N}]/u.test(p));
+  if (escritas.length !== palavras.length) return palavras;
+  return palavras.map((p, i) => ({ ...p, texto: escritas[i] }));
+}
+
 export type Narracao = { audio: Buffer; palavras: Palavra[]; segundos: number; modelo: string; voz: string };
 
 /** O modelo e o tom escolhidos pelo dono nas amostras de 09/12/2026 (a terceira, v3 com "[animado]"). */
@@ -152,7 +207,12 @@ export function filtroDaMistura(o: { modo: ModoDaNarracao; segundosDaVoz: number
 /** Gera a voz pelo ElevenLabs, com o tempo de cada palavra quando a API devolve. */
 export async function narrar(
   texto: string,
-  opcoes: { env?: Record<string, string | undefined>; fetcher?: typeof fetch; medirSegundos?: (audio: Buffer) => number } = {},
+  opcoes: {
+    env?: Record<string, string | undefined>;
+    fetcher?: typeof fetch;
+    medirSegundos?: (audio: Buffer) => number;
+    pronuncias?: Pronuncia[];
+  } = {},
 ): Promise<Narracao> {
   const env = opcoes.env ?? process.env;
   const chave = env.ELEVENLABS_API_KEY?.trim();
@@ -161,7 +221,7 @@ export async function narrar(
   const modelo = env.ELEVENLABS_MODEL?.trim() || MODELO_DA_VOZ;
   const fetcher = opcoes.fetcher ?? fetch;
   const corpo = JSON.stringify({
-    text: textoParaAVoz(texto, env.ELEVENLABS_TOM ?? TOM_PADRAO),
+    text: textoParaAVoz(textoFalado(texto, [...(opcoes.pronuncias ?? []), ...PRONUNCIAS_PADRAO]), env.ELEVENLABS_TOM ?? TOM_PADRAO),
     model_id: modelo,
     voice_settings: { stability: 0.5, similarity_boost: 0.8 },
   });
@@ -183,7 +243,7 @@ export async function narrar(
       const audio = Buffer.from(j.audio_base64, "base64");
       const palavras = j.alignment ? palavrasDoAlinhamento(j.alignment) : [];
       const segundos = palavras.length ? palavras[palavras.length - 1].fim : (opcoes.medirSegundos ?? segundosDoAudio)(audio);
-      return { audio, palavras: palavras.length ? palavras : palavrasPorIgual(texto, segundos), segundos, modelo, voz };
+      return { audio, palavras: palavras.length ? legendaComAGrafia(palavras, texto) : palavrasPorIgual(texto, segundos), segundos, modelo, voz };
     }
   }
   // Sem o alinhamento (modelo que não devolve tempo): a voz pura e as palavras repartidas por igual.

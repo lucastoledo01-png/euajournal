@@ -3510,9 +3510,14 @@ adaptada só para nome raro, e só depois de ouvida.
 
 ## O Reel de fala corta as pausas longas (09/12/2026)
 
-Pedido do dono: "mais objetivo, mais jump cut, mas não picado demais". Onde a
-transcrição mostra a fala parada por mais de 0,8 s, o trecho é dividido e o
-silêncio sai, com 0,25 s de folga de cada lado (`social/reels/pausas.ts`).
+Pedido do dono: "mais objetivo, mais jump cut, mas não picado demais". Onde o
+ÁUDIO mostra a fala parada por mais de 0,6 s, o trecho é dividido e o silêncio
+sai, com 0,2 s de folga de cada lado; o silêncio do começo e do fim de cada
+trecho sai também, e a folga depois da voz caiu de 0,4 para 0,15 s
+(`social/reels/pausas.ts`). A primeira versão media pela legenda, que na
+Reuters cola um bloco no outro e não mostra pausa: não cortou nada. Medido nos
+Reels do dia, a pausa de respiração fica entre 0,35 e 0,55 s e as longas
+tinham de 0,85 a 1,25 s. Som com menos de 0,3 s não conta como fala.
 Pausa de respiração fica. As legendas vão para o tempo novo, e o número de
 cortes fica em `desenho.pausas_cortadas`. Não vale no narrado, onde a fala
 original não entra. No mesmo dia, o som original sob a voz caiu para 8% no

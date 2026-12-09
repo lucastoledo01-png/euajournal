@@ -25,21 +25,12 @@ export type Pronuncia = { escrita: string; falada: string };
 /*
  * Nomes que a voz em português lê errado (09/12/2026: "Powell" saiu "Paulo").
  * A grafia falada só vai para a voz; a legenda e o registro ficam com a escrita.
+ *
+ * Só entra aqui grafia OUVIDA. A primeira tabela tinha doze nomes escritos de
+ * palpite, e "Mâsk" saiu "Mésk"; ouvido lado a lado, "Elon Musk" na grafia
+ * original foi o melhor. A voz do eleven_v3 já lê nome famoso em inglês.
  */
-export const PRONUNCIAS_PADRAO: Pronuncia[] = [
-  { escrita: "Powell", falada: "Páuel" },
-  { escrita: "Fed", falada: "Féd" },
-  { escrita: "Trump", falada: "Trâmp" },
-  { escrita: "Bessent", falada: "Béssent" },
-  { escrita: "Musk", falada: "Mâsk" },
-  { escrita: "Bezos", falada: "Bêizos" },
-  { escrita: "Nvidia", falada: "Envídia" },
-  { escrita: "Huang", falada: "Ruáng" },
-  { escrita: "Altman", falada: "Áltman" },
-  { escrita: "Rubio", falada: "Rúbio" },
-  { escrita: "Vance", falada: "Vénss" },
-  { escrita: "Wall Street", falada: "Uól Strít" },
-];
+export const PRONUNCIAS_PADRAO: Pronuncia[] = [{ escrita: "Powell", falada: "Páuel" }];
 
 const palavrasDe = (t: string) => t.split(/\s+/).filter(Boolean);
 const semPontuacao = (w: string) => w.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, "");

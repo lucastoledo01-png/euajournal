@@ -3477,3 +3477,22 @@ não traz outro. Código em `social/reels/narracao.ts`.
 - **Sem as variáveis `ELEVENLABS_API_KEY` e `ELEVENLABS_VOICE_ID`, nada muda**:
   a tarefa nem oferece a voz. Falha do ElevenLabs não segura o Reel: ele sai sem
   narração, com o motivo em `desenho.narracao_falhou`.
+
+## O vídeo vem do site da Reuters e da Bloomberg; o YouTube é reserva (09/12/2026)
+
+Decisão do dono: o coletor do computador de quem produz o dia, que já lê as
+matérias da Reuters no Chrome, passa a ler também os vídeos do site, com a
+matéria que acompanha cada um. O servidor não abre esses sites (a Reuters
+responde 401, a Bloomberg "Are you a robot?"); o Chrome com a sessão do dono
+abre.
+
+- O coletor manda `POST /api/admin/acervo-worker/videos` com a página, o
+  endereço do vídeo (HLS ou MP4), a legenda com tempo (na Reuters, o WebVTT em
+  `ajo.prod.reuters.tv/v3/caption/en_US/<id>`) e a transcrição do JSON-LD.
+- Vira candidato de Reel (`fonte = link`, `metricas.origem = site`) com nota
+  100, acima de qualquer vídeo do YouTube (que chega a 95): nas sugestões, o
+  vídeo do site vem primeiro, e o YouTube só aparece quando o site não tem.
+- O worker baixa o HLS com o ffmpeg e usa a legenda do site como fala com
+  tempo; sem ela, cai no whisper. Crédito na legenda do post: "Vídeo: Reuters".
+- A Bloomberg pede verificação de robô no primeiro acesso: quem produz o dia
+  resolve uma vez no Chrome do coletor.

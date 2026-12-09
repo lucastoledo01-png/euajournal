@@ -31,6 +31,16 @@ export async function baixarVideo(
     const local = url.replace(/^file:\/\//, "");
     if (!existsSync(local)) throw new Error(`arquivo local não existe: ${local}`);
     copyFileSync(local, bruto);
+  } else if (/^https:\/\/[^?#]+\.(m3u8|mp4)(\?|#|$)/i.test(url)) {
+    /*
+     * O vídeo do site da Reuters e da Bloomberg (09/12/2026): o coletor manda
+     * o endereço do HLS ou do MP4, e o ffmpeg baixa direto, sem yt-dlp.
+     */
+    execFileSync(
+      "ffmpeg",
+      ["-v", "error", "-y", "-i", url, "-t", String((opcoes.segundos ?? 60) + 5), "-map", "0:v:0", "-map", "0:a:0?", "-c", "copy", bruto],
+      { stdio: "pipe", timeout: 300_000 },
+    );
   } else if (origem.fonte === "instagram" && origem.urlVideo) {
     const resposta = await (opcoes.fetcher ?? fetch)(origem.urlVideo, { signal: AbortSignal.timeout(120_000) });
     if (!resposta.ok) throw new Error(`o Instagram recusou o download do vídeo (${resposta.status}); o link expira, rode a descoberta de novo`);

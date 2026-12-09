@@ -16,6 +16,7 @@ import type { CarrosselGerado } from "@/lib/server/social/gerador";
 import type { FotoDoSlide } from "../dia/fotos";
 import { subirArquivoParaStorage } from "@/lib/server/social/instagram/armazenamento";
 import { renderizarReelDeFoto, type Foco, type ReelDeFoto, type RegistroDoReelDeFoto } from "@/lib/server/social/reel-de-foto";
+import { congelarReelDoCarrossel, type RegistroDoReelDoCarrossel } from "@/lib/server/social/reel-do-carrossel";
 import { legendaDoInstagram, linhaDeCredito } from "@/lib/server/social/legenda-final";
 import { modoDoPipelineSocial, permiteEnforce } from "@/lib/server/social/modo";
 import { proximaVagaDoInstagram } from "@/lib/server/social/proxima-vaga";
@@ -57,11 +58,16 @@ export type DepsDoAgendamento = {
   congelar?: typeof congelarArtefato;
   renderizarReel?: typeof renderizarReelDeFoto;
   congelarCarrossel?: typeof congelarCarrossel;
+  congelarReelDoCarrossel?: typeof congelarReelDoCarrossel;
   subir?: (buffer: Buffer, caminho: string, mime: string) => Promise<string | null>;
   fetcher?: typeof fetch;
 };
 
-/** O formato da peça do Claude: Reel de foto (o padrão desde 30/10/2026) ou estático. */
+/**
+ * O formato da peça do Claude. Desde 09/12/2026 "reel" é o carrossel montado
+ * como vídeo, sem música (`social/reel-do-carrossel.ts`); o Reel de foto ficou
+ * só como rede, quando o carrossel não fecha.
+ */
 export type FormatoDaPeca = "reel" | "estatico" | "carrossel";
 
 /** O bucket dos Reels (`social/reels/trabalho.ts`): o MP4 passa do teto do `public_assets`. */
@@ -244,7 +250,8 @@ export async function montarPost(
   let nota: string | undefined;
   let png: Buffer | undefined;
   let telas: Buffer[] | undefined;
-  if (formato === "carrossel") {
+  // O Reel do carrossel (09/12/2026): a prévia são as mesmas telas; o vídeo é montado no agendamento.
+  if (formato === "carrossel" || formato === "reel") {
     const c = await pecasDoCarrossel(projeto, pronto, pedido, deps);
     if (c.ok) {
       const artes = await (deps.renderizar ?? renderizarCapas)(c.entradas);
@@ -253,7 +260,7 @@ export async function montarPost(
       telas = artes.slice(1).map((a) => a.jpeg);
       credito = linhaDeCredito([visualDoMaterial(pronto.material).asset, ...c.fotos]);
     } else {
-      nota = `o carrossel não fecha (${c.error}); vai como Reel de foto`;
+      nota = formato === "reel" ? `sem slides para o Reel (${c.error}); vai como Reel de foto` : `o carrossel não fecha (${c.error}); vai como Reel de foto`;
       formato = "reel";
     }
   }
@@ -312,7 +319,27 @@ export async function agendarPost(
   let quadro: Buffer | undefined;
   let registroDoReel: RegistroDoReelDeFoto | undefined;
   let carrossel: PecasDoCarrossel | undefined;
+  let carrosselDoReel: PecasDoCarrossel | undefined;
+  let reelDoCarrossel: RegistroDoReelDoCarrossel | undefined;
   let nota: string | undefined;
+  const subirReel = deps.subir ?? ((b: Buffer, c: string, m: string) => subirArquivoParaStorage(b, c, m, BUCKET_DOS_REELS));
+  if (formato === "reel") {
+    // O carrossel montado como Reel, sem música (09/12/2026); sem slides, o Reel de foto da mesma pauta.
+    const c = await pecasDoCarrossel(projeto, pronto, pedido, deps);
+    if (c.ok) {
+      const v = await (deps.congelarReelDoCarrossel ?? congelarReelDoCarrossel)({ entradas: c.entradas, pasta: `${projeto.slug}/${dataDaVaga}/${chave}`, subir: subirReel });
+      if (v.ok) {
+        carrosselDoReel = c;
+        reelDoCarrossel = v.registro;
+        artefatos = [{ ...v.artefato, index: 1 }];
+        quadro = v.quadro;
+      } else {
+        nota = `o carrossel em Reel não fechou (${v.motivo}); saiu como Reel de foto`;
+      }
+    } else {
+      nota = `sem slides para o Reel (${c.error}); saiu como Reel de foto`;
+    }
+  }
   if (formato === "carrossel") {
     const c = await pecasDoCarrossel(projeto, pronto, pedido, deps);
     const congelado = c.ok ? await (deps.congelarCarrossel ?? congelarCarrossel)({ slides: c.entradas, path: `${projeto.slug}/${dataDaVaga}/${chave}` }) : null;
@@ -325,13 +352,13 @@ export async function agendarPost(
       formato = "reel";
     }
   }
-  if (carrossel) {
+  if (carrossel || reelDoCarrossel) {
     // já congelado
   } else if (formato === "reel") {
     const r = await reelDoPost(pronto, pedido, deps, projeto);
     if (!r.ok) return r;
     const sha = sha256De(r.reel.video);
-    const subir = deps.subir ?? ((b: Buffer, c: string, m: string) => subirArquivoParaStorage(b, c, m, BUCKET_DOS_REELS));
+    const subir = subirReel;
     // O hash no nome: a versão refeita é outro arquivo, nunca o mesmo sobrescrito.
     const caminho = `${projeto.slug}/${dataDaVaga}/${chave}/reel-${sha.slice(0, 12)}.mp4`;
     const url = await subir(r.reel.video, caminho, "video/mp4");
@@ -357,7 +384,8 @@ export async function agendarPost(
   }
 
   const visual = visualDoMaterial(pronto.material);
-  const fotosQueForam = [visual.asset, ...(carrossel?.fotos ?? [])];
+  const slides = carrossel ?? carrosselDoReel;
+  const fotosQueForam = [visual.asset, ...(slides?.fotos ?? [])];
   const credito = linhaDeCredito(fotosQueForam);
   const legendaFinal = legendaDoInstagram(pronto.veredicto.legendaFinal, { hashtags: "manter", credito });
   const p = projetoDaFila(projeto, projeto.id);
@@ -369,8 +397,8 @@ export async function agendarPost(
       editionDate: dataDaVaga,
       post: {
         pauta: pronto.pauta,
-        copy: carrossel ? carrossel.copy : pronto.copy,
-        ...(carrossel ? { carrossel: carrossel.carrossel } : {}),
+        copy: slides ? slides.copy : pronto.copy,
+        ...(slides ? { carrossel: slides.carrossel } : {}),
         veredicto: pronto.veredicto,
         tentativas: pronto.veredicto.attempts,
         tokens: 0,
@@ -387,7 +415,8 @@ export async function agendarPost(
       origem: resolverOrigem(pedido.storyId, []),
       formato: carrossel ? "carousel" : formato === "reel" ? "reel" : "static",
       ...(registroDoReel ? { reelDeFoto: registroDoReel } : {}),
-      ...(carrossel ? { fotosDoCarrossel: carrossel.fotos } : {}),
+      ...(reelDoCarrossel ? { reelDoCarrossel } : {}),
+      ...(slides ? { fotosDoCarrossel: slides.fotos } : {}),
       artefatos,
       bolha: false,
       gramatica: capa.gramatica ?? "jornal",

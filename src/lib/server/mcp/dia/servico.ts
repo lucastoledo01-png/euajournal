@@ -428,6 +428,23 @@ function depsDaEntregaDaRevisao(client: SupabaseClient, acesso: AcessoDoMcp): De
   };
 }
 
+/** Um quadro do vídeo, em JPEG, no segundo pedido; null quando o ffmpeg não consegue. */
+async function quadroDoVideo(url: string, segundo: number): Promise<Buffer | null> {
+  try {
+    const { execFile } = await import("node:child_process");
+    const { promisify } = await import("node:util");
+    const ffmpeg = process.env.FFMPEG_PATH?.trim() || "ffmpeg";
+    const { stdout } = await promisify(execFile)(
+      ffmpeg,
+      ["-v", "error", "-ss", String(segundo), "-i", url, "-frames:v", "1", "-f", "image2pipe", "-vcodec", "mjpeg", "-"],
+      { encoding: "buffer", timeout: 60_000, maxBuffer: 20 * 1024 * 1024 },
+    );
+    return stdout.byteLength > 0 ? stdout : null;
+  } catch {
+    return null;
+  }
+}
+
 /**
  * As imagens do revisor recortadas como o canal mostra: `object-fit: cover`
  * com `object-position` em fração, a mesma conta do CSS (a sobra da imagem
@@ -438,9 +455,18 @@ async function imagensDaRevisao(m: MaterialDaRevisao): Promise<Imagem[]> {
   const saida: Imagem[] = [];
   for (const i of m.imagens) {
     try {
-      const r = await fetch(i.url, { signal: AbortSignal.timeout(15_000) });
-      if (!r.ok) continue;
-      const bruto = await sharp(Buffer.from(await r.arrayBuffer())).rotate().toBuffer();
+      let original: Buffer;
+      if (typeof i.segundo === "number") {
+        // O quadro do Reel (09/12/2026): o ffmpeg lê o vídeo direto da URL.
+        const quadro = await quadroDoVideo(i.url, i.segundo);
+        if (!quadro) continue;
+        original = quadro;
+      } else {
+        const r = await fetch(i.url, { signal: AbortSignal.timeout(15_000) });
+        if (!r.ok) continue;
+        original = Buffer.from(await r.arrayBuffer());
+      }
+      const bruto = await sharp(original).rotate().toBuffer();
       let img = sharp(bruto);
       if (i.recorte) {
         const meta = await sharp(bruto).metadata();

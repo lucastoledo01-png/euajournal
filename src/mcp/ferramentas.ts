@@ -65,7 +65,7 @@ const PAUTA = z.string().min(1).describe("O story_id da pauta, como `pautas_disp
 const FORMATO = z
   .enum(["reel", "estatico", "carrossel"])
   .optional()
-  .describe("carrossel: notícia em slides com foto (o padrão desde 02/12/2026); reel: Reel de foto de 10 s, só se o dono pedir. Imagem estática não sai mais: \"estatico\" vira reel. Sem informar, vale o do plano do dia, e fora do plano o carrossel.");
+  .describe("reel: a notícia em slides montada como vídeo, sem música (o padrão desde 09/12/2026); carrossel: os mesmos slides como carrossel de imagens, só para guia, comparação ou lista. Imagem estática não sai mais: \"estatico\" vira reel. Sem informar, vale o do plano do dia.")
 const FOCO = z
   .object({ x: z.number().min(0).max(1), y: z.number().min(0).max(1) })
   .optional()
@@ -85,7 +85,7 @@ export const INSTRUCOES_DO_MCP = [
   "Cada tarefa traz a instrução (system e user), o material e o esquema JSON da resposta. Siga a instrução ao pé da letra e entregue SÓ o JSON do esquema.",
   "Quando a entrega volta com motivos, a tarefa está em reparo: peça a próxima tarefa e corrija só o apontado. Não invente para tapar buraco.",
   "Na auditoria, julgue só pelo pacote factual que vem na tarefa, como se não tivesse escrito o texto; se puder, audite numa conversa separada.",
-  "POSTS EM CARROSSEL (02/12/2026, modelo Not Journal): todo post de notícia sai em carrossel, com `formatos` = \"carrossel\" para cada post do plano; a pauta de pouco material vira o carrossel curto (capa, um passo e o fechamento). O Reel é só o vídeo de verdade (a fala da pessoa, legendada), em `reels`; Reel de foto com música não sai mais. A tarefa da foto pede também as fotos dos slides em `extras`, todas diferentes da capa. CAPA: o protagonista da manchete em close, rosto e ombros ocupando a maior parte da foto, expressão forte; plano aberto e cena genérica só quando não houver close. Diga em `foco` onde está o rosto.",
+  "POSTS EM REEL (09/12/2026, decisão do dono): o Instagram é 80% Reel e 20% carrossel. Cada post de notícia tem `formatos` = \"reel\" (o padrão: a notícia em slides, capa, passos com foto e fechamento, montada como vídeo sem música) ou \"carrossel\" (só guia, comparação ou lista para salvar, no máximo 1 em cada 5 peças). A pauta de pouco material vira o Reel curto (capa, um passo e o fechamento). O Reel de vídeo de terceiros (a fala da pessoa, legendada) continua em `reels` e conta como Reel; prefira os da Bloomberg e da Reuters. A tarefa da foto pede também as fotos dos slides em `extras`, todas diferentes da capa. CAPA: o protagonista da manchete em close, rosto e ombros ocupando a maior parte da foto, expressão forte; plano aberto e cena genérica só quando não houver close. Diga em `foco` onde está o rosto.",
   "PAUTAS QUENTES: prefira o que está todo mundo contando (as marcadas QUENTE no plano) e NARRATIVAS que andam (personagem conhecido, conflito, virada, número que surpreende). Pode usar a sua busca na web do chat para conferir o que está quente agora. Comunicado frio e serviço só completam o dia.",
   "Reels de vídeo de terceiros: reels_sugeridos, produzir_reel com o id escolhido, ver_reel para a folha de quadros com o corte, proxima_tarefa com tipo escrever_reel, entregar_tarefa, e ver_reel de novo para conferir o Reel pronto. O chat não toca vídeo: a folha de quadros é a sua prévia, e o vídeo fica no painel. " +
     "Vídeo de canal de notícia (CNBC, Bloomberg, Casa Branca...) vem com a TRANSCRIÇÃO da fala com tempo: escolha em `trechos` só a fala que conta a notícia (15 a 45 s somados) e escreva em `legendas` a tradução fiel para o português, em pedaços de até 7 palavras, com o tempo do Reel montado. O crédito do canal entra sozinho na legenda do post.",
@@ -266,7 +266,7 @@ export function criarServidorMcp(backend: Backend, versao = "0.4.0"): McpServer 
     {
       title: "Montar o post",
       description:
-        "Renderiza a peça e a legenda de um post pronto, para você olhar antes de agendar. Não grava nada. No Reel de foto, a imagem é o primeiro quadro do vídeo.",
+        "Renderiza a peça e a legenda de um post pronto, para você olhar antes de agendar. Não grava nada. No Reel, as imagens são as telas que viram o vídeo.",
       inputSchema: { story_id: PAUTA, data: DATA, formato: FORMATO, foco: FOCO },
       annotations: { readOnlyHint: true },
     },
@@ -301,7 +301,7 @@ export function criarServidorMcp(backend: Backend, versao = "0.4.0"): McpServer 
     {
       title: "Agendar o post",
       description:
-        "Congela a arte (ou monta o Reel de foto), grava o post na próxima vaga livre do Instagram e o põe na fila de aprovação. Ele só vai ao ar depois de o dono aprovar no painel.",
+        "Congela a arte (ou monta o Reel com as telas, sem música), grava o post na próxima vaga livre do Instagram e o põe na fila de aprovação. Ele só vai ao ar depois de o dono aprovar no painel.",
       inputSchema: { story_id: PAUTA, data: DATA, formato: FORMATO, foco: FOCO },
     },
     ({ story_id, data, formato, foco }) => chamar("agendar_post", { story_id, data, formato, foco }),

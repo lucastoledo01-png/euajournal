@@ -32,10 +32,12 @@ export type CanalDoYoutube = {
   idioma: IdiomaDoCanal;
   /** O nome curto que vai na legenda: "Vídeo: Bloomberg". */
   credito: string;
+  /** Canal que o dono quer na frente (09/12/2026: Bloomberg e Reuters). */
+  prioritario?: boolean;
 };
 
 /** O que fica gravado em `metricas.canal` do candidato. */
-export type CanalDoCandidato = { nome: string; idioma: IdiomaDoCanal; credito: string; id: string | null };
+export type CanalDoCandidato = { nome: string; idioma: IdiomaDoCanal; credito: string; id: string | null; prioritario?: boolean };
 
 const ID_DE_CANAL = /^UC[\w-]{22}$/;
 const HANDLE = /^@?[\w.-]{3,100}$/;
@@ -59,7 +61,7 @@ export function lerCanais(bruto: unknown): { canais: CanalDoYoutube[]; avisos: s
     if (vistos.has(chave)) return;
     vistos.add(chave);
     const credito = typeof o.credito === "string" && o.credito.trim() ? o.credito.trim() : nome || handle || id || "";
-    canais.push({ id, handle, nome: nome || credito, idioma, credito });
+    canais.push({ id, handle, nome: nome || credito, idioma, credito, ...(o.prioritario === true ? { prioritario: true } : {}) });
   });
   return { canais, avisos };
 }
@@ -140,7 +142,7 @@ export async function videosDosCanais(
       }
     }
     if (!canalId) continue;
-    const q = new URLSearchParams({ part: "contentDetails", playlistId: playlistDeUploads(canalId), maxResults: String(porCanal), key: chave });
+    const q = new URLSearchParams({ part: "contentDetails", playlistId: playlistDeUploads(canalId), maxResults: String(canal.prioritario ? Math.max(porCanal, 20) : porCanal), key: chave });
     const r = await pedir<{ items?: Array<{ contentDetails?: { videoId?: string; videoPublishedAt?: string } }> }>(
       fetcher,
       `${API}/playlistItems?${q}`,
@@ -194,7 +196,9 @@ export function videoDoCanal(v: ItemDeVideo, canal: CanalDoYoutube, agoraMs: num
   const horas = Math.max(0.5, (agoraMs - Date.parse(publicado)) / 3_600_000);
   if (!Number.isFinite(horas)) return null;
   const views = Number(v.statistics?.viewCount ?? 0);
-  const doCandidato: CanalDoCandidato = { nome: canal.nome, idioma: canal.idioma, credito: canal.credito, id: canal.id };
+  const doCandidato: CanalDoCandidato = {
+    nome: canal.nome, idioma: canal.idioma, credito: canal.credito, id: canal.id, ...(canal.prioritario ? { prioritario: true } : {}),
+  };
   return {
     fonte: "youtube",
     origemId: v.id,
@@ -221,5 +225,8 @@ export function videoDoCanal(v: ItemDeVideo, canal: CanalDoYoutube, agoraMs: num
 export function canalDoCandidato(metricas: Record<string, unknown> | null | undefined): CanalDoCandidato | null {
   const c = (metricas ?? {}).canal as Partial<CanalDoCandidato> | undefined;
   if (!c || (c.idioma !== "en" && c.idioma !== "pt") || typeof c.credito !== "string") return null;
-  return { nome: String(c.nome ?? c.credito), idioma: c.idioma, credito: c.credito, id: typeof c.id === "string" ? c.id : null };
+  return {
+    nome: String(c.nome ?? c.credito), idioma: c.idioma, credito: c.credito, id: typeof c.id === "string" ? c.id : null,
+    ...(c.prioritario === true ? { prioritario: true } : {}),
+  };
 }

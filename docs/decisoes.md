@@ -3391,3 +3391,32 @@ Código em `mcp/newsletter/assunto.ts` e `mcp/newsletter/calibracao-do-assunto.t
   lida por `GET /api/campaigns` com a credencial do projeto. Só leitura:
   nunca `PUT` no Listmonk. Sem dado, o avaliador roda sem calibração.
 - A avaliação é tarefa da newsletter: espera no fim do dia, como a redação.
+
+## O Instagram é 80% Reel e 20% carrossel, sem música e sem política brasileira (09/12/2026)
+
+Decisão do dono depois de uma análise do perfil: o volume alto continua, e o
+formato muda. Stories ficam de fora por enquanto.
+
+- **"reel" é o carrossel montado como vídeo** (`social/reel-do-carrossel.ts`):
+  as mesmas telas do carrossel de notícia (capa, passos com foto, o fechamento
+  da newsletter), em 1080x1920, cada tela sobre ela mesma desfocada, zoom lento,
+  transição curta, capa e fechamento com 3 s e miolo com 5 s, faixa de áudio
+  muda. **Sem música**, por regra do dono; o Reel de foto também ficou mudo e é
+  só a rede quando o carrossel não fecha.
+- **O carrossel de imagens tem teto de 20% das peças do dia**
+  (`tetoDeCarrosseis`, no plano e no complemento), só para guia, comparação ou
+  lista. Isto substitui "Todo post de notícia é carrossel" (02/12/2026). O
+  Reel de vídeo de terceiros conta como Reel, e o piso subiu para 3 por dia.
+- **A linha `content_json.reel_do_carrossel`** guarda telas e duração; a refação
+  da arte e a troca de foto montam o vídeo de novo, nunca um carrossel de
+  imagens no lugar. O revisor de arte vê um quadro do meio de cada tela.
+- **Política brasileira fora**: `settings.linha.politica_brasileira` voltou
+  para `so_mercado`, e no motor Claude a pauta de política partidária
+  brasileira (`politicaBrasileira`) pesa contra e leva a marca POLÍTICA
+  BRASILEIRA. A relação Brasil e EUA entra por dinheiro, tarifa e acordo.
+- **Bloomberg e Reuters na frente na busca de vídeos**: canal com
+  `prioritario: true` em `settings.reels.canais_youtube` tem até metade das
+  vagas da rodada (`escolherComPrioridade`), lê 20 envios por canal em vez de 8
+  e vai à frente no plano. Medido antes: numa semana, 56 vídeos da Fox e da CNN
+  contra 6 da Bloomberg e 1 da Reuters. O vídeo vem dos canais do YouTube deles;
+  o coletor da Reuters lê texto, não vídeo.

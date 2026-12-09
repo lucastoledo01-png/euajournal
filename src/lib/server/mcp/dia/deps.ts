@@ -26,7 +26,7 @@ import { abrirPacote } from "./pacotes";
 import { textoGuardadoPeloColetor } from "../../acervo-externo/noticias-do-coletor";
 import { abrirComplemento as abrirTarefaDoComplemento, type MaterialDoComplemento } from "./complemento";
 import { abrirPlano, interesseDoPublico, ordemDasPautas, pautaDoPlano, pesoDaPauta, reelsDoPlano, veiculosLexicos, volumesDoProjeto, type MaterialDoPlano } from "./plano";
-import { artigosDoPlano, formatoDoPost, newsletterDoPlano, planosSupabase, postsDoPlano, type PlanoDoDia } from "./plano-store";
+import { artigosDoPlano, formatoDoPost, newsletterDoPlano, planosSupabase, postEscritoEmSlides, postsDoPlano, type PlanoDoDia } from "./plano-store";
 import { abrirTriagem, preFiltrar, type Coletada } from "./triagem";
 import { fontesPrioritarias, pesoDaFontePrioritaria } from "./fontes-prioritarias";
 import { rodarRadar } from "@/lib/server/newsroom/radar";
@@ -424,7 +424,7 @@ export function depsDoDiretor(client: SupabaseClient): DepsDoDiretor {
           assets: lista.map((x) => x.asset),
           ...(niveis ? { termoDoAcervo, niveis } : {}),
           // O post em carrossel pede as fotos dos slides junto com a da capa (09/11/2026).
-          ...(postsDoPlano(plano.itens).includes(c.storyId) && formatoDoPost(plano.itens, c.storyId) === "carrossel" ? { fotosDoCarrossel: 4 } : {}),
+          ...(postsDoPlano(plano.itens).includes(c.storyId) && postEscritoEmSlides(plano.itens, c.storyId) ? { fotosDoCarrossel: 4 } : {}),
         },
         tarefas,
       );
@@ -471,7 +471,7 @@ export function depsDoDiretor(client: SupabaseClient): DepsDoDiretor {
     },
     async iniciarPost(projeto, data, storyId) {
       const plano = await planos.doDia(projeto.id, data);
-      const carrossel = postsDoPlano(plano.itens).includes(storyId) && formatoDoPost(plano.itens, storyId) === "carrossel";
+      const carrossel = postsDoPlano(plano.itens).includes(storyId) && postEscritoEmSlides(plano.itens, storyId);
       const r = await iniciarPost(projeto, { storyId, data, carrossel }, post);
       return r.ok ? r.tarefa : { erro: r.error };
     },
@@ -553,9 +553,36 @@ async function pecaParaRevisar(
     const manifesto = (Array.isArray(l.slides_manifest) ? l.slides_manifest : []) as Array<{ url?: string; sha256?: string }>;
     const telas = manifesto.filter((m) => typeof m.url === "string" && m.url);
     if (!telas.length) return null;
+    const original = (l.content_json?.visual as { imageUrl?: string } | undefined)?.imageUrl;
+    /*
+     * O carrossel montado como Reel (09/12/2026): o arquivo é o vídeo, e o
+     * revisor vê um quadro do meio de cada tela, sem o fechamento fixo.
+     */
+    const doReel = l.content_json?.formato === "reel" ? (l.content_json?.reel_do_carrossel as { telas?: number } | undefined) : undefined;
+    if (doReel && typeof doReel.telas === "number" && doReel.telas > 0) {
+      const { duracoesDasTelas, TRANSICAO_S } = await import("@/lib/server/social/reel-do-carrossel");
+      const d = duracoesDasTelas(doReel.telas);
+      let inicio = 0;
+      const meios = d.map((x) => {
+        const m = inicio + x / 2;
+        inicio += x - TRANSICAO_S;
+        return Math.round(m * 10) / 10;
+      });
+      const revistos = (meios.length > 1 ? meios.slice(0, -1) : meios).slice(0, 5);
+      const video = telas[0].url!;
+      return {
+        manchete: l.title ?? "",
+        versao: telas.map((t) => t.sha256 ?? t.url).join(","),
+        imagens: [
+          { rotulo: "capa do Reel, como sai no feed", url: video, largura: 720, segundo: revistos[0] },
+          { rotulo: "capa do Reel no tamanho do celular", url: video, largura: 360, segundo: revistos[0] },
+          ...revistos.slice(1).map((s, i) => ({ rotulo: `tela ${i + 2} do Reel`, url: video, largura: 720, segundo: s })),
+          ...(original ? [{ rotulo: "foto original da capa, inteira (para medir o foco)", url: original, largura: 720 }] : []),
+        ],
+      };
+    }
     // O último slide do carrossel é a arte fixa da newsletter: não há o que revisar nele.
     const revistas = (telas.length > 1 ? telas.slice(0, -1) : telas).slice(0, 5);
-    const original = (l.content_json?.visual as { imageUrl?: string } | undefined)?.imageUrl;
     return {
       manchete: l.title ?? "",
       versao: telas.map((t) => t.sha256 ?? t.url).join(","),

@@ -48,7 +48,7 @@ export type PedidoDoReelDeFoto = {
   /** O trecho da manchete que sai em vermelho; vazio, sem destaque. */
   destaque: string;
   foco?: Partial<Foco>;
-  /** Caminho da trilha; o padrão é a trilha do projeto em `public/reels`. */
+  /** Caminho da trilha; sem ela o Reel sai mudo, o padrão desde 09/12/2026. */
   trilha?: string;
   ffmpeg?: string;
 };
@@ -180,8 +180,9 @@ export function trilhaPadrao(): string {
 export async function renderizarReelDeFoto(p: PedidoDoReelDeFoto): Promise<ReelDeFoto> {
   const ffmpeg = p.ffmpeg ?? process.env.FFMPEG_PATH?.trim() ?? "ffmpeg";
   const foco: Foco = { x: p.foco?.x ?? 0.5, y: p.foco?.y ?? 0.2 };
-  const trilha = p.trilha ?? trilhaPadrao();
-  if (!existsSync(trilha)) throw new Error(`a trilha não está em ${trilha}`);
+  // Sem música desde 09/12/2026 (decisão do dono): a trilha só entra quando quem chama a pede.
+  const trilha = p.trilha ?? null;
+  if (trilha && !existsSync(trilha)) throw new Error(`a trilha não está em ${trilha}`);
 
   const pasta = mkdtempSync(path.join(os.tmpdir(), "reel-de-foto-"));
   try {
@@ -207,10 +208,11 @@ export async function renderizarReelDeFoto(p: PedidoDoReelDeFoto): Promise<ReelD
         "-v", "error", "-y",
         "-loop", "1", "-framerate", String(FPS), "-t", String(DURACAO_S), "-i", arqBase,
         "-i", arqQuadro,
-        "-i", trilha,
+        ...(trilha ? ["-i", trilha] : ["-f", "lavfi", "-t", String(DURACAO_S), "-i", "anullsrc=r=44100:cl=stereo"]),
         "-filter_complex",
         `[0:v]perspective=x0='${P}':y0='${Q}':x1='W-${P}':y1='${Q}':x2='${P}':y2='H-${Q}':x3='W-${P}':y3='H-${Q}':interpolation=linear:eval=frame,scale=${LARGURA}:${ALTURA}:flags=area,format=yuv420p[v];` +
-          `[v][1:v]overlay=0:0,format=yuv420p[o];[2:a]volume=0.55,afade=t=in:d=0.4,afade=t=out:st=${DURACAO_S - 1}:d=1[a]`,
+          `[v][1:v]overlay=0:0,format=yuv420p[o];` +
+          (trilha ? `[2:a]volume=0.55,afade=t=in:d=0.4,afade=t=out:st=${DURACAO_S - 1}:d=1[a]` : `[2:a]anull[a]`),
         "-map", "[o]", "-map", "[a]", "-t", String(DURACAO_S),
         "-c:v", "libx264", "-crf", "20", "-preset", "veryfast", "-profile:v", "high",
         "-c:a", "aac", "-b:a", "160k", "-movflags", "+faststart",

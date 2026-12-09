@@ -3521,7 +3521,7 @@ tinham de 0,85 a 1,25 s. Som com menos de 0,3 s não conta como fala.
 Pausa de respiração fica. As legendas vão para o tempo novo, e o número de
 cortes fica em `desenho.pausas_cortadas`. Não vale no narrado, onde a fala
 original não entra. No mesmo dia, o som original sob a voz caiu para 8% no
-gancho e 3% no narrado: a narração em inglês a 15% disputava com a nossa.
+gancho e zero no narrado: a narração em inglês disputava com a nossa, e a 3% ainda se ouvia.
 
 ## As hashtags voltam por padrão, também no Reel de vídeo (09/12/2026)
 

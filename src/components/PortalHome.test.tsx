@@ -4,7 +4,7 @@ import { PortalHome, type DadosDaHome } from "./PortalHome";
 import { dataDeHoje } from "./PortalChrome";
 import { enderecoDaFoto, miniaturaDoCommons, textoCorrido } from "./PortalPecas";
 import type { PautaDoPortal } from "@/lib/server/portal";
-import { MARCA } from "@/lib/marca";
+import { MARCA, ehNatalNoPortal, LOGO_DE_NATAL } from "@/lib/marca";
 
 function pauta(i: number, extra: Partial<PautaDoPortal> = {}): PautaDoPortal {
   return {
@@ -77,9 +77,12 @@ describe("home do portal (redesenho Sora)", () => {
     const fonte = header.querySelector('picture source[media="(min-width: 768px)"]')!;
     const img = header.querySelector("picture img")!;
 
-    expect(decodeURIComponent(fonte.getAttribute("srcset") ?? "")).toContain("/marca/eua-journal-fundo-claro.png");
-    expect(decodeURIComponent(img.getAttribute("src") ?? "")).toContain("/marca/eua-journal-fundo-escuro.png");
+    // Até 25/12/2026 vale o logotipo de Natal, nas mesmas duas tintas (09/12/2026).
+    const natal = ehNatalNoPortal();
+    expect(decodeURIComponent(fonte.getAttribute("srcset") ?? "")).toContain(natal ? LOGO_DE_NATAL.claro : "/marca/eua-journal-fundo-claro.png");
+    expect(decodeURIComponent(img.getAttribute("src") ?? "")).toContain(natal ? LOGO_DE_NATAL.escuro : "/marca/eua-journal-fundo-escuro.png");
     expect(decodeURIComponent(img.getAttribute("srcset") ?? "")).not.toContain("fundo-claro");
+    if (natal) expect(decodeURIComponent(img.getAttribute("data-logo-normal-src") ?? "")).toContain("/marca/eua-journal-fundo-escuro.png");
     expect(within(header).getAllByAltText(MARCA.nome).length).toBe(1);
   });
 

@@ -342,7 +342,7 @@ const REGRAS: RegraDeHashtag[] = [
   },
   { padrao: /\bcongresso\b|\bsenado\b|\bcamara\b/, tag: { BR: "#Congresso", US: "#CongressoAmericano" } },
   {
-    padrao: /\bemprego|\bempregos\b|\bvaga\b|\bvagas\b|\bcontratac|\bpayroll\b|\bdesemprego\b|\bfolha de pagamento\b|\bmercado de trabalho\b/,
+    padrao: /\bemprego|\bempregos\b|\bvagas? de (?:emprego|trabalho)\b|\bvagas abertas\b|\bcontratac|\bpayroll\b|\bdesemprego\b|\bfolha de pagamento\b|\bmercado de trabalho\b/,
     tag: "#MercadoDeTrabalho",
   },
   {

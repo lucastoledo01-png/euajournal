@@ -39,6 +39,8 @@ export type ReelParaGravar = {
   manchete: string;
   /** A legenda ainda sem fecho; o fecho e o crédito do vídeo são postos aqui. */
   legenda: string;
+  /** As hashtags do Reel (09/12/2026), quando o projeto as liga; entram antes do fecho. */
+  hashtags?: string[];
   molde: "a" | "b";
   /** O texto desenhado no vídeo e o corte usado, para a refação refazer igual. */
   desenho: Record<string, unknown>;
@@ -109,7 +111,7 @@ export function linhaDoReel(
     dry_run: false,
     idempotency_key: chaveDeIdempotencia(reel.data, storyId),
     title: reel.manchete.slice(0, 300),
-    caption: legendaDoInstagram(reel.legenda, { hashtags: "manter", credito }),
+    caption: legendaDoInstagram(reel.legenda, { hashtags: reel.hashtags?.length ? reel.hashtags : "manter", credito }),
     slides_manifest: [
       { index: 1, url: artefato.url, filename: artefato.filename, sha256: artefato.sha256, bytes: artefato.bytes, provider_child_id: null },
     ],

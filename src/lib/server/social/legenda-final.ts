@@ -491,13 +491,13 @@ export function legendaDoInstagram(texto: string, opcoes: OpcoesDoFecho = {}): s
 }
 
 /**
- * O projeto ligou hashtag na legenda? (`settings.instagram.hashtags`, padrão
- * desligado desde 06/10/2026.)
+ * O projeto ligou hashtag na legenda? (`settings.instagram.hashtags`.)
  *
- * Só `true` liga. Qualquer outra coisa, inclusive a chave ausente, desliga:
- * o padrão é o método do Not Journal, que não usa hashtag.
+ * De 06/10/2026 a 09/12/2026 o padrão era desligado, pelo método do Not
+ * Journal. Desde 09/12/2026, por decisão do dono ("por padrão vamos resgatar
+ * as hashtags"), o padrão é ligado: só `false` desliga.
  */
 export function hashtagsLigadasNoProjeto(settings: unknown): boolean {
   const s = (settings ?? {}) as { instagram?: { hashtags?: unknown } };
-  return s.instagram?.hashtags === true;
+  return s.instagram?.hashtags !== false;
 }

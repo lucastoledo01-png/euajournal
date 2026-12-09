@@ -103,7 +103,8 @@ import { legendaComAGrafia, textoFalado } from "./narracao";
 
 describe("a pronúncia dos nomes estrangeiros", () => {
   it("troca o nome só no texto da voz, com pontuação e caixa", () => {
-    expect(textoFalado("O Fed cortou, e Powell explica.")).toBe("O Féd cortou, e Páuel explica.");
+    expect(textoFalado("O Fed cortou, e Powell explica.")).toBe("O Fed cortou, e Páuel explica.");
+    expect(textoFalado("Elon Musk fala.")).toBe("Elon Musk fala.");
     expect(textoFalado("Jerome Powell falou.", [{ escrita: "Jerome Powell", falada: "Djêrom Páuel" }])).toBe("Djêrom Páuel falou.");
   });
 

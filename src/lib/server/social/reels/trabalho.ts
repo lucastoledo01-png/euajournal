@@ -1,3 +1,4 @@
+import { semPausasLongas } from "./pausas";
 import { execFileSync } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { disfarcarPalavrasPesadas } from "@/lib/server/social/palavras-pesadas";
@@ -249,10 +250,13 @@ export async function renderizarCandidato(c: CandidatoDeReel, deps: DepsDoTrabal
         vozFalhou = erro instanceof Error ? erro.message : String(erro);
       }
     }
-    const encaixe = voz && t.narracao ? encaixarVoz(t.narracao.modo, voz.segundos, t.trechos, t.legendas, c.preparo.cenas ?? []) : null;
-    const trechos = encaixe?.trechos ?? t.trechos;
+    // As pausas longas da fala saem antes do encaixe da voz (09/12/2026). No narrado a fala original não entra.
+    const enxuto =
+      t.narracao?.modo === "narrado" ? { trechos: t.trechos, legendas: t.legendas, cortes: 0 } : semPausasLongas(t.trechos, t.legendas, c.preparo.transcricao);
+    const encaixe = voz && t.narracao ? encaixarVoz(t.narracao.modo, voz.segundos, enxuto.trechos, enxuto.legendas, c.preparo.cenas ?? []) : null;
+    const trechos = encaixe?.trechos ?? enxuto.trechos;
     const legendasDoReel =
-      voz && t.narracao?.modo === "narrado" ? legendasDaNarracao(voz.palavras, ATRASO_DA_VOZ) : (encaixe?.legendas ?? t.legendas);
+      voz && t.narracao?.modo === "narrado" ? legendasDaNarracao(voz.palavras, ATRASO_DA_VOZ) : (encaixe?.legendas ?? enxuto.legendas);
 
     await deps.montar({
       video: origem,
@@ -330,6 +334,7 @@ export async function renderizarCandidato(c: CandidatoDeReel, deps: DepsDoTrabal
         destaque: t.destaque,
         corte,
         ...(emPe.emPe ? { em_pe: true, apagado: emPe.apagar } : {}),
+        ...(enxuto.cortes ? { pausas_cortadas: enxuto.cortes } : {}),
         ...(voz && t.narracao
           ? {
               narracao: {

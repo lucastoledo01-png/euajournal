@@ -99,6 +99,26 @@ export const INSTRUCOES_DO_MCP = [
 
 type ImagemDaResposta = { mime: string; base64: string };
 
+/*
+ * Rede final (09/12/2026): o Claude Desktop não lê resposta acima de 16 MB, e
+ * a tarefa da foto de 09/12 passou disso com oito originais embutidos. As
+ * prévias já chegam reduzidas; isto garante o teto mesmo se alguma não vier.
+ * A imagem que passaria do orçamento fica de fora, e o texto da tarefa
+ * continua dizendo o que cada candidata é.
+ */
+const ORCAMENTO_DE_IMAGENS = 10_000_000;
+
+export function dentroDoOrcamento<T extends { base64: string }>(imagens: T[], orcamento = ORCAMENTO_DE_IMAGENS): T[] {
+  const saida: T[] = [];
+  let usado = 0;
+  for (const i of imagens) {
+    if (usado + i.base64.length > orcamento) continue;
+    usado += i.base64.length;
+    saida.push(i);
+  }
+  return saida;
+}
+
 /**
  * A resposta em texto, com as fotos à parte como imagem (29/10/2026): a
  * tarefa `escolher_foto` precisa que o Claude VEJA as candidatas, e base64
@@ -118,7 +138,7 @@ function texto(dados: unknown) {
   tirar(dados);
   return {
     content: [
-      ...imagens.map((i) => ({ type: "image" as const, data: i.base64, mimeType: i.mime })),
+      ...dentroDoOrcamento(imagens).map((i) => ({ type: "image" as const, data: i.base64, mimeType: i.mime })),
       { type: "text" as const, text: JSON.stringify(dados, null, 2) },
     ],
   };

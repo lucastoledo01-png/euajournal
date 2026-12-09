@@ -3431,3 +3431,12 @@ frente. A Graph API não publica carrossel na aba de Reels: o item de carrossel
 não pode ser Reel, e música só existe no Reel; quem distribui carrossel na aba
 é o algoritmo do Instagram. O código do vídeo (`reel-do-carrossel.ts`) ficou,
 sem chamador novo, para os posts já gravados nesse formato.
+
+**E o 80/20 de verdade (09/12/2026, no mesmo dia):** 80% das peças do dia são
+Reels de VÍDEO de terceiros e 20% são carrosséis de slides separados
+(`reelsDeVideoDoDia`, `tetoDeCarrosseisDoDia`). Com 22 peças, 18 vídeos e 4
+carrosséis. Quando falta vídeo bom (o plano diz por quê em `porque.reels`), o
+carrossel completa o dia; vídeo velho ou repetido nunca entra para cumprir a
+conta. A busca passou a guardar até 50 vídeos por rodada
+(`settings.reels.maximo_por_rodada`); a semana anterior teve de 4 a 40 vídeos
+achados por dia, então nos dias fracos o carrossel ainda vai completar.

@@ -1,3 +1,4 @@
+import { execFileSync } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { disfarcarPalavrasPesadas } from "@/lib/server/social/palavras-pesadas";
 import os from "node:os";
@@ -23,6 +24,7 @@ import {
 } from "./corte";
 import type { ReelParaGravar } from "./gravar";
 import { segmentosAte, transcreverDoArquivo, transcreverDoYoutube, type Segmento } from "./transcricao";
+import { legendasDaNarracao, misturarVoz, narrar, vozConfigurada, type Narracao } from "./narracao";
 
 export type VideoEmPe = { emPe: boolean; apagar: Corte[] };
 
@@ -71,7 +73,12 @@ export type DepsDoTrabalho = {
     enquadramento?: "cheio" | "quadrado";
     apagar?: Array<{ x: number; y: number; largura: number; altura: number }>;
     tetoDeBytes?: number;
+    segundosDaManchete?: number;
   }) => Promise<string>;
+  /** A voz do eua.journal (09/12/2026); o teste injeta. */
+  narrar?: typeof narrar;
+  misturar?: typeof misturarVoz;
+  env?: Record<string, string | undefined>;
   /** O vídeo em pé e as marcas a apagar nele (10/11/2026); o teste injeta. */
   medirEmPe?: (arquivo: string) => VideoEmPe;
   baixar?: typeof baixarVideo;
@@ -215,6 +222,26 @@ export async function renderizarCandidato(c: CandidatoDeReel, deps: DepsDoTrabal
     const corte = emPe.emPe ? null : t.corte;
     // As palavras pesadas saem disfarçadas no vídeo, como na legenda (29/10/2026).
     const linhas = t.linhas.map((l, i) => (i === t.destaque ? `*${disfarcarPalavrasPesadas(l)}*` : disfarcarPalavrasPesadas(l))).join("|");
+
+    /*
+     * A voz do eua.journal (09/12/2026). Falha na voz não segura o Reel: ele
+     * sai sem narração, e o motivo fica gravado no post.
+     */
+    const env = deps.env ?? process.env;
+    let voz: Narracao | null = null;
+    let vozFalhou: string | null = null;
+    if (t.narracao && vozConfigurada(env)) {
+      try {
+        voz = await (deps.narrar ?? narrar)(t.narracao.texto, { env });
+      } catch (erro) {
+        vozFalhou = erro instanceof Error ? erro.message : String(erro);
+      }
+    }
+    const encaixe = voz && t.narracao ? encaixarVoz(t.narracao.modo, voz.segundos, t.trechos, t.legendas, c.preparo.cenas ?? []) : null;
+    const trechos = encaixe?.trechos ?? t.trechos;
+    const legendasDoReel =
+      voz && t.narracao?.modo === "narrado" ? legendasDaNarracao(voz.palavras, ATRASO_DA_VOZ) : (encaixe?.legendas ?? t.legendas);
+
     await deps.montar({
       video: origem,
       formato: t.molde,
@@ -223,12 +250,33 @@ export async function renderizarCandidato(c: CandidatoDeReel, deps: DepsDoTrabal
       categoria: t.categoria,
       corte,
       saida,
-      trechos: t.trechos,
-      legendas: t.legendas?.map((l) => ({ ...l, texto: disfarcarPalavrasPesadas(l.texto) })),
+      trechos,
+      legendas: legendasDoReel?.map((l) => ({ ...l, texto: disfarcarPalavrasPesadas(l.texto) })),
       enquadramento: t.enquadramento,
       ...(emPe.apagar.length ? { apagar: emPe.apagar } : {}),
       tetoDeBytes: TETO_DO_REEL_EM_BYTES,
+      ...(encaixe?.segundosDaManchete ? { segundosDaManchete: encaixe.segundosDaManchete } : {}),
     });
+    if (voz && t.narracao) {
+      const arquivoDaVoz = path.join(dir, "voz.mp3");
+      writeFileSync(arquivoDaVoz, voz.audio);
+      const comVoz = path.join(dir, "reel-voz.mp4");
+      try {
+        (deps.misturar ?? misturarVoz)({
+          reel: saida,
+          voz: arquivoDaVoz,
+          saida: comVoz,
+          modo: t.narracao.modo,
+          segundosDaVoz: voz.segundos,
+          atraso: ATRASO_DA_VOZ,
+          temOriginal: temFaixaDeAudio(saida),
+        });
+        writeFileSync(saida, readFileSync(comVoz));
+      } catch (erro) {
+        vozFalhou = `a mistura da voz falhou: ${erro instanceof Error ? erro.message : String(erro)}`;
+        voz = null;
+      }
+    }
 
     const bytes = readFileSync(saida);
     const sha256 = sha256De(bytes);
@@ -270,6 +318,18 @@ export async function renderizarCandidato(c: CandidatoDeReel, deps: DepsDoTrabal
         destaque: t.destaque,
         corte,
         ...(emPe.emPe ? { em_pe: true, apagado: emPe.apagar } : {}),
+        ...(voz && t.narracao
+          ? {
+              narracao: {
+                modo: t.narracao.modo,
+                texto: t.narracao.texto,
+                segundos: Math.round(voz.segundos * 10) / 10,
+                encaixe: encaixe?.como ?? "por_cima",
+                modelo: voz.modelo,
+              },
+            }
+          : {}),
+        ...(vozFalhou ? { narracao_falhou: vozFalhou } : {}),
         tarefa_id: t.tarefaId,
         ...(t.trechos ? { trechos: t.trechos } : {}),
         ...(t.legendas ? { legendas: t.legendas } : {}),
@@ -284,6 +344,62 @@ export async function renderizarCandidato(c: CandidatoDeReel, deps: DepsDoTrabal
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
+}
+
+/** A voz entra alguns décimos depois do 0, para não colar no primeiro quadro. */
+export const ATRASO_DA_VOZ = 0.3;
+
+/** O Reel montado tem faixa de áudio? Sem ela, a mistura usa só a voz. */
+function temFaixaDeAudio(arquivo: string): boolean {
+  try {
+    return (
+      execFileSync("ffprobe", ["-v", "error", "-select_streams", "a", "-show_entries", "stream=index", "-of", "csv=p=0", arquivo])
+        .toString()
+        .trim().length > 0
+    );
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Pura: onde a voz entra (09/12/2026).
+ *
+ * No gancho, o ideal é a voz falar sobre os segundos de vídeo ANTES da fala
+ * escolhida, com a pessoa ainda em quadro: o primeiro trecho começa mais cedo,
+ * a legenda da fala anda o mesmo tanto, e a pessoa só começa a falar quando a
+ * voz acaba. Só dá quando há vídeo antes do trecho e nenhum corte de cena no
+ * caminho; sem isso, a voz entra por cima do começo, com o original baixo.
+ * No narrado, nada se desloca: a legenda é a da própria narração.
+ */
+export function encaixarVoz(
+  modo: "gancho" | "narrado",
+  segundosDaVoz: number,
+  trechos: Array<{ inicio: number; fim: number }> | undefined,
+  legendas: Array<{ inicio: number; fim: number; texto: string }> | undefined,
+  cenas: number[],
+): {
+  como: "antes_da_fala" | "por_cima" | "narrado";
+  trechos?: Array<{ inicio: number; fim: number }>;
+  legendas?: Array<{ inicio: number; fim: number; texto: string }>;
+  segundosDaManchete?: number;
+} {
+  if (modo === "narrado") return { como: "narrado" };
+  const d = Math.round((segundosDaVoz + ATRASO_DA_VOZ + 0.4) * 10) / 10;
+  const primeiro = trechos?.[0];
+  if (primeiro) {
+    const novoInicio = Math.round((primeiro.inicio - d) * 100) / 100;
+    const corteNoCaminho = cenas.some((c) => c > novoInicio && c < primeiro.inicio);
+    if (novoInicio >= 0 && !corteNoCaminho) {
+      return {
+        como: "antes_da_fala",
+        trechos: [{ inicio: novoInicio, fim: primeiro.fim }, ...trechos!.slice(1)],
+        legendas: legendas?.map((l) => ({ ...l, inicio: Math.round((l.inicio + d) * 100) / 100, fim: Math.round((l.fim + d) * 100) / 100 })),
+        segundosDaManchete: Math.max(4, Math.ceil(d + 1.5)),
+      };
+    }
+  }
+  return { como: "por_cima", segundosDaManchete: Math.max(4, Math.ceil(d + 1)) };
 }
 
 /** Um giro: devolve o que ficou preso, prepara um e renderiza um. */

@@ -23,7 +23,8 @@ import {
   type Corte,
 } from "./corte";
 import type { ReelParaGravar } from "./gravar";
-import { segmentosAte, transcreverDoArquivo, transcreverDoYoutube, type Segmento } from "./transcricao";
+import { segmentosAte, segmentosDoVtt, transcreverDoArquivo, transcreverDoYoutube, type Segmento } from "./transcricao";
+import { ehVideoDoSite } from "./videos-do-site";
 import { legendasDaNarracao, misturarVoz, narrar, vozConfigurada, type Narracao } from "./narracao";
 
 export type VideoEmPe = { emPe: boolean; apagar: Corte[] };
@@ -116,14 +117,25 @@ export async function prepararCandidato(c: CandidatoDeReel, deps: DepsDoTrabalho
   if (!projeto) throw new Error(`o projeto ${c.projectId} não existe`);
   const dir = pasta();
   try {
-    const canal = c.fonte === "youtube" ? canalDoCandidato(c.metricas) : null;
+    // O vídeo do site da Reuters e da Bloomberg (09/12/2026) é transmissão de canal, com crédito e idioma.
+    const doSite = ehVideoDoSite(c.metricas);
+    const canal = c.fonte === "youtube" || doSite ? canalDoCandidato(c.metricas) : null;
     /*
      * A fala vem antes do vídeo: é barata (não baixa o vídeo), e o vídeo em
      * inglês sem legenda não tem como virar Reel. Em português a legenda é
      * ajuda para escolher o trecho; sem ela, o Reel sai como sempre.
      */
     let transcricao: Segmento[] | null = null;
-    if (canal && c.permalink) {
+    const vtt = doSite && typeof c.metricas.legenda_vtt === "string" ? c.metricas.legenda_vtt : null;
+    if (vtt) {
+      try {
+        const r = await (deps.fetcher ?? fetch)(vtt, { signal: AbortSignal.timeout(30_000) });
+        if (r.ok) transcricao = segmentosDoVtt(await r.text());
+      } catch (e) {
+        console.error("[REELS] legenda do site:", e instanceof Error ? e.message : e);
+      }
+      if (!transcricao?.length) transcricao = null;
+    } else if (canal && c.permalink && !doSite) {
       try {
         transcricao = (deps.transcrever ?? transcreverDoYoutube)(c.permalink, canal.idioma, dir);
       } catch (e) {

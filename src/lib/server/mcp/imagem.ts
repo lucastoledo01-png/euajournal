@@ -1,4 +1,5 @@
 import { assetDoRegistro } from "@/lib/server/visual/acervo/worker-remoto";
+import { previaParaOClaude } from "./previa";
 import { apifyNoWorker, bancoDoWorker, niveisDoWorker, registroPublicavel, textoDosNiveis, workerConfigurado, type RegistroDoWorker } from "@/lib/server/acervo-externo/worker";
 import { createHmac, timingSafeEqual } from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -139,8 +140,7 @@ async function baixarPrevia(url: string): Promise<Imagem | null> {
     const r = await fetch(url, { signal: AbortSignal.timeout(15_000), headers: { "User-Agent": "eua.journal/1.0" } });
     if (!r.ok) return null;
     const buffer = Buffer.from(await r.arrayBuffer());
-    if (buffer.byteLength > 4_500_000) return null;
-    return { mime: r.headers.get("content-type")?.split(";")[0] ?? "image/jpeg", base64: buffer.toString("base64") };
+    return await previaParaOClaude(buffer, r.headers.get("content-type")?.split(";")[0] ?? "image/jpeg");
   } catch {
     return null;
   }

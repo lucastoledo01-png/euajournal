@@ -1,4 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { previaParaOClaude } from "../previa";
 import { projectToday } from "@/lib/server/projects";
 import { criarCandidatosStore } from "@/lib/server/editorial/candidatos-store";
 import { gravarImagemDaPauta } from "@/lib/server/visual/acervo/imagem-da-pauta";
@@ -54,9 +55,8 @@ async function baixarImagem(url: string): Promise<Imagem | null> {
     const r = await fetch(url, { signal: AbortSignal.timeout(15_000) });
     if (!r.ok) return null;
     const buffer = Buffer.from(await r.arrayBuffer());
-    // O Claude recusa imagem grande demais; a prévia do Commons já vem em 1280 px.
-    if (buffer.byteLength > 4_500_000) return null;
-    return { mime: r.headers.get("content-type")?.split(";")[0] ?? "image/jpeg", base64: buffer.toString("base64") };
+    // Reduzida a 1280 px: oito originais inteiros passaram de 16 MB em 09/12.
+    return await previaParaOClaude(buffer, r.headers.get("content-type")?.split(";")[0] ?? "image/jpeg");
   } catch {
     return null;
   }

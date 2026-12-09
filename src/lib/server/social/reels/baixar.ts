@@ -72,9 +72,26 @@ export async function baixarVideo(
   }
 
   const cortado = path.join(pasta, "video.mp4");
+  const limite = opcoes.segundos ?? 60;
+  const duracao = Math.min(limite, medidasDoVideo(bruto).segundos || limite);
   execFileSync("ffmpeg", [
-    "-v", "error", "-y", "-i", bruto, "-t", String(opcoes.segundos ?? 60),
-    "-c:v", "libx264", "-preset", "veryfast", "-crf", String(opcoes.crf ?? 18), "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "160k", cortado,
+    "-v", "error", "-y", "-i", bruto, "-t", String(limite),
+    "-c:v", "libx264", "-preset", "veryfast", "-crf", String(opcoes.crf ?? 18),
+    ...tetoDeBitrate(duracao),
+    "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "160k", cortado,
   ]);
   return { arquivo: cortado, ...medidasDoVideo(cortado) };
+}
+
+/*
+ * O Storage recusa arquivo grande (09/12/2026: os 240 s em 1080p do "Market
+ * Talk" da Reuters). O teto de bitrate sai da duração, para o arquivo ficar
+ * abaixo de MEGAS_DO_ARQUIVO: vídeo curto segue com 4 Mbps, o longo desce, e
+ * a resolução não muda, porque o corte do Reel amplia o pedaço do quadro.
+ */
+export const MEGAS_DO_ARQUIVO = 45;
+export function tetoDeBitrate(segundos: number): string[] {
+  const totalKbps = Math.floor((MEGAS_DO_ARQUIVO * 8 * 1000) / Math.max(1, segundos));
+  const video = Math.max(600, Math.min(4000, totalKbps - 160));
+  return ["-maxrate", `${video}k`, "-bufsize", `${video * 2}k`];
 }

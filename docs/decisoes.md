@@ -3533,3 +3533,22 @@ sem completar o máximo com hashtag inventada. O Reel de vídeo de terceiros,
 que saía sem nenhuma, passa pela mesma regra (`hashtagsDoReel`, sobre a
 manchete, a legenda e a etiqueta). No mesmo dia, "vaga" sozinha deixou de
 gerar #MercadoDeTrabalho: casava "vaga no Senado".
+
+## As fontes de vídeo dos Reels: Reuters, C-SPAN, AP e CNBC (09/12/2026)
+
+Decisão do dono, no mesmo dia em que o vídeo do site virou a fonte principal.
+Todas chegam pelo coletor do computador de quem produz o dia (`reuters-scraper`),
+e o YouTube fica só de reserva.
+
+| fonte | papel | como o vídeo chega |
+|---|---|---|
+| Reuters | base generalista | HLS do site, legenda WebVTT própria |
+| AP | segunda base generalista | JW Player público (1080p), legenda da API do JW Player em texto |
+| C-SPAN | política dos EUA: coletivas, discursos, audiências | clips da home; o CDN dá 403 de fora do player, então o coletor baixa pelo Chrome e sobe em `/api/admin/acervo-worker/videos/arquivo`, legenda em texto (`legenda_vtt_texto`) |
+| CNBC | tecnologia, CEOs e mercado | MP4 1080p (`_MBR_4500`); sem legenda, o worker transcreve |
+
+**A Bloomberg ficou de fora dos vídeos** e continua como fonte de pauta: é TV de
+estúdio, quase sempre analista que o público não conhece. O código que tira a
+propaganda costurada pelo Google DAI ficou no coletor, desligado.
+
+Primeiro Reel da C-SPAN (Rubio, 34 s) aprovado pelo dono em 09/12/2026.

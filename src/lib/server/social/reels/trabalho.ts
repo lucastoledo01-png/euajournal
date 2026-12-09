@@ -1,4 +1,4 @@
-import { semPausasLongas } from "./pausas";
+import { falaPeloAudio, semPausasLongas } from "./pausas";
 import { hashtagsLigadasNoProjeto } from "@/lib/server/social/legenda-final";
 import { hashtagsDaPauta } from "@/lib/server/social/legenda";
 import { execFileSync } from "node:child_process";
@@ -64,6 +64,8 @@ export type DepsDoTrabalho = {
   projeto: (projectId: string) => Promise<Project | null>;
   subir: (buffer: Buffer, caminho: string, mime: string) => Promise<string | null>;
   gravar: (projeto: Project, reel: ReelParaGravar) => Promise<{ ok: true; postId: string } | { ok: false; error: string }>;
+  /** A fala com som, medida no áudio; trocável no teste. */
+  fala?: (arquivo: string, trechos: Array<{ inicio: number; fim: number }>) => Array<{ inicio: number; fim: number }>;
   montar: (pedido: {
     video: string;
     formato: "a" | "b";
@@ -254,7 +256,9 @@ export async function renderizarCandidato(c: CandidatoDeReel, deps: DepsDoTrabal
     }
     // As pausas longas da fala saem antes do encaixe da voz (09/12/2026). No narrado a fala original não entra.
     const enxuto =
-      t.narracao?.modo === "narrado" ? { trechos: t.trechos, legendas: t.legendas, cortes: 0 } : semPausasLongas(t.trechos, t.legendas, c.preparo.transcricao);
+      t.narracao?.modo === "narrado" || !t.trechos?.length
+        ? { trechos: t.trechos, legendas: t.legendas, cortes: 0 }
+        : semPausasLongas(t.trechos, t.legendas, (deps.fala ?? falaPeloAudio)(origem, t.trechos));
     const encaixe = voz && t.narracao ? encaixarVoz(t.narracao.modo, voz.segundos, enxuto.trechos, enxuto.legendas, c.preparo.cenas ?? []) : null;
     const trechos = encaixe?.trechos ?? enxuto.trechos;
     const legendasDoReel =
@@ -405,7 +409,8 @@ export function encaixarVoz(
   segundosDaManchete?: number;
 } {
   if (modo === "narrado") return { como: "narrado" };
-  const d = Math.round((segundosDaVoz + ATRASO_DA_VOZ + 0.4) * 10) / 10;
+  // A folga depois da voz era 0,4 s, e com o silêncio do começo da fala virava pausa de mais de 1 s (09/12/2026).
+  const d = Math.round((segundosDaVoz + ATRASO_DA_VOZ + 0.15) * 10) / 10;
   const primeiro = trechos?.[0];
   if (primeiro) {
     const novoInicio = Math.round((primeiro.inicio - d) * 100) / 100;

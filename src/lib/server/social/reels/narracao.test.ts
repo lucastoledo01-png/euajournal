@@ -85,8 +85,8 @@ describe("onde a voz entra", () => {
   it("no gancho, adianta o primeiro trecho e empurra a legenda da fala", () => {
     const e = encaixarVoz("gancho", 4, [{ inicio: 20, fim: 40 }], [{ inicio: 0, fim: 2, texto: "a" }], []);
     expect(e.como).toBe("antes_da_fala");
-    expect(e.trechos?.[0].inicio).toBe(15.3);
-    expect(e.legendas?.[0].inicio).toBe(4.7);
+    expect(e.trechos?.[0].inicio).toBe(15.5);
+    expect(e.legendas?.[0].inicio).toBe(4.5);
   });
 
   it("vai por cima quando há corte de cena no caminho ou não há vídeo antes", () => {

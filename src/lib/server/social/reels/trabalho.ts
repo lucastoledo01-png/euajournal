@@ -132,7 +132,12 @@ export async function prepararCandidato(c: CandidatoDeReel, deps: DepsDoTrabalho
      */
     let transcricao: Segmento[] | null = null;
     const vtt = doSite && typeof c.metricas.legenda_vtt === "string" ? c.metricas.legenda_vtt : null;
-    if (vtt) {
+    const vttTexto = doSite && typeof c.metricas.legenda_vtt_texto === "string" ? c.metricas.legenda_vtt_texto : null;
+    if (vttTexto) {
+      // A C-SPAN (09/12/2026): a legenda vem em texto na própria linha, sem endereço.
+      transcricao = segmentosDoVtt(vttTexto);
+      if (!transcricao.length) transcricao = null;
+    } else if (vtt) {
       try {
         const r = await (deps.fetcher ?? fetch)(vtt, { signal: AbortSignal.timeout(30_000) });
         if (r.ok) transcricao = segmentosDoVtt(await r.text());

@@ -1,4 +1,5 @@
 import { execFileSync } from "node:child_process";
+import { argsDeCookies } from "./cookies-do-youtube";
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 
@@ -167,6 +168,7 @@ export function transcreverDoYoutube(url: string, idioma: "en" | "pt", pasta: st
       [
         "--no-playlist", "--no-progress", "--skip-download",
         "--js-runtimes", "node",
+        ...argsDeCookies(),
         "--write-subs", "--write-auto-subs",
         "--sub-langs", langs.join(","),
         "--sub-format", "vtt",

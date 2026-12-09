@@ -71,8 +71,8 @@ describe("sitemap", () => {
     const { default: comFalha } = await import("./sitemap");
     const urls = (await comFalha()).map((e) => e.url);
 
-    // As três fixas mais as seis editorias, que não dependem do banco.
-    expect(urls.length).toBe(9);
+    // As cinco fixas (com termos e privacidade, 09/12/2026) mais as seis editorias, que não dependem do banco.
+    expect(urls.length).toBe(11);
     expect(urls.some((u) => u.includes("/artigos/"))).toBe(false);
   });
 });

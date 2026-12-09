@@ -248,6 +248,16 @@ export function RodapeDoPortal() {
                 Instagram
               </a>
             </li>
+            <li>
+              <Link href="/termos" className="text-sm text-[#A1A1AA] transition-colors hover:text-white">
+                Termos de uso
+              </Link>
+            </li>
+            <li>
+              <Link href="/privacidade" className="text-sm text-[#A1A1AA] transition-colors hover:text-white">
+                Política de privacidade
+              </Link>
+            </li>
           </ul>
         </div>
 

@@ -79,7 +79,10 @@ export function MedicaoDoSite() {
           className="fixed inset-x-3 bottom-3 z-50 mx-auto max-w-2xl rounded-xl bg-[#0B1F3A] p-4 text-white shadow-2xl sm:flex sm:items-center sm:gap-4"
         >
           <p className="text-sm leading-relaxed">
-            Usamos cookies para medir a audiência e entender o que você lê no eua.journal. Você escolhe se libera.
+            Usamos cookies para medir a audiência e entender o que você lê no eua.journal. Você escolhe se libera.{" "}
+            <a href="/privacidade" className="underline underline-offset-2 hover:text-white/80">
+              Política de privacidade
+            </a>
           </p>
           <div className="mt-3 flex shrink-0 gap-2 sm:mt-0">
             <button

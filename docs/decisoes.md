@@ -3507,3 +3507,13 @@ olhando a folha de quadros: o corte proposto é medido pelo movimento e não
 sabe onde está o rosto. Entrevista horizontal vai quase sempre no quadrado. A
 voz lê nome famoso em inglês na grafia original ("Elon Musk"); grafia
 adaptada só para nome raro, e só depois de ouvida.
+
+## O Reel de fala corta as pausas longas (09/12/2026)
+
+Pedido do dono: "mais objetivo, mais jump cut, mas não picado demais". Onde a
+transcrição mostra a fala parada por mais de 0,8 s, o trecho é dividido e o
+silêncio sai, com 0,25 s de folga de cada lado (`social/reels/pausas.ts`).
+Pausa de respiração fica. As legendas vão para o tempo novo, e o número de
+cortes fica em `desenho.pausas_cortadas`. Não vale no narrado, onde a fala
+original não entra. No mesmo dia, o som original sob a voz caiu para 8% no
+gancho e 3% no narrado: a narração em inglês a 15% disputava com a nossa.

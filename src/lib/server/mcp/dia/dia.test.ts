@@ -8,7 +8,7 @@ import { modeloDoClaude, PedidoAoClaude } from "../newsletter/fluxo";
 import { proximoPassoDoDia, type DepsDoDiretor } from "./diretor";
 import { conferenteQueAnota, resultadoDaEscolha, type MaterialDaFoto } from "./fotos";
 import { pacoteDaEntrega } from "./pacotes";
-import { conferirPlano, minimoDeReelsDeVideo, minimoDoInstagram, politicaBrasileira, tetoDeCarrosseis, veiculosLexicos, type MaterialDoPlano } from "./plano";
+import { conferirPlano, minimoDeReelsDeVideo, reelsDeVideoDoDia, tetoDeCarrosseisDoDia, minimoDoInstagram, politicaBrasileira, tetoDeCarrosseis, veiculosLexicos, type MaterialDoPlano } from "./plano";
 import { itensEditados } from "./plano-na-fila";
 import { planosEmMemoria, PLANO_VAZIO } from "./plano-store";
 import { linhasDaTriagem, preFiltrar, type Coletada } from "./triagem";
@@ -132,7 +132,7 @@ describe("o plano", () => {
   it("vídeo primeiro: com vídeo sugerido, o dia leva Reel de vídeo (09/11/2026)", () => {
     expect(minimoDeReelsDeVideo(0, 5)).toBe(0);
     expect(minimoDeReelsDeVideo(1, 5)).toBe(1);
-    expect(minimoDeReelsDeVideo(6, 5)).toBe(3);
+    expect(minimoDeReelsDeVideo(6, 5)).toBe(4);
     expect(minimoDeReelsDeVideo(6, 2)).toBe(1);
     const semVideo = conferirPlano({ ...bom, reels: [] }, material);
     expect(semVideo.some((m) => m.startsWith("reels:") && m.includes("pelo menos 1"))).toBe(true);
@@ -161,6 +161,20 @@ describe("o plano", () => {
     expect(conferirPlano({ ...tres, formatos: { p1: "carrossel", p2: "carrossel", p4: "carrossel" } }, m)).toEqual([]);
     expect(conferirPlano({ ...tres, formatos: { p1: "carrossel", p2: "reel", p4: "reel" } }, m)).toEqual([]);
     expect(conferirPlano({ ...tres, formatos: { p1: "reel", p2: "reel", p4: "reel" } }, m)).toEqual([]);
+  });
+
+  it("80% Reel de vídeo e 20% carrossel; o carrossel completa quando falta vídeo (09/12/2026)", () => {
+    expect(reelsDeVideoDoDia(22)).toBe(18);
+    expect(reelsDeVideoDoDia(5)).toBe(4);
+    expect(minimoDeReelsDeVideo(30, 22)).toBe(18);
+    expect(minimoDeReelsDeVideo(7, 22)).toBe(7);
+    expect(tetoDeCarrosseisDoDia(22, 18)).toBe(4);
+    expect(tetoDeCarrosseisDoDia(22, 7)).toBe(15);
+    const m = { ...material, volumes: { ...material.volumes, instagram: 5 }, reels: ["r1", "r2", "r3", "r4"].map((id) => ({ ...material.reels[0], id })) };
+    const muitoCarrossel = conferirPlano({ ...bom, reels: ["r1"], porque: { ...bom.porque, reels: "os outros vídeos são de fatos que já saíram" } }, m);
+    expect(muitoCarrossel.some((x) => x.startsWith("posts:"))).toBe(false);
+    const comVideo = conferirPlano({ ...bom, posts: ["p1", "p2"], reels: ["r1", "r2", "r3", "r4"], porque: { ...bom.porque, r2: "x", r3: "x", r4: "x" } }, m);
+    expect(comVideo.some((x) => x.startsWith("posts:") && x.includes("cabem 1"))).toBe(true);
   });
 
   it("o teto de carrossel é 20% das peças, nunca menos de 1", () => {

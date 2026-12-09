@@ -99,7 +99,7 @@ const SYSTEM = [
   "Escolha MAIS pautas para completar o dia, das listadas, com os mesmos critérios do plano, nesta ordem: o Brasil ligado aos EUA pelo bolso, sem política partidária (marcado BRASIL E EUA), gente conhecida do público brasileiro no centro (marcado GENTE CONHECIDA), o que está QUENTE (mais veículos contando o mesmo fato), utilidade que dá vontade de mandar para alguém. Variedade de editorias, nada de imigração.",
   "Notícia de empresa americana sem rosto e sem ligação com o Brasil, e vídeo de curiosidade sem notícia, só entram se não houver nada marcado BRASIL E EUA ou GENTE CONHECIDA (auditoria de 02/12/2026: 100 a 300 views, contra mais de 2 mil). O perfil é um jornal dos EUA: notícia só do Brasil não entra, política brasileira (marca POLÍTICA BRASILEIRA: político, eleição, STF, Congresso) não entra desde 09/12/2026, e a marca SÓ BRASIL pede que você confira no resumo se o fato envolve os EUA.",
   "Não repita assunto que o dia já tem (a lista JÁ NO DIA): a mesma história por outra fonte não conta como pauta nova.",
-  "Havendo vídeo sugerido que conte notícia, um Reel de vídeo em `reels` vale como uma das peças.",
+  "O Instagram é 80% Reel de vídeo e 20% carrossel (09/12/2026): havendo vídeo sugerido que conte notícia, prefira Reel de vídeo em `reels`; o carrossel em `posts` completa o que o vídeo não cobre.",
   "Cada post escolhido vira também matéria do blog e entra na newsletter, se ainda couber: escolha pauta com material para isso.",
   "Formato de cada post em `formatos`: \"carrossel\" (a notícia em slides, publicada como carrossel). O Reel é só o vídeo de terceiros, em `reels`.",
   REGRA_DA_RELEVANCIA,

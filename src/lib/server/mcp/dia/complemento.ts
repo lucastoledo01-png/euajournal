@@ -75,7 +75,7 @@ export function conferirComplemento(c: Complemento, m: MaterialDoComplemento): s
   }
   for (const id of c.reels) if (!reels.has(id)) motivos.push(`reels: ${id} não está entre os vídeos sugeridos`);
   // O complemento é quase todo Reel: carrossel só a partir de 5 peças (09/12/2026).
-  motivos.push(...motivosDeFormato(c.posts, c.formatos, Math.floor(total * 0.2)));
+  motivos.push(...motivosDeFormato(c.posts, c.formatos));
   for (const id of c.posts) if (!c.cenas[id]?.consulta) motivos.push(`cenas: falta a busca da foto de contexto de ${id}`);
   for (const id of [...c.posts, ...c.reels]) if (!c.porque[id]) motivos.push(`porque: falta a frase de ${id}`);
   return motivos;
@@ -101,7 +101,7 @@ const SYSTEM = [
   "Não repita assunto que o dia já tem (a lista JÁ NO DIA): a mesma história por outra fonte não conta como pauta nova.",
   "Havendo vídeo sugerido que conte notícia, um Reel de vídeo em `reels` vale como uma das peças.",
   "Cada post escolhido vira também matéria do blog e entra na newsletter, se ainda couber: escolha pauta com material para isso.",
-  "Formato de cada post em `formatos`: \"reel\", a notícia em slides montada como vídeo, sem música (o padrão desde 09/12/2026, 80% do Instagram é Reel). \"carrossel\" só para guia, comparação ou lista para salvar, e só com 5 peças ou mais no complemento (1 em 5). Para cada post, a busca em inglês de uma foto de contexto em `cenas` e uma frase em `porque`.",
+  "Formato de cada post em `formatos`: \"carrossel\" (a notícia em slides, publicada como carrossel). O Reel é só o vídeo de terceiros, em `reels`.",
   REGRA_DA_RELEVANCIA,
   REGRA_DO_ASSUNTO_ANTIGO,
   "Se nenhuma pauta da lista vale um post, devolva as listas vazias: é melhor que encher o dia.",

@@ -146,7 +146,7 @@ describe("o plano", () => {
     expect(conferirPlano(motivoVazio, material).some((m) => m.startsWith("reels:"))).toBe(true);
   });
 
-  it("80% Reel e 20% carrossel: o post sai em reel ou carrossel, e o carrossel tem teto (09/12/2026)", () => {
+  it("o post sai em carrossel (ou reel, lido como carrossel), sem teto (09/12/2026)", () => {
     const tres = {
       ...bom,
       posts: ["p1", "p2", "p4"],
@@ -158,9 +158,7 @@ describe("o plano", () => {
     expect(semFormato.some((x) => x.includes("falta o formato do post p2"))).toBe(true);
     const comEstatico = conferirPlano({ ...tres, formatos: { p1: "reel", p2: "reel", p4: "estatico" } }, m);
     expect(comEstatico.some((x) => x.includes('p4 está em "estatico"'))).toBe(true);
-    // 4 peças (3 posts e 1 Reel de vídeo): cabe 1 carrossel.
-    const doisCarrosseis = conferirPlano({ ...tres, formatos: { p1: "carrossel", p2: "carrossel", p4: "reel" } }, m);
-    expect(doisCarrosseis.some((x) => x.includes("2 carrossel(éis), o teto é 1"))).toBe(true);
+    expect(conferirPlano({ ...tres, formatos: { p1: "carrossel", p2: "carrossel", p4: "carrossel" } }, m)).toEqual([]);
     expect(conferirPlano({ ...tres, formatos: { p1: "carrossel", p2: "reel", p4: "reel" } }, m)).toEqual([]);
     expect(conferirPlano({ ...tres, formatos: { p1: "reel", p2: "reel", p4: "reel" } }, m)).toEqual([]);
   });

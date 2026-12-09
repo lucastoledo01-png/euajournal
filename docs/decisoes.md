@@ -3420,3 +3420,14 @@ formato muda. Stories ficam de fora por enquanto.
   e vai à frente no plano. Medido antes: numa semana, 56 vídeos da Fox e da CNN
   contra 6 da Bloomberg e 1 da Reuters. O vídeo vem dos canais do YouTube deles;
   o coletor da Reuters lê texto, não vídeo.
+
+**DESFEITO no mesmo dia (09/12/2026):** o carrossel montado como vídeo saiu. O
+dono, depois do teste da Bruna: o post é o carrossel com os slides separados,
+"não um vídeo de reels com os slides, ninguém faz isso". Todo post de notícia
+volta a ser publicado como carrossel (`agendar.ts` lê "reel" como carrossel) e
+o teto de 20% caiu. Ficam: Reel de vídeo de terceiros com piso de 3 por dia,
+nenhum Reel com música, política brasileira fora, Bloomberg e Reuters na
+frente. A Graph API não publica carrossel na aba de Reels: o item de carrossel
+não pode ser Reel, e música só existe no Reel; quem distribui carrossel na aba
+é o algoritmo do Instagram. O código do vídeo (`reel-do-carrossel.ts`) ficou,
+sem chamador novo, para os posts já gravados nesse formato.

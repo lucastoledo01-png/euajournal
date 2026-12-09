@@ -65,6 +65,11 @@ export const TextoDoReelSchema = z.object({
     .object({
       modo: z.enum(["gancho", "narrado"]),
       texto: z.string().min(1).max(800),
+      pronuncia: z
+        .array(z.object({ escrita: z.string().min(1), falada: z.string().min(1) }))
+        .max(12)
+        .optional()
+        .describe('Nome estrangeiro que a voz em português leria errado, com a grafia falada e o MESMO número de palavras: {"escrita":"Jerome Powell","falada":"Djêrom Páuel"}.'),
     })
     .nullable()
     .optional()
@@ -171,6 +176,7 @@ const SYSTEM_DA_VOZ = [
   'GANCHO (modo "gancho"): para vídeo de alguém falando que precisa de contexto (quem é, por que isso importa agora). De 6 a 22 palavras, 1 ou 2 frases curtas, faladas, com vírgula onde se respira. Abra com o elemento mais forte do material: o número mais específico, o que está em jogo, a contradição ou a consequência. A frase abre uma lacuna que a fala da pessoa fecha logo depois: nunca entregue a resposta no gancho e nunca prometa o que a fala não diz. A manchete na tela reforça o gancho sem repetir as mesmas palavras.',
   'NARRADO (modo "narrado"): só para vídeo SEM ninguém falando para a câmera (bastidores, cenas, imagens do lugar). De 30 a 95 palavras: a primeira frase é o gancho, depois o fato, o número e o que vem a seguir, em frases curtas. Escolha em trechos as cenas que casam com o que a voz diz, somando o tempo da narração (cerca de 2,6 palavras por segundo). Não mande legendas: a legenda do narrado é a própria narração.',
   "Vídeo que se explica sozinho (a pessoa já diz quem é e o que aconteceu nos primeiros segundos) vai sem narração: narracao null.",
+  'PRONÚNCIA: a voz lê em português. Para todo nome estrangeiro que ela leria errado (pessoa, empresa, lugar), mande em pronuncia a grafia como se fala em português, com o mesmo número de palavras ("Powell" vira "Páuel"; "Jerome Powell" vira "Djêrom Páuel"). A legenda sai com a grafia certa. Prefira frases curtas e palavras comuns: sigla que não se lê como palavra vai por extenso.',
   'Proibido na narração: saudação, "você não vai acreditar", "o segredo", pergunta retórica vazia, travessão, e qualquer nome, número ou data que não esteja no material. Pode abrir com uma indicação de tom entre colchetes, como [animado] ou [sério], conforme a notícia.',
 ].join("\n");
 
@@ -439,7 +445,9 @@ export function conferirTextoDoReel(
         ? { legendas: t.legendas.map((l) => ({ inicio: arred(l.inicio), fim: arred(l.fim), texto: l.texto.trim() })) }
         : {}),
       ...(t.enquadramento ? { enquadramento: t.enquadramento } : {}),
-      ...(narracao ? { narracao: { modo: narracao.modo, texto: narracao.texto.trim() } } : {}),
+      ...(narracao
+        ? { narracao: { modo: narracao.modo, texto: narracao.texto.trim(), ...(narracao.pronuncia?.length ? { pronuncia: narracao.pronuncia } : {}) } }
+        : {}),
     },
   };
 }

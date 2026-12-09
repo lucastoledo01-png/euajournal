@@ -18,6 +18,14 @@ export const SITES_DE_VIDEO = {
    * o endereço no Storage, com a legenda em texto.
    */
   cspan: { credito: "C-SPAN", hosts: ["c-span.org"] },
+  /*
+   * AP e CNBC (09/12/2026, decisão do dono): a AP é a segunda agência
+   * generalista, para o dia não depender só da Reuters; a CNBC traz tecnologia,
+   * CEOs e mercado. As duas servem o vídeo em endereço público (o JW Player da
+   * AP e o MP4 da CNBC), que o worker baixa direto.
+   */
+  ap: { credito: "AP", hosts: ["apnews.com"] },
+  cnbc: { credito: "CNBC", hosts: ["cnbc.com"] },
 } as const;
 
 export type SiteDeVideo = keyof typeof SITES_DE_VIDEO;

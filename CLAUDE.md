@@ -46,10 +46,17 @@ tinha tocado.
 
 ## Acesso
 
-**Supabase.** O projeto é `azqpdesusdzqndvsqmko` e está FORA do MCP desta
-máquina. Para ler ou escrever, use PostgREST com `curl` e as chaves do `.env`
-(`NEXT_PUBLIC_SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`). DDL não passa por
-aí: `ALTER TABLE` é no SQL Editor, e quem roda é o dono.
+**Supabase.** Desde 10/12/2026 é o nosso, na VPS da LIV: serviço `supabase`
+do projeto `euajournal` no EasyPanel, em `https://db.euajournal.com`, com
+Postgres 17. O compose está em `infra/supabase`. Para ler ou escrever, use
+PostgREST com `curl` e as chaves do `.env` (`NEXT_PUBLIC_SUPABASE_URL`,
+`SUPABASE_SERVICE_ROLE_KEY`). DDL e SQL direto: console do contêiner `db-1`
+no EasyPanel, `psql -U postgres`. Backup: um dump por dia às 07:00 UTC, sete
+dias, em `volumes/backups` (mesmo disco; não protege contra perda do disco).
+O Supabase gerenciado antigo (`ybkcxlztmsunqyinemap`) ficou parado como volta
+segura até 17/12/2026; os valores dele estão no `.env` com o prefixo
+`SUPABASE_ANTIGO_`. Imagens antigas ainda apontam para ele: reescrever esses
+endereços com a fila de aprovação vazia, antes de desligá-lo.
 
 **O banco não é o que as migrations dizem.** `supabase/migrations` não
 reproduz produção. Leia o schema do banco antes de escrever código contra ele.

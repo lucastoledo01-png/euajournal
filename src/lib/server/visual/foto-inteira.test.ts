@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import sharp from "sharp";
 import nextConfig from "../../../../next.config";
-import { comporFotoInteira, enderecoParaBaixar, HOSTS_DA_FOTO_INTEIRA, origemPermitida, urlDaFotoInteira } from "./foto-inteira";
+import { comporFotoInteira, enderecoParaBaixar, HOSTS_DA_FOTO_INTEIRA, origemPermitida, semStorageAntigo, urlDaFotoInteira } from "./foto-inteira";
 
 describe("a foto inteira do e-mail (14/10/2026)", () => {
   it("foto em pé sai inteira em 1200x720, sem corte", async () => {
@@ -46,5 +46,16 @@ describe("a foto inteira do e-mail (14/10/2026)", () => {
   it("todo host da rota está liberado no next/image", () => {
     const liberados = (nextConfig.images?.remotePatterns ?? []).map((p) => (typeof p === "string" ? p : String(p.hostname)));
     for (const h of HOSTS_DA_FOTO_INTEIRA) expect(liberados).toContain(h);
+  });
+});
+
+describe("semStorageAntigo", () => {
+  it("troca o Storage do projeto antigo pelo nosso, com o mesmo caminho", () => {
+    expect(semStorageAntigo("https://ybkcxlztmsunqyinemap.supabase.co/storage/v1/object/public/acervo/a.jpg")).toBe(
+      "https://db.euajournal.com/storage/v1/object/public/acervo/a.jpg",
+    );
+  });
+  it("não mexe em outro endereço", () => {
+    expect(semStorageAntigo("https://images.pexels.com/photos/1.jpeg")).toBe("https://images.pexels.com/photos/1.jpeg");
   });
 });

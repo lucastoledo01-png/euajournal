@@ -38,6 +38,17 @@ export const HOSTS_DA_FOTO_INTEIRA = [
   "images-assets.nasa.gov",
 ];
 
+/**
+ * O Storage saiu do Supabase gerenciado para o nosso em 10/12/2026, com os
+ * mesmos caminhos. E-mails já enviados guardam a foto pelo endereço antigo, e
+ * o projeto antigo vai ser desligado: a rota busca a mesma foto no novo.
+ */
+const STORAGE_ANTIGO = "https://ybkcxlztmsunqyinemap.supabase.co/storage/v1/";
+const STORAGE_NOVO = "https://db.euajournal.com/storage/v1/";
+export function semStorageAntigo(src: string): string {
+  return src.startsWith(STORAGE_ANTIGO) ? STORAGE_NOVO + src.slice(STORAGE_ANTIGO.length) : src;
+}
+
 /** O endereço vale para a rota? Só https e só dos hosts conhecidos. */
 export function origemPermitida(src: string): boolean {
   try {

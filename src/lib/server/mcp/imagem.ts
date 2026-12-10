@@ -4,7 +4,7 @@ import { apifyNoWorker, bancoDoWorker, niveisDoWorker, registroPublicavel, texto
 import { createHmac, timingSafeEqual } from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { creditoDoAsset, htmlDoCredito, legendaNeutra } from "@/lib/credito-da-capa";
-import { enderecoLimpoDaImagem } from "@/lib/imagem-da-capa";
+import { enderecoLimpoDaImagem, identidadeDaImagem } from "@/lib/imagem-da-capa";
 import { htmlDaLegenda } from "@/lib/server/legenda-da-capa";
 import { depsDaFila } from "@/lib/server/aprovacao/integracao";
 import { comoProjetoDaFila } from "@/lib/server/aprovacao/rotas";
@@ -546,8 +546,22 @@ export async function trocarNoArtigo(client: SupabaseClient, a: Aprovacao, asset
   return null;
 }
 
+/*
+ * A capa trocada não pode repetir um slide (10/12/2026): o carrossel do Jensen
+ * Huang saiu com a mesma foto na capa e no slide 1, porque a escolha das fotos
+ * dos slides confere contra a capa, e a troca da capa depois não conferia nada.
+ */
+export function capaRepeteSlide(contentJson: unknown, imageUrl: string): number | null {
+  const fotos = ((contentJson as { carrossel?: { fotos?: Array<{ imageUrl?: string }> } } | null)?.carrossel?.fotos ?? []) as Array<{ imageUrl?: string }>;
+  const nova = identidadeDaImagem(imageUrl);
+  const i = fotos.findIndex((f) => f?.imageUrl && identidadeDaImagem(f.imageUrl) === nova);
+  return i >= 0 ? i + 1 : null;
+}
+
 export async function trocarNoPost(a: Aprovacao, asset: AssetVisual, client: SupabaseClient): Promise<string | null> {
-  const { data: linha } = await client.from("social_posts").select("story_id").eq("id", a.pecaId).maybeSingle();
+  const { data: linha } = await client.from("social_posts").select("story_id, content_json").eq("id", a.pecaId).maybeSingle();
+  const repetido = capaRepeteSlide(linha?.content_json, asset.imageUrl);
+  if (repetido) return `a foto nova já é a do slide ${repetido} deste carrossel; escolha outra para a capa`;
   const storyId = typeof linha?.story_id === "string" && linha.story_id ? linha.story_id : a.pecaId;
   const ganchos = criarGanchosDeProducao({ ...mundoDeProducao(), imagem: async () => resultadoFixo(storyId, asset) });
   const motivo = "foto trocada pelo Claude no MCP";

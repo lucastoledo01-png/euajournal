@@ -8,7 +8,7 @@ import { modeloDoClaude, PedidoAoClaude } from "../newsletter/fluxo";
 import { proximoPassoDoDia, type DepsDoDiretor } from "./diretor";
 import { conferenteQueAnota, resultadoDaEscolha, type MaterialDaFoto } from "./fotos";
 import { pacoteDaEntrega } from "./pacotes";
-import { conferirPlano, minimoDeReelsDeVideo, reelsDeVideoDoDia, tetoDeCarrosseisDoDia, minimoDoInstagram, politicaBrasileira, tetoDeCarrosseis, veiculosLexicos, type MaterialDoPlano } from "./plano";
+import { conferirPlano, motivosDeAssuntoRepetido, minimoDeReelsDeVideo, reelsDeVideoDoDia, tetoDeCarrosseisDoDia, minimoDoInstagram, politicaBrasileira, tetoDeCarrosseis, veiculosLexicos, type MaterialDoPlano } from "./plano";
 import { itensEditados } from "./plano-na-fila";
 import { planosEmMemoria, PLANO_VAZIO } from "./plano-store";
 import { linhasDaTriagem, preFiltrar, type Coletada } from "./triagem";
@@ -109,7 +109,7 @@ describe("a triagem", () => {
 describe("o plano", () => {
   const material: MaterialDoPlano = {
     data: "2026-10-29",
-    volumes: { newsletter: { minimo: 2, maximo: 4 }, artigos: 3, instagram: 5 },
+    volumes: { newsletter: { minimo: 2, maximo: 4 }, artigos: 3, instagram: 10 },
     pautas: ["p1", "p2", "p3"].map((storyId) => ({ storyId, titulo: storyId, fonte: null, publicadoEm: null, eixo: null, pais: null, relevancia: 8, veiculos: 1, resumo: "", famoso: true })),
     reels: [{ id: "r1", fonte: "instagram", autor: "x", titulo: "t", nota: 50, link: null }],
     jaUsadas: { newsletter: [], artigos: [], instagram: ["p3"] },
@@ -134,6 +134,19 @@ describe("o plano", () => {
     const motivos = conferirPlano(soVideo, material);
     expect(motivos.some((m) => m.startsWith("a newsletter sai com 0"))).toBe(true);
     expect(motivos.some((m) => m.startsWith("o portal sai sem matéria"))).toBe(true);
+  });
+
+  it("no máximo 2 posts sobre o mesmo assunto (10/12/2026)", () => {
+    const titulos = [
+      { id: "a", titulo: "Fed sobe os juros dos EUA mesmo com e-mails da Casa Branca" },
+      { id: "b", titulo: "Dólar sobe depois que o Fed aumenta os juros" },
+      { id: "c", titulo: "Trump diz que Warsh, presidente do Fed, não quer enfrentar o conselho" },
+      { id: "d", titulo: "Trump prorroga trégua comercial com a China" },
+    ];
+    const motivos = motivosDeAssuntoRepetido(titulos);
+    expect(motivos).toHaveLength(1);
+    expect(motivos[0]).toContain('"fed"');
+    expect(motivosDeAssuntoRepetido(titulos.slice(1))).toEqual([]);
   });
 
   it("a pauta FRIA no post precisa do porque explícito (10/12/2026)", () => {
@@ -167,7 +180,7 @@ describe("o plano", () => {
       porque: { ...bom.porque, p4: "x" },
       cenas: { ...bom.cenas, p4: { consulta: "x y", objeto: "" } },
     };
-    const m = { ...material, pautas: [...material.pautas, { ...material.pautas[0], storyId: "p4", titulo: "p4" }] };
+    const m = { ...material, volumes: { ...material.volumes, instagram: 15 }, pautas: [...material.pautas, { ...material.pautas[0], storyId: "p4", titulo: "p4" }] };
     const semFormato = conferirPlano({ ...tres, formatos: { p1: "reel" } }, m);
     expect(semFormato.some((x) => x.includes("falta o formato do post p2"))).toBe(true);
     const comEstatico = conferirPlano({ ...tres, formatos: { p1: "reel", p2: "reel", p4: "estatico" } }, m);
@@ -177,16 +190,16 @@ describe("o plano", () => {
     expect(conferirPlano({ ...tres, formatos: { p1: "reel", p2: "reel", p4: "reel" } }, m)).toEqual([]);
   });
 
-  it("80% Reel de vídeo e 20% carrossel; o carrossel completa quando falta vídeo (09/12/2026)", () => {
+  it("80% Reel de vídeo e 20% carrossel; desde 10/12/2026 o carrossel NÃO completa quando falta vídeo", () => {
     expect(reelsDeVideoDoDia(22)).toBe(18);
     expect(reelsDeVideoDoDia(5)).toBe(4);
     expect(minimoDeReelsDeVideo(30, 22)).toBe(18);
     expect(minimoDeReelsDeVideo(7, 22)).toBe(7);
     expect(tetoDeCarrosseisDoDia(22, 18)).toBe(4);
-    expect(tetoDeCarrosseisDoDia(22, 7)).toBe(15);
+    expect(tetoDeCarrosseisDoDia(22, 7)).toBe(4);
     const m = { ...material, volumes: { ...material.volumes, instagram: 5 }, reels: ["r1", "r2", "r3", "r4"].map((id) => ({ ...material.reels[0], id })) };
     const muitoCarrossel = conferirPlano({ ...bom, reels: ["r1"], porque: { ...bom.porque, reels: "os outros vídeos são de fatos que já saíram" } }, m);
-    expect(muitoCarrossel.some((x) => x.startsWith("posts:"))).toBe(false);
+    expect(muitoCarrossel.some((x) => x.startsWith("posts:") && x.includes("cabem 1"))).toBe(true);
     const comVideo = conferirPlano({ ...bom, posts: ["p1", "p2"], reels: ["r1", "r2", "r3", "r4"], porque: { ...bom.porque, r2: "x", r3: "x", r4: "x" } }, m);
     expect(comVideo.some((x) => x.startsWith("posts:") && x.includes("cabem 1"))).toBe(true);
   });

@@ -49,6 +49,8 @@ export type MaterialDoComplemento = {
   jaUsadasNoInstagram: string[];
   noPerfil?: string[];
   pedido?: string;
+  /** Quantos carrosséis o dia aceita (20% da cadência, 10/12/2026). Ausente em tarefa antiga: não confere. */
+  tetoDeCarrosseis?: number;
 };
 
 function normalizarTitulo(t: string): string {
@@ -79,6 +81,12 @@ export function conferirComplemento(c: Complemento, m: MaterialDoComplemento): s
   for (const id of c.posts) if (!c.cenas[id]?.consulta) motivos.push(`cenas: falta a busca da foto de contexto de ${id}`);
   for (const id of [...c.posts, ...c.reels]) if (!c.porque[id]) motivos.push(`porque: falta a frase de ${id}`);
   motivos.push(...motivosDaPautaFria(c.posts, m.pautas, c.porque, "posts"));
+  // O complemento sozinho pôs 6 carrosséis em 10/12/2026: o teto do dia vale aqui também.
+  if (m.tetoDeCarrosseis !== undefined && m.noDia.length + c.posts.length > m.tetoDeCarrosseis) {
+    motivos.push(
+      `posts: o dia já tem ${m.noDia.length} carrossel(éis) e aceita ${m.tetoDeCarrosseis} (20% das peças); complete com Reel de vídeo em reels, ou devolva vazio`,
+    );
+  }
   return motivos;
 }
 
@@ -100,7 +108,7 @@ const SYSTEM = [
   "Escolha MAIS pautas para completar o dia, das listadas, com os mesmos critérios do plano, nesta ordem: o Brasil ligado aos EUA pelo bolso, sem política partidária (marcado BRASIL E EUA), gente conhecida do público brasileiro no centro (marcado GENTE CONHECIDA), o que está QUENTE (mais veículos contando o mesmo fato), utilidade que dá vontade de mandar para alguém. Variedade de editorias, nada de imigração.",
   "Notícia de empresa americana sem rosto e sem ligação com o Brasil, e vídeo de curiosidade sem notícia, só entram se não houver nada marcado BRASIL E EUA ou GENTE CONHECIDA (auditoria de 02/12/2026: 100 a 300 views, contra mais de 2 mil). O perfil é um jornal dos EUA: notícia só do Brasil não entra, política brasileira (marca POLÍTICA BRASILEIRA: político, eleição, STF, Congresso) não entra desde 09/12/2026, e a marca SÓ BRASIL pede que você confira no resumo se o fato envolve os EUA.",
   "Não repita assunto que o dia já tem (a lista JÁ NO DIA): a mesma história por outra fonte não conta como pauta nova.",
-  "O Instagram é 80% Reel de vídeo e 20% carrossel (09/12/2026): havendo vídeo sugerido que conte notícia, prefira Reel de vídeo em `reels`; o carrossel em `posts` completa o que o vídeo não cobre.",
+  "O Instagram é 80% Reel de vídeo e 20% carrossel (09/12/2026): o complemento é Reel de vídeo em `reels`. Carrossel só cabe enquanto o dia não passou do teto de carrosséis (10/12/2026); sem vídeo bom, devolva vazio.",
   "Cada post escolhido vira também matéria do blog e entra na newsletter, se ainda couber: escolha pauta com material para isso.",
   "Formato de cada post em `formatos`: \"carrossel\" (a notícia em slides, publicada como carrossel). O Reel é só o vídeo de terceiros, em `reels`.",
   REGRA_DA_RELEVANCIA,

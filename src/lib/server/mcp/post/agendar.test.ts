@@ -95,7 +95,7 @@ describe("montar e agendar o post do Claude", () => {
     expect(r).toMatchObject({ ok: false });
   });
 
-  it("a prévia traz a peça e a legenda com o crédito curto da foto; sem formato, e até \"estatico\", sai Reel de foto (10/11/2026)", async () => {
+  it("sem slides, a prévia recusa em vez de virar Reel de foto (10/12/2026)", async () => {
     const d = await deps(true);
     const comReel = {
       ...d,
@@ -104,14 +104,9 @@ describe("montar e agendar o post do Claude", () => {
     };
     for (const formato of [undefined, "estatico" as const]) {
       const r = await montarPost(projeto({}), { storyId: "s1", data: "2026-10-28", ...(formato ? { formato } : {}) }, comReel);
-      if (!r.ok) throw new Error(r.error);
-      expect(r.formato).toBe("reel");
-      expect(r.png.toString()).toBe("QUADRO");
+      expect(r.ok).toBe(false);
+      if (!r.ok) expect(r.error).toMatch(/carrossel não fecha/);
     }
-    const r = await montarPost(projeto({}), { storyId: "s1", data: "2026-10-28" }, comReel);
-    if (!r.ok) throw new Error(r.error);
-    expect(r.manchete).toBe(COPY.headline);
-    expect(r.legenda).toContain("Fulano de Tal");
   });
 
   it("sem a fila em enforce, nada é agendado", async () => {

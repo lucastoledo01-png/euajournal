@@ -25,7 +25,7 @@ import { coletorAindaBuscando, niveisDoWorker, textoDosNiveis, workerConfigurado
 import { abrirPacote } from "./pacotes";
 import { textoGuardadoPeloColetor } from "../../acervo-externo/noticias-do-coletor";
 import { abrirComplemento as abrirTarefaDoComplemento, type MaterialDoComplemento } from "./complemento";
-import { abrirPlano, interesseDoPublico, ordemDasPautas, pautaDoPlano, pesoDaPauta, reelsDoPlano, veiculosLexicos, volumesDoProjeto, type MaterialDoPlano } from "./plano";
+import { abrirPlano, interesseDoPublico, ordemDasPautas, pautaDoPlano, pesoDaPauta, reelsDoPlano, tetoDeCarrosseisDoDia, veiculosLexicos, volumesDoProjeto, type MaterialDoPlano } from "./plano";
 import { artigosDoPlano, formatoDoPost, newsletterDoPlano, planosSupabase, postEscritoEmSlides, postsDoPlano, type PlanoDoDia } from "./plano-store";
 import { abrirTriagem, preFiltrar, type Coletada } from "./triagem";
 import { fontesPrioritarias, pesoDaFontePrioritaria } from "./fontes-prioritarias";
@@ -366,6 +366,7 @@ export function depsDoDiretor(client: SupabaseClient): DepsDoDiretor {
         reels: sugeridos,
         noDia,
         jaUsadasNoInstagram: jaUsadas,
+        tetoDeCarrosseis: tetoDeCarrosseisDoDia(volumesDoProjeto(projeto).instagram),
         noPerfil: await manchetesDoPerfil(client, projeto.id, new Date(agora - DIAS_DO_PERFIL_NO_PLANO * 86_400_000).toISOString().slice(0, 10)),
         ...(pedido ? { pedido } : {}),
       };

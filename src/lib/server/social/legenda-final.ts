@@ -247,7 +247,28 @@ export function autorDaFoto(foto: FotoCreditavel): string {
   if (/https?:\/\/|www\./i.test(nome)) return "";
   if (/^(wikimedia|commons|pexels|unsplash|openverse|flickr)\b/i.test(nome)) return "";
   if (siglaDaLicenca(nome) || /^cc0$|dom[ií]nio p[uú]blico|public domain/i.test(nome)) return "";
-  return nome.length > 60 ? nome.slice(0, 60).replace(/\s+\S*$/, "") : nome;
+  const conferido = nomeQueAssina(nome);
+  if (!conferido) return "";
+  return conferido.length > 60 ? conferido.slice(0, 60).replace(/\s+\S*$/, "") : conferido;
+}
+
+/*
+ * O nome que assina a foto (10/12/2026). A fila de 10/12 saiu com "REUTERS",
+ * "United States of America" e "Coolcaesar" na linha de crédito: a agência em
+ * caixa alta, o campo de autor que o Commons preenche com o país nas obras do
+ * governo americano, e o apelido de usuário do Commons. A agência sozinha
+ * assina como instituição, com a grafia dela; o país sai. O apelido fica.
+ */
+const AGENCIAS: Record<string, string> = { reuters: "Reuters", ap: "AP", afp: "AFP", "associated press": "AP", "getty images": "Getty Images", bloomberg: "Bloomberg", efe: "EFE" };
+const PAISES_COMO_AUTOR = /^(united states( of america)?|usa|u\.s\.a?\.?|estados unidos|brasil|brazil|us government|u\.s\. government)$/i;
+
+export function nomeQueAssina(nome: string): string {
+  const t = nome.trim();
+  const agencia = AGENCIAS[t.toLowerCase()];
+  if (agencia) return agencia;
+  if (PAISES_COMO_AUTOR.test(t)) return "";
+  // O apelido do Commons (Coolcaesar) FICA: em CC BY e CC BY-SA ele é o autor que a licença manda creditar.
+  return t;
 }
 
 /**

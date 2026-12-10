@@ -200,7 +200,7 @@ export type Compatibilidade = { ok: true } | { ok: false; motivo: string };
  * para "60%", e "US$ 1.440" não vale para "1.440 pedidos".
  */
 export function numeroCompativel(gerado: ClaimNumerica, doMaterial: ClaimNumerica[]): Compatibilidade {
-  const mesmoValor = doMaterial.filter((f) => f.valor === gerado.valor);
+  const mesmoValor = doMaterial.filter((f) => f.valor === gerado.valor || arredondaPara(f, gerado));
 
   if (mesmoValor.length === 0) {
     return { ok: false, motivo: `o valor ${gerado.bruto} não aparece no material` };
@@ -224,7 +224,41 @@ export function numeroCompativel(gerado: ClaimNumerica, doMaterial: ClaimNumeric
   };
 }
 
+/*
+ * Arredondamento (10/12/2026): o real se escreve com duas casas, e a fonte diz
+ * "5.7320". "R$ 5,73" é o mesmo valor arredondado, e a conferência por dígito
+ * puro o lia como número inventado. Vale só quando o texto gerado tem uma ou
+ * duas casas decimais, a fonte tem três ou mais, e o arredondamento bate.
+ */
+export function arredondaPara(fonte: ClaimNumerica, gerado: ClaimNumerica): boolean {
+  const casasDoGerado = /\d[.,](\d{1,2})$/.exec(gerado.bruto.replace(/[^\d.,]+$/, ""));
+  const casasDaFonte = /\d[.,](\d{3,6})$/.exec(fonte.bruto.replace(/[^\d.,]+$/, ""));
+  if (!casasDoGerado || !casasDaFonte) return false;
+  const g = gerado.valor;
+  const f = fonte.valor;
+  const sobra = casasDaFonte[1].length - casasDoGerado[1].length;
+  if (sobra <= 0 || f.length !== g.length + sobra) return false;
+  const base = BigInt(f.slice(0, g.length));
+  const arredondado = Number(f[g.length]) >= 5 ? base + BigInt(1) : base;
+  return arredondado.toString().padStart(g.length, "0") === g;
+}
+
+/*
+ * "Quarter-point" é 0,25 ponto (10/12/2026): o Reel do Warsh anunciando a alta
+ * de juros caiu porque a fonte escreve a fração por extenso e a manchete dizia
+ * "0,25 ponto". O material ganha o número escrito ao lado da palavra.
+ */
+const FRACOES_POR_EXTENSO: Array<[RegExp, string]> = [
+  [/\bquarter[- ]percentage[- ]point\b|\bquarter[- ]point\b|\bquarter of a (?:percentage )?point\b/gi, "0.25 percentage point"],
+  [/\bhalf[- ]percentage[- ]point\b|\bhalf[- ]point\b|\bhalf a (?:percentage )?point\b/gi, "0.5 percentage point"],
+  [/\bthree[- ]quarters? (?:of a )?(?:percentage )?point\b/gi, "0.75 percentage point"],
+];
+
+export function comFracoesEmNumero(texto: string): string {
+  return FRACOES_POR_EXTENSO.reduce((t, [re, troca]) => t.replace(re, (m) => `${m} (${troca})`), texto);
+}
+
 /** Os números do material, extraídos peça por peça para a vizinhança valer. */
 export function numerosDoMaterial(pedacos: string[]): ClaimNumerica[] {
-  return pedacos.flatMap((p) => extrairNumeros(p ?? ""));
+  return pedacos.flatMap((p) => extrairNumeros(comFracoesEmNumero(p ?? "")));
 }

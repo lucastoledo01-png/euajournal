@@ -369,9 +369,55 @@ export function minimoDeReelsDeVideo(sugeridos: number, tetoDoInstagram: number)
   return Math.max(0, Math.min(reelsDeVideoDoDia(tetoDoInstagram), sugeridos));
 }
 
-/** Teto de carrossel: 20% das peças; quando falta vídeo, o carrossel completa o dia. */
-export function tetoDeCarrosseisDoDia(tetoDoInstagram: number, reelsNoPlano: number): number {
-  return Math.max(tetoDoInstagram - reelsDeVideoDoDia(tetoDoInstagram), tetoDoInstagram - reelsNoPlano);
+/*
+ * Teto de carrossel: 20% das peças, e ponto (10/12/2026, regra do dono). Até
+ * aqui o carrossel completava o dia quando faltava vídeo, e o dia 10/12 saiu
+ * com 12 carrosséis e 1 Reel. Sem vídeo bom, o dia fica com menos peças.
+ */
+export function tetoDeCarrosseisDoDia(tetoDoInstagram: number, _reelsNoPlano = 0): number {
+  return Math.max(1, tetoDoInstagram - reelsDeVideoDoDia(tetoDoInstagram));
+}
+
+/*
+ * No máximo 2 posts sobre o mesmo assunto no dia (10/12/2026): o dia saiu com
+ * três carrosséis do Fed (a alta, o dólar depois da alta, Trump contra o
+ * Warsh). O assunto é o nome próprio que se repete nos títulos; Trump, EUA e
+ * Brasil ficam de fora da conta, porque estão em fatos diferentes todo dia.
+ */
+export const MAXIMO_POR_ASSUNTO = 2;
+const NOMES_DE_TODO_DIA = new Set(["trump", "donald", "eua", "brasil", "estados", "unidos", "casa", "branca", "governo"]);
+
+// Palavra com maiúscula que não nomeia assunto (início de frase, verbo, artigo, em português e em inglês).
+const NAO_E_ASSUNTO = new Set(
+  "the a an and of for how why what who when new after over with from into its as at by on in to is are was says said will could may can este esta isso nos nas dos das com para por sem sob apos depois antes entre mais menos como quando onde quem que governo empresa empresas acoes mercado mercados dolar juros alta queda novo nova novos novas veja entenda saiba".split(" "),
+);
+
+/** Pura: os nomes próprios do título que dizem o assunto ("fed", "warsh", "nvidia"). */
+export function nomesDoAssunto(titulo: string): Set<string> {
+  const saida = new Set<string>();
+  for (const p of titulo.split(/[^\p{L}\p{N}]+/u).filter(Boolean)) {
+    if (!/^\p{Lu}/u.test(p) || p.length < 3) continue;
+    const chave = semAcento(p);
+    if (!NAO_E_ASSUNTO.has(chave)) saida.add(chave);
+  }
+  return saida;
+}
+
+export function motivosDeAssuntoRepetido(titulos: Array<{ id: string; titulo: string }>): string[] {
+  const porNome = new Map<string, string[]>();
+  for (const { id, titulo } of titulos) {
+    for (const n of nomesDoAssunto(titulo)) {
+      if (NOMES_DE_TODO_DIA.has(n)) continue;
+      porNome.set(n, [...(porNome.get(n) ?? []), id]);
+    }
+  }
+  const motivos: string[] = [];
+  for (const [nome, ids] of porNome) {
+    if (new Set(ids).size > MAXIMO_POR_ASSUNTO) {
+      motivos.push(`posts: ${new Set(ids).size} posts sobre "${nome}" (${[...new Set(ids)].join(", ")}); o dia leva no máximo ${MAXIMO_POR_ASSUNTO} sobre o mesmo assunto`);
+    }
+  }
+  return motivos;
 }
 
 /**
@@ -488,7 +534,7 @@ export function conferirPlano(itens: ItensDoPlano, material: MaterialDoPlano): s
   const tetoDeCarrossel = tetoDeCarrosseisDoDia(v.instagram, itens.reels.length);
   if (itens.posts.length > tetoDeCarrossel) {
     motivos.push(
-      `posts: ${itens.posts.length} carrossel(éis) com ${itens.reels.length} Reel(s) de vídeo; o Instagram é 80% Reel de vídeo e 20% carrossel, então cabem ${tetoDeCarrossel}. Ponha mais vídeo em reels ou tire carrossel`,
+      `posts: ${itens.posts.length} carrossel(éis); o Instagram é 80% Reel de vídeo e 20% carrossel, então cabem ${tetoDeCarrossel} por dia, mesmo quando falta vídeo. Tire carrossel; sem vídeo bom, o dia fica com menos peças (diga por quê em porque.instagram)`,
     );
   }
   // O vídeo que o plano recusou com motivo (velho, repetido) não conta para o mínimo do dia.
@@ -505,6 +551,9 @@ export function conferirPlano(itens: ItensDoPlano, material: MaterialDoPlano): s
   for (const id of comFoto) if (!itens.cenas[id]?.consulta) motivos.push(`cenas: falta a busca da foto de contexto de ${id}`);
   for (const id of [...comFoto, ...itens.reels]) if (!itens.porque[id]) motivos.push(`porque: falta a frase de ${id}`);
   motivos.push(...motivosDaPautaFria(itens.posts, material.pautas, itens.porque, "posts"));
+  motivos.push(
+    ...motivosDeAssuntoRepetido(itens.posts.map((id) => ({ id, titulo: material.pautas.find((p) => p.storyId === id)?.titulo ?? "" }))),
+  );
 
   if (comFoto.size === 0 && itens.reels.length === 0) motivos.push("o plano está vazio");
   return motivos;
@@ -522,7 +571,7 @@ const SYSTEM = [
   "Prefira NARRATIVAS: a história que está andando e rende capítulo (personagem conhecido, conflito, virada, número que surpreende, decisão com consequência), e não o comunicado frio ou a matéria de serviço. Pauta fria só completa o dia.",
   "NEWSLETTER E PORTAL NÃO DEPENDEM DO INSTAGRAM (10/12/2026): com o Instagram 80% vídeo, o dia tem poucos posts, então escolha sempre as pautas da newsletter em `newsletter` e as do portal em `artigos`, inclusive as que não viram post.",
   "Newsletter: as pautas mais fortes do dia, a mais forte primeiro. Matérias do portal: pautas com material para um texto completo e que alguém procuraria no Google. Posts: as mais quentes e visuais, com gente ou marca conhecida no centro. Reels sugeridos (vídeos de terceiros): só vídeo que conte uma notícia, sem humor.",
-  "O INSTAGRAM É 80% REEL DE VÍDEO E 20% CARROSSEL (09/12/2026, decisão do dono): o dia leva todas as peças da cadência. 80% são Reels de vídeo de terceiros em `reels` (a fala da pessoa, legendada); 20% são posts de notícia em `posts`, em carrossel de slides. Quando não há vídeo bom o bastante, diga por quê em porque.reels e o carrossel completa o dia.",
+  "O INSTAGRAM É 80% REEL DE VÍDEO E 20% CARROSSEL (09/12/2026, decisão do dono): o dia leva todas as peças da cadência. 80% são Reels de vídeo de terceiros em `reels` (a fala da pessoa, legendada); 20% são posts de notícia em `posts`, em carrossel de slides. Quando não há vídeo bom o bastante, diga por quê em porque.reels e porque.instagram: o dia fica com menos peças, e o carrossel NÃO completa (10/12/2026). No máximo 2 posts sobre o mesmo assunto no dia.",
   "Formato de cada post, em `formatos`: \"carrossel\", a notícia em slides (capa com o protagonista em close, de 1 a 4 passos com foto cada e o fechamento da newsletter), publicada como carrossel. A pauta de pouco material vira o carrossel curto. Não existe vídeo montado com os slides.",
   "SÓ O QUE ESTÁ QUENTE AGORA, de hoje ou de ontem: notícia que requenta fato de dias atrás (mesmo publicada hoje por outro veículo) não entra, vídeo publicado antes de ontem não entra, e nada que já saiu no perfil volta, nem como pauta nem como vídeo. Desdobramento só com fato NOVO de hoje. Sem vídeo novo que sirva, deixe `reels` vazio: não complete com vídeo velho.",
   "VÍDEO DA PAUTA (04/12/2026): o vídeo marcado VÍDEO DA PAUTA é o vídeo cru de um canal da lista (Bloomberg, Reuters, AP, AFP, a Casa Branca, o C-SPAN) sobre uma pauta da lista; prefira-o a qualquer outro. BLOOMBERG E REUTERS na frente (09/12/2026, pedido do dono): entre vídeos de valor parecido, escolha o deles. O marcado REEL EDITADO POR VEÍCULO chega com o logotipo e a legenda do veículo gravados: só entra quando não houver vídeo de canal que sirva.",

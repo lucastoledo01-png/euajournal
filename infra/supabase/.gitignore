@@ -1,0 +1,4 @@
+volumes/db/data/
+volumes/db/data-v2/
+volumes/storage/
+.env

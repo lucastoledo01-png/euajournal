@@ -1,4 +1,4 @@
-import { baixarFoto, comporFotoInteira, origemPermitida } from "@/lib/server/visual/foto-inteira";
+import { baixarFoto, comporFotoInteira, origemPermitida, semStorageAntigo } from "@/lib/server/visual/foto-inteira";
 
 /**
  * A foto inteira, sem corte, numa moldura 5:3 (14/10/2026), servida como
@@ -15,7 +15,7 @@ export async function GET(request: Request) {
     return new Response("origem não permitida", { status: 400 });
   }
   try {
-    const jpg = await comporFotoInteira(await baixarFoto(src));
+    const jpg = await comporFotoInteira(await baixarFoto(semStorageAntigo(src)));
     return new Response(new Uint8Array(jpg), {
       headers: {
         "Content-Type": "image/jpeg",

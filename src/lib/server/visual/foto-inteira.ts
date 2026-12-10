@@ -30,6 +30,7 @@ export const HOSTS_DA_FOTO_INTEIRA = [
   "live.staticflickr.com",
   "azqpdesusdzqndvsqmko.supabase.co",
   "ybkcxlztmsunqyinemap.supabase.co",
+  "db.euajournal.com",
   "euajournal.com",
   "www.camara.leg.br",
   "www.whitehouse.gov",

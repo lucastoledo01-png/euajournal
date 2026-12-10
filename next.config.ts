@@ -97,6 +97,8 @@ const nextConfig: NextConfig = {
       { protocol: "https", hostname: "azqpdesusdzqndvsqmko.supabase.co" },
       // O projeto Supabase novo, no plano Pro (09/11/2026). O antigo fica enquanto houver link velho.
       { protocol: "https", hostname: "ybkcxlztmsunqyinemap.supabase.co" },
+      // Supabase próprio na VPS (10/12/2026), o mesmo Storage com outro endereço.
+      { protocol: "https", hostname: "db.euajournal.com" },
       { protocol: "https", hostname: "casaloti.ia.br" },
       { protocol: "https", hostname: "euajournal.com" },
       /*

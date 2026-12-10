@@ -239,6 +239,7 @@ export const HOSTS_OTIMIZAVEIS = [
   "images.unsplash.com",
   "azqpdesusdzqndvsqmko.supabase.co",
   "ybkcxlztmsunqyinemap.supabase.co",
+  "db.euajournal.com",
   "casaloti.ia.br",
   "euajournal.com",
   "upload.wikimedia.org",

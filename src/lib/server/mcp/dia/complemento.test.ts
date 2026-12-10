@@ -95,6 +95,13 @@ describe("o complemento do dia", () => {
   };
   const bom = { posts: ["s1"], reels: ["r1"], formatos: { s1: "reel" as const }, cenas: { s1: { consulta: "court building", objeto: "" } }, porque: { s1: "quente", r1: "fala do CEO" } };
 
+  it("o teto de carrossel não recusa o complemento vazio nem o só de Reel (10/12/2026)", () => {
+    const cheio = { ...material, noDia: Array.from({ length: 12 }, (_, i) => `d${i}`), tetoDeCarrosseis: 4 };
+    expect(conferirComplemento({ posts: [], reels: [], formatos: {}, cenas: {}, porque: {} }, cheio)).toEqual([]);
+    expect(conferirComplemento({ posts: [], reels: ["r1"], formatos: {}, cenas: {}, porque: { r1: "fala do CEO" } }, cheio)).toEqual([]);
+    expect(conferirComplemento(bom, cheio).some((m) => m.includes("aceita 4"))).toBe(true);
+  });
+
   it("aceita o complemento dentro das regras, e o vazio também", () => {
     expect(conferirComplemento(bom, material)).toEqual([]);
     expect(conferirComplemento({ posts: [], reels: [], formatos: {}, cenas: {}, porque: {} }, material)).toEqual([]);

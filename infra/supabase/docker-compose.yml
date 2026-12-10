@@ -605,6 +605,35 @@ services:
           /etc/pooler/pooler.exs)\" && /app/bin/server"
       ]
 
+  # Backup noturno do banco (10/12/2026). O Supabase pago fazia backup diário;
+  # aqui não há. Um dump por dia, às 07:00 UTC, guardado sete dias numa pasta
+  # do mesmo disco. Protege contra erro humano, não contra perda do disco.
+  backup:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    volumes:
+      - ./volumes/backups:/backups:z
+    environment:
+      PGHOST: db
+      PGPORT: ${POSTGRES_PORT}
+      PGUSER: postgres
+      PGDATABASE: ${POSTGRES_DB}
+      PGPASSWORD: ${POSTGRES_PASSWORD}
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        while true; do
+          espera=$$(( (25200 - $$(date -u +%s) % 86400 + 86400) % 86400 ))
+          [ "$$espera" -eq 0 ] && espera=86400
+          sleep "$$espera"
+          f=/backups/euajournal-$$(date -u +%Y%m%d).dump
+          pg_dump --format=custom --no-owner --schema=public --schema=storage --file="$$f.tmp" && mv "$$f.tmp" "$$f" && echo "backup ok $$f"
+          ls -1t /backups/*.dump 2>/dev/null | tail -n +8 | xargs -r rm -f
+        done
+
 volumes:
   db-config-v2:
   deno-cache:

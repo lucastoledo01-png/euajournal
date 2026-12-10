@@ -3552,3 +3552,34 @@ estúdio, quase sempre analista que o público não conhece. O código que tira 
 propaganda costurada pelo Google DAI ficou no coletor, desligado.
 
 Primeiro Reel da C-SPAN (Rubio, 34 s) aprovado pelo dono em 09/12/2026.
+
+## O termômetro da pauta: gente famosa e grande assunto, a fria só sem alternativa (10/12/2026)
+
+O dono, lendo os Reels de 09/12 (um economista do Fed que ninguém conhece, "AOC
+vai disputar o Senado em 2028"): o dia é de gente famosa e de grande assunto de
+massa, e a pauta fria só entra quando não há alternativa, dito com todas as
+letras. Não é só tecnologia: a pergunta é se o brasileiro que rola o feed
+reconhece o nome ou o assunto na hora.
+
+- **GRANDE ASSUNTO** é marca nova (`grandeAssunto`, em `mcp/dia/plano.ts`), em
+  português e em inglês: IA e robôs, as big techs, NASA, Wall Street, dólar,
+  bitcoin, ataque hacker, e a cultura pop com dinheiro em jogo (Marvel, GTA,
+  Take-Two). Vale 2 no peso; a gente conhecida subiu de 2 para 3, e Bill Gates,
+  Nadella e Tim Cook entraram nos sobrenomes famosos.
+- **FRIA** é a pauta sem gente conhecida, sem grande assunto, sem o Brasil e
+  sem estar QUENTE. Perde 2 no peso, leva a marca na lista, e o post FRIO só
+  passa na conferência do plano e do complemento com o `porque` começando por
+  "FRIA:" e dizendo qual falta cobre (`motivosDaPautaFria`). Para vídeo a
+  regra é de prompt (`REGRA_DA_PAUTA_FRIA`): a plataforma não sabe se quem
+  fala é conhecido.
+- **Newsletter e portal não dependem do Instagram.** Com o feed 80% vídeo, o
+  dia tem poucos posts; o plano é recusado se a newsletter (as pautas dela mais
+  os posts) ficar abaixo do mínimo ou se o portal ficar sem matéria.
+
+## O molde B do Reel de vídeo desceu (10/12/2026)
+
+O dono viu no celular a marca colada no botão de voltar do Instagram e o bloco
+alto demais. A marca desceu de y 250 para 400, a manchete de base 560 para 475,
+e a legenda da fala de 1395/1300 para 1480/1450, até onde a legenda de duas
+linhas ainda termina antes de y 1615, onde começa a interface de baixo do
+Instagram nas capturas dele (`montar-reel.ts`).

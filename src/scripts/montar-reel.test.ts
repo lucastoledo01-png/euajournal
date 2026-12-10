@@ -64,10 +64,10 @@ describe("montar-reel", () => {
         { inicio: 2.4, fim: 6.2, texto: "ele estudou em Princeton." },
       ],
     });
-    expect(TOPO_DA_LEGENDA).toEqual({ comManchete: 1395, depois: 1300 });
+    expect(TOPO_DA_LEGENDA).toEqual({ comManchete: 1480, depois: 1450 });
     expect(f).toContain("fade=t=out:st=3.5:d=0.5:alpha=1");
-    expect(f).toContain("[s0][3:v]overlay=x=0:y='if(lt(t,4),1395,1300)':eval=frame:enable='between(t,0,1.9)':shortest=1[s1]");
-    expect(f).toContain("[s1][4:v]overlay=x=0:y='if(lt(t,4),1395,1300)':eval=frame:enable='between(t,2.4,6.2)':shortest=1[s2]");
+    expect(f).toContain("[s0][3:v]overlay=x=0:y='if(lt(t,4),1480,1450)':eval=frame:enable='between(t,0,1.9)':shortest=1[s1]");
+    expect(f).toContain("[s1][4:v]overlay=x=0:y='if(lt(t,4),1480,1450)':eval=frame:enable='between(t,2.4,6.2)':shortest=1[s2]");
     expect(f.endsWith("[s2]null[s]")).toBe(true);
     // Sem legenda, o molde B de sempre.
     expect(filtroDoMoldeB({ corte: null, segundosDaManchete: 4 }).endsWith("[b][m]overlay=0:0:shortest=1[s0];[s0]null[s]")).toBe(true);

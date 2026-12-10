@@ -110,7 +110,7 @@ describe("o plano", () => {
   const material: MaterialDoPlano = {
     data: "2026-10-29",
     volumes: { newsletter: { minimo: 2, maximo: 4 }, artigos: 3, instagram: 5 },
-    pautas: ["p1", "p2", "p3"].map((storyId) => ({ storyId, titulo: storyId, fonte: null, publicadoEm: null, eixo: null, pais: null, relevancia: 8, veiculos: 1, resumo: "" })),
+    pautas: ["p1", "p2", "p3"].map((storyId) => ({ storyId, titulo: storyId, fonte: null, publicadoEm: null, eixo: null, pais: null, relevancia: 8, veiculos: 1, resumo: "", famoso: true })),
     reels: [{ id: "r1", fonte: "instagram", autor: "x", titulo: "t", nota: 50, link: null }],
     jaUsadas: { newsletter: [], artigos: [], instagram: ["p3"] },
   };
@@ -127,6 +127,20 @@ describe("o plano", () => {
 
   it("passa quando respeita volume, pool, cena e porquê", () => {
     expect(conferirPlano(bom, material)).toEqual([]);
+  });
+
+  it("newsletter e portal não ficam vazios quando o dia tem poucos posts (10/12/2026)", () => {
+    const soVideo = { ...bom, newsletter: [], artigos: [], posts: [], formatos: {}, porque: { r1: "vídeo forte", instagram: "só havia um vídeo bom hoje" } };
+    const motivos = conferirPlano(soVideo, material);
+    expect(motivos.some((m) => m.startsWith("a newsletter sai com 0"))).toBe(true);
+    expect(motivos.some((m) => m.startsWith("o portal sai sem matéria"))).toBe(true);
+  });
+
+  it("a pauta FRIA no post precisa do porque explícito (10/12/2026)", () => {
+    const fria = { ...material, pautas: material.pautas.map((p) => ({ ...p, famoso: false })) };
+    expect(conferirPlano(bom, fria).filter((m) => m.includes("é FRIA"))).toHaveLength(2);
+    const explicito = { ...bom, porque: { ...bom.porque, p1: "FRIA: só sobrou ela de economia hoje", p2: "FRIA: a única de política americana" } };
+    expect(conferirPlano(explicito, fria).filter((m) => m.includes("é FRIA"))).toEqual([]);
   });
 
   it("vídeo primeiro: com vídeo sugerido, o dia leva Reel de vídeo (09/11/2026)", () => {

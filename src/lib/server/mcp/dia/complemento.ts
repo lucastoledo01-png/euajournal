@@ -1,7 +1,7 @@
 import { z } from "zod";
 import type { Project } from "@/lib/server/projects";
 import type { Tarefa, TarefasStore } from "../tarefas-store";
-import { blocoDoPerfil, motivosDeFormato, linhaDoReel, marcasDaPauta, REGRA_DA_RELEVANCIA, REGRA_DO_ASSUNTO_ANTIGO, type MaterialDoPlano, type PautaDoPlano } from "./plano";
+import { blocoDoPerfil, motivosDaPautaFria, motivosDeFormato, linhaDoReel, marcasDaPauta, REGRA_DA_PAUTA_FRIA, REGRA_DA_RELEVANCIA, REGRA_DO_ASSUNTO_ANTIGO, type MaterialDoPlano, type PautaDoPlano } from "./plano";
 import { FORMATOS_DO_POST, postsDoPlano, type ItensDoPlano, type PlanoDoDia, type PlanosStore } from "./plano-store";
 
 /**
@@ -78,6 +78,7 @@ export function conferirComplemento(c: Complemento, m: MaterialDoComplemento): s
   motivos.push(...motivosDeFormato(c.posts, c.formatos));
   for (const id of c.posts) if (!c.cenas[id]?.consulta) motivos.push(`cenas: falta a busca da foto de contexto de ${id}`);
   for (const id of [...c.posts, ...c.reels]) if (!c.porque[id]) motivos.push(`porque: falta a frase de ${id}`);
+  motivos.push(...motivosDaPautaFria(c.posts, m.pautas, c.porque, "posts"));
   return motivos;
 }
 
@@ -103,6 +104,7 @@ const SYSTEM = [
   "Cada post escolhido vira também matéria do blog e entra na newsletter, se ainda couber: escolha pauta com material para isso.",
   "Formato de cada post em `formatos`: \"carrossel\" (a notícia em slides, publicada como carrossel). O Reel é só o vídeo de terceiros, em `reels`.",
   REGRA_DA_RELEVANCIA,
+  REGRA_DA_PAUTA_FRIA,
   REGRA_DO_ASSUNTO_ANTIGO,
   "Se nenhuma pauta da lista vale um post, devolva as listas vazias: é melhor que encher o dia.",
 ].join("\n");

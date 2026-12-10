@@ -143,8 +143,17 @@ document.fonts.ready.then(()=>{caber(document.getElementById('btt'),760,176,90);
  * "eua." do Instagram, e não "eua.journal" escrito em texto, e o bloco da
  * manchete sobe para fora da faixa de baixo, onde o Instagram desenha legenda,
  * nome do perfil e botões. Com a base a 250 px a manchete ficava coberta.
+ *
+ * Em 10/12/2026 o dono viu no celular a marca colada no botão de voltar do
+ * Instagram e o bloco todo alto demais, e pediu tudo um pouco mais para baixo.
+ * Medido nas capturas dele, a interface de baixo começa por volta de y 1615:
+ * a marca desceu 150 px, a manchete 85 px e a legenda da fala até onde a
+ * legenda de duas linhas ainda termina acima disso.
  */
-export const BASE_DO_MOLDE_B = 560;
+export const BASE_DO_MOLDE_B = 475;
+
+/** Onde a marca "eua." fica no molde B (topo, em px do 1080x1920). */
+export const TOPO_DA_MARCA_B = 400;
 
 /*
  * A manchete do molde B fica na tela só no começo (09/11/2026, pedido do dono):
@@ -163,9 +172,9 @@ function htmlDoMoldeB(p: Pedido, comManchete = true): string {
   return `<!doctype html><meta charset=utf-8>${FONTES}<style>
 *{box-sizing:border-box}html,body{margin:0;background:transparent}body{width:1080px;height:1920px;position:relative;overflow:hidden}
 .abs{position:absolute}
-#topo{left:0;right:0;top:0;height:320px;background:linear-gradient(180deg,rgba(0,0,0,.45),rgba(0,0,0,0))}
+#topo{left:0;right:0;top:0;height:${TOPO_DA_MARCA_B + 70}px;background:linear-gradient(180deg,rgba(0,0,0,.45),rgba(0,0,0,0))}
 #sc{left:0;right:0;bottom:0;height:900px;background:linear-gradient(180deg,rgba(0,0,0,0),rgba(0,0,0,.6) 45%,rgba(0,0,0,.72))}
-#tab{left:91px;top:250px;width:210px;filter:drop-shadow(0 2px 10px rgba(0,0,0,.45))}
+#tab{left:91px;top:${TOPO_DA_MARCA_B}px;width:210px;filter:drop-shadow(0 2px 10px rgba(0,0,0,.45))}
 #base{left:91px;right:60px;bottom:${BASE_DO_MOLDE_B}px}
 #cat{display:inline-block;margin:0 0 18px 16px;background:#e5334b;color:#fff;font-family:"Source Serif 4";font-weight:700;font-size:28px;letter-spacing:.06em;padding:7px 18px 5px}
 .ln{display:block;width:max-content;max-width:930px;margin-bottom:8px;background:#fff;color:#111;font-family:"Source Serif 4";font-weight:700;font-size:62px;line-height:80px;padding:2px 18px 0;white-space:nowrap}
@@ -181,12 +190,13 @@ document.fonts.ready.then(()=>{for(const l of document.querySelectorAll('.ln'))c
 
 /*
  * A legenda da fala no molde B (09/11/2026): faixa preta translúcida, Inter
- * 800 de 42 px, centralizada. O topo fica em y 1395 enquanto a manchete está
- * na tela (logo abaixo dela) e sobe para y 1300 depois que ela some; as duas
+ * 800 de 42 px, centralizada. O topo fica em y 1480 enquanto a manchete está
+ * na tela (logo abaixo dela) e sobe para y 1450 depois que ela some (eram 1395
+ * e 1300 até 10/12/2026, quando o dono pediu o bloco mais baixo); as duas
  * posições ficam acima da faixa de baixo, onde o Instagram desenha a legenda
  * do post e os botões.
  */
-export const TOPO_DA_LEGENDA = { comManchete: 1395, depois: 1300 } as const;
+export const TOPO_DA_LEGENDA = { comManchete: 1480, depois: 1450 } as const;
 
 function htmlDaLegenda(texto: string): string {
   return `<!doctype html><meta charset=utf-8>${FONTES}<style>
@@ -298,8 +308,8 @@ export function cadeiaDoVideoB(
 /**
  * Pura: o filtro inteiro do molde B. Entradas: 0 o vídeo, 1 a camada sem a
  * manchete, 2 a camada da manchete, e de 3 em diante uma imagem por legenda.
- * Cada legenda aparece no seu intervalo, com o topo em y 1395 enquanto a
- * manchete está na tela e em y 1300 depois.
+ * Cada legenda aparece no seu intervalo, com o topo em TOPO_DA_LEGENDA.comManchete
+ * enquanto a manchete está na tela e em TOPO_DA_LEGENDA.depois depois.
  */
 export function filtroDoMoldeB(opcoes: {
   corte: Pedido["corte"];

@@ -60,6 +60,8 @@ export type PautaDoPlano = {
   soBrasil?: boolean;
   /** Uma pessoa conhecida do grande público brasileiro está no fato. */
   famoso?: boolean;
+  /** O fato é de um grande assunto de massa (IA, big tech, Wall Street, dólar, bitcoin, ataque hacker, Marvel, GTA). Ver `GRANDE_ASSUNTO`. */
+  grandeAssunto?: boolean;
   /** Política brasileira sem dinheiro nem acordo com os EUA: fora da linha desde 09/12/2026. */
   politicaBr?: boolean;
   /**
@@ -141,6 +143,20 @@ export const REGRA_DA_RELEVANCIA =
   "ENTRETENIMENTO (07/12/2026, depois de o dono retirar a bilheteria de um filme que \"ninguém conhece\"): filme, série, música e celebridade só entram quando o nome é conhecido do brasileiro comum (Taylor Swift, Marvel, Netflix, um Oscar) E há fato grande (recorde, compra, demissão, processo). " +
   "Ranking semanal de bilheteria, estreia de franquia de nicho e premiere com elenco jovem ficam de fora, mesmo liderando nos EUA. Na dúvida, a pergunta é: um brasileiro que não acompanha cinema reconheceria o nome? Se não, fica de fora.";
 
+/*
+ * O termômetro da pauta (10/12/2026, regra do dono): o dia é feito de gente
+ * famosa e de grande assunto de massa. A pauta sem nenhum dos dois, sem o
+ * Brasil e sem estar QUENTE (o exemplo do dono: "AOC vai disputar o Senado em
+ * 2028", o filme que ninguém conhece) só entra quando não há alternativa, e o
+ * plano diz isso com todas as letras.
+ */
+export const REGRA_DA_PAUTA_FRIA =
+  "O TERMÔMETRO (regra do dono, 10/12/2026): o dia é feito de GENTE CONHECIDA do brasileiro comum (Trump, Musk, Bill Gates, Bezos, Zuckerberg, Jensen Huang, Sam Altman, Taylor Swift) e de GRANDE ASSUNTO de massa: inteligência artificial e robôs, as big techs (Nvidia, Apple, Google, Microsoft, Amazon, OpenAI, Anthropic, Tesla, SpaceX), a NASA, Wall Street, o dólar, o bitcoin, ataque hacker, e a cultura pop com dinheiro em jogo (a bilheteria de Homem-Aranha ou Vingadores, o GTA 6 e a Take-Two). " +
+  "Não é só tecnologia: a pergunta é se o brasileiro que rola o feed reconhece o nome ou o assunto na hora. " +
+  "A pauta marcada FRIA (sem gente conhecida, sem grande assunto, sem o Brasil e sem estar QUENTE) é nicho: político americano que o brasileiro não conhece (\"AOC vai disputar o Senado em 2028\"), filme que ninguém conhece, empresa sem nome no Brasil. " +
+  "Ela SÓ entra quando não há alternativa melhor na lista, e então o `porque` dela começa com \"FRIA:\" e diz qual falta ela cobre (por exemplo \"FRIA: só sobrou ela de economia, as demais já saíram\"). " +
+  "Vale também para os vídeos: Reel de pessoa que o brasileiro não reconhece (analista, deputado, executivo sem nome) só entra sem vídeo melhor, com o `porque` começando com \"FRIA:\".";
+
 export const REGRA_DO_ASSUNTO_ANTIGO =
   "ASSUNTO DESDE dd/mm quer dizer que os mesmos nomes já estavam no noticiário antes de ontem. A pauta só entra se trouxer um FATO NOVO de hoje (um depoimento, uma decisão, um número novo). " +
   "Perfil, retrospectiva, homenagem, \"a vida de\", \"o que se sabe\" e repercussão de um fato de dias atrás não são fato novo: ficam de fora (a morte de Warren Buffett foi em 01/12, e o perfil da vida dele publicado em 04/12 não entra).";
@@ -209,15 +225,62 @@ export function interesseDoPublico(
 }
 
 const SOBRENOME_FAMOSO =
-  /\b(trump|biden|obama|musk|bezos|zuckerberg|buffett|putin|milei|zelensky|netanyahu|macron|lula|bolsonaro|moraes|haddad|alckmin|swift|altman|huang)\b/;
+  /\b(trump|biden|obama|musk|bezos|zuckerberg|buffett|putin|milei|zelensky|netanyahu|macron|lula|bolsonaro|moraes|haddad|alckmin|swift|altman|huang|bill gates|nadella|tim cook)\b/;
+
+/*
+ * Grande assunto de massa (10/12/2026, regra do dono): o que o brasileiro
+ * reconhece sem precisar de explicação. Em português e em inglês, porque o
+ * título da Reuters e da CNBC chega em inglês. "Meta" fica de fora (é "meta"
+ * em português) e "AI" só como palavra solta, em maiúscula no título.
+ */
+const GRANDE_ASSUNTO =
+  /\b(inteligencia artificial|artificial intelligence|chatgpt|robos?|robots?|robotaxis?|humanoides?|humanoids?|nvidia|openai|anthropic|claude|gemini|apple|iphone|google|microsoft|amazon|tesla|spacex|starlink|nasa|wall street|nasdaq|dow jones|s&p 500|dolar|dollar|bitcoin|criptomoedas?|cripto|crypto|ataques? hackers?|hackers?|ciberataques?|cyberattacks?|ransomware|vazamento de dados|data breach|marvel|vingadores|avengers|homem-aranha|spider-man|bilheteria|box office|gta|rockstar|take-two|netflix|disney)\b/;
+
+/** Pura: o fato é de um grande assunto de massa. Ver `GRANDE_ASSUNTO`. */
+export function grandeAssunto(titulo: string, resumo = ""): boolean {
+  if (/\bAI\b/.test(titulo)) return true;
+  return GRANDE_ASSUNTO.test(semAcento(`${titulo} ${resumo.slice(0, 240)}`));
+}
 
 /**
  * Pura: o peso da pauta na ordem. Veículos contam até 6; o Brasil ligado aos
  * EUA vale 4, a gente conhecida 2, e o fato sem os EUA à vista perde 3.
  */
-export function pesoDaPauta(p: Pick<PautaDoPlano, "veiculos" | "brasil" | "soBrasil" | "famoso" | "politicaBr">): number {
+export function pesoDaPauta(
+  p: Pick<PautaDoPlano, "veiculos" | "brasil" | "soBrasil" | "famoso" | "politicaBr" | "grandeAssunto" | "quente">,
+): number {
   if (p.politicaBr) return Math.min(p.veiculos, 6) - 8;
-  return Math.min(p.veiculos, 6) + (p.brasil ? 4 : 0) + (p.famoso ? 2 : 0) - (p.soBrasil ? 3 : 0);
+  // 10/12/2026: a gente conhecida subiu de 2 para 3 e o grande assunto vale 2; a fria perde 2.
+  return (
+    Math.min(p.veiculos, 6) +
+    (p.brasil ? 4 : 0) +
+    (p.famoso ? 3 : 0) +
+    (p.grandeAssunto ? 2 : 0) -
+    (p.soBrasil ? 3 : 0) -
+    (pautaFria(p) ? 2 : 0)
+  );
+}
+
+/** Pura: a pauta é nicho (10/12/2026): sem gente conhecida, sem grande assunto, sem o Brasil e sem estar QUENTE. */
+export function pautaFria(p: Pick<PautaDoPlano, "veiculos" | "brasil" | "famoso" | "grandeAssunto" | "quente">): boolean {
+  const quente = p.quente ?? p.veiculos >= VEICULOS_DA_PAUTA_QUENTE;
+  return !quente && !p.brasil && !p.famoso && !p.grandeAssunto;
+}
+
+/** Pura: a pauta FRIA escolhida tem de dizer no `porque` que é fria e por que entrou (10/12/2026). */
+export function motivosDaPautaFria(ids: string[], pautas: PautaDoPlano[], porque: Record<string, string>, canal: string): string[] {
+  const motivos: string[] = [];
+  for (const id of ids) {
+    const p = pautas.find((x) => x.storyId === id);
+    if (!p || !pautaFria(p)) continue;
+    const frase = (porque[id] ?? "").trim();
+    if (!/^fria\s*:/i.test(frase) || frase.length < 20) {
+      motivos.push(
+        `${canal}: ${id} é FRIA (sem gente conhecida, sem grande assunto, sem o Brasil, não está QUENTE). Troque por uma pauta mais forte da lista ou, se não há alternativa, comece o porque com "FRIA:" e diga qual falta ela cobre`,
+      );
+    }
+  }
+  return motivos;
 }
 
 /** Pura: a ordem das pautas no plano e no complemento. Fonte prioritária, depois o peso, depois a nota. */
@@ -232,7 +295,7 @@ export function ordemDasPautas(a: PautaDoPlano, b: PautaDoPlano): number {
 /** Pura: as marcas da pauta na lista que o Claude lê. */
 export function marcasDaPauta(p: PautaDoPlano): string {
   const desde = p.assuntoDesde ? ` | ASSUNTO DESDE ${p.assuntoDesde.slice(8, 10)}/${p.assuntoDesde.slice(5, 7)}` : "";
-  return `${desde}${p.quente ? " | QUENTE" : ""}${p.brasil ? " | BRASIL E EUA" : ""}${p.soBrasil ? " | SÓ BRASIL" : ""}${p.famoso ? " | GENTE CONHECIDA" : ""}${p.prioritaria ? " | FONTE PRIORITÁRIA" : ""}${p.politicaBr ? " | POLÍTICA BRASILEIRA (fora)" : ""}`;
+  return `${desde}${p.quente ? " | QUENTE" : ""}${p.brasil ? " | BRASIL E EUA" : ""}${p.soBrasil ? " | SÓ BRASIL" : ""}${p.famoso ? " | GENTE CONHECIDA" : ""}${p.grandeAssunto ? " | GRANDE ASSUNTO" : ""}${!p.politicaBr && pautaFria(p) ? " | FRIA" : ""}${p.prioritaria ? " | FONTE PRIORITÁRIA" : ""}${p.politicaBr ? " | POLÍTICA BRASILEIRA (fora)" : ""}`;
 }
 /*
  * O feed é vídeo e carrossel (10/11/2026, decisão do dono): a imagem estática
@@ -349,6 +412,7 @@ export function pautaDoPlano(
     ...(interesse.brasil ? { brasil: true } : {}),
     ...(interesse.soBrasil ? { soBrasil: true } : {}),
     ...(interesse.famoso ? { famoso: true } : {}),
+    ...(grandeAssunto(c.title, c.summary ?? "") ? { grandeAssunto: true } : {}),
     ...(politicaBrasileira(c.title, c.summary ?? "") ? { politicaBr: true } : {}),
     ...(desde ? { assuntoDesde: desde } : {}),
   };
@@ -370,6 +434,17 @@ export function conferirPlano(itens: ItensDoPlano, material: MaterialDoPlano): s
     motivos.push(`a newsletter leva de ${v.newsletter.minimo} a ${v.newsletter.maximo} pautas, o plano tem ${itens.newsletter.length}`);
   }
   if (itens.artigos.length > v.artigos) motivos.push(`o portal leva até ${v.artigos} matérias, o plano tem ${itens.artigos.length}`);
+  // 10/12/2026: com o Instagram 80% vídeo, o dia tem poucos posts, e a newsletter e o portal
+  // não podem depender deles. O plano escolhe as pautas dos dois canais por conta própria.
+  const naNewsletter = new Set([...itens.newsletter, ...itens.posts]).size;
+  if (naNewsletter < v.newsletter.minimo && pool.size >= v.newsletter.minimo) {
+    motivos.push(
+      `a newsletter sai com ${naNewsletter} pauta(s) e leva pelo menos ${v.newsletter.minimo}: escolha as pautas dela em newsletter, mesmo as que não viram post`,
+    );
+  }
+  if (itens.artigos.length + itens.posts.length === 0 && pool.size > 0) {
+    motivos.push("o portal sai sem matéria: escolha as pautas dele em artigos, mesmo as que não viram post");
+  }
   if (itens.posts.length + itens.reels.length > v.instagram) {
     motivos.push(`o Instagram leva até ${v.instagram} peças por dia (posts e Reels juntos), o plano tem ${itens.posts.length + itens.reels.length}`);
   }
@@ -429,6 +504,7 @@ export function conferirPlano(itens: ItensDoPlano, material: MaterialDoPlano): s
   const comFoto = new Set([...itens.newsletter, ...itens.artigos, ...itens.posts]);
   for (const id of comFoto) if (!itens.cenas[id]?.consulta) motivos.push(`cenas: falta a busca da foto de contexto de ${id}`);
   for (const id of [...comFoto, ...itens.reels]) if (!itens.porque[id]) motivos.push(`porque: falta a frase de ${id}`);
+  motivos.push(...motivosDaPautaFria(itens.posts, material.pautas, itens.porque, "posts"));
 
   if (comFoto.size === 0 && itens.reels.length === 0) motivos.push("o plano está vazio");
   return motivos;
@@ -438,11 +514,13 @@ const SYSTEM = [
   "Você é o editor-chefe do eua.journal: notícias dos Estados Unidos para brasileiros que sonham em morar, trabalhar ou investir lá.",
   "Monte o plano de produção do dia a partir das pautas que a triagem aprovou e dos vídeos sugeridos para Reel.",
   "O PERFIL É UM JORNAL DOS EUA, e desde 09/12/2026 SEM POLÍTICA BRASILEIRA (regra do dono). Notícia só do Brasil, sem os Estados Unidos no fato, não entra. Político brasileiro, eleição, campanha, STF, TSE e Congresso também ficam fora, mesmo com os EUA na história (marca POLÍTICA BRASILEIRA): a relação Brasil e EUA entra pelo dinheiro e pelo acordo (tarifa, comércio, exportação, dólar, juros, investimento, empresa brasileira nos EUA), nunca pela disputa política. A marca SÓ BRASIL quer dizer que o título não cita os EUA: confira no resumo.",
-  "Critérios, nesta ordem: 1) BRASIL E EUA pelo bolso, o fato que liga o Brasil aos Estados Unidos sem política partidária (tarifa, exportação, dólar e mercado brasileiro reagindo aos EUA, empresa ou profissional brasileiro nos EUA), marcado BRASIL E EUA; 2) GENTE CONHECIDA do público brasileiro no centro (Trump, Musk, Bezos, Zuckerberg, Jensen Huang, Sam Altman), marcado GENTE CONHECIDA; 3) o que está QUENTE (mais veículos contando o mesmo fato; as marcadas QUENTE têm 3 ou mais); 4) utilidade para quem quer trabalhar, investir ou morar nos EUA (profissão em alta, salário, custo de vida, tecnologia, carreira). Variedade de editorias, nada de imigração.",
+  "Critérios, nesta ordem: 1) BRASIL E EUA pelo bolso, o fato que liga o Brasil aos Estados Unidos sem política partidária (tarifa, exportação, dólar e mercado brasileiro reagindo aos EUA, empresa ou profissional brasileiro nos EUA), marcado BRASIL E EUA; 2) GENTE CONHECIDA do público brasileiro no centro (Trump, Musk, Bill Gates, Bezos, Zuckerberg, Jensen Huang, Sam Altman), marcado GENTE CONHECIDA, e GRANDE ASSUNTO de massa (IA e robôs, big techs, NASA, Wall Street, dólar, bitcoin, ataque hacker, Marvel, GTA), marcado GRANDE ASSUNTO; 3) o que está QUENTE (mais veículos contando o mesmo fato; as marcadas QUENTE têm 3 ou mais); 4) utilidade para quem quer trabalhar, investir ou morar nos EUA (profissão em alta, salário, custo de vida, tecnologia, carreira). Variedade de editorias, nada de imigração.",
   "O QUE O PERFIL NÃO QUER (auditoria de 02/12/2026): notícia de empresa americana sem rosto e sem ligação com o Brasil (balanço de varejista, índice de bolsa batendo recorde, investimento de outro país nos EUA, bilheteria) e vídeo de curiosidade sem notícia (bicho, óvni, desfile) ficaram entre 100 e 300 views, contra mais de 2 mil do Brasil nos EUA. Só entram para completar o dia, nunca na frente de uma pauta marcada BRASIL E EUA ou GENTE CONHECIDA.",
   REGRA_DA_RELEVANCIA,
+  REGRA_DA_PAUTA_FRIA,
   REGRA_DO_ASSUNTO_ANTIGO,
   "Prefira NARRATIVAS: a história que está andando e rende capítulo (personagem conhecido, conflito, virada, número que surpreende, decisão com consequência), e não o comunicado frio ou a matéria de serviço. Pauta fria só completa o dia.",
+  "NEWSLETTER E PORTAL NÃO DEPENDEM DO INSTAGRAM (10/12/2026): com o Instagram 80% vídeo, o dia tem poucos posts, então escolha sempre as pautas da newsletter em `newsletter` e as do portal em `artigos`, inclusive as que não viram post.",
   "Newsletter: as pautas mais fortes do dia, a mais forte primeiro. Matérias do portal: pautas com material para um texto completo e que alguém procuraria no Google. Posts: as mais quentes e visuais, com gente ou marca conhecida no centro. Reels sugeridos (vídeos de terceiros): só vídeo que conte uma notícia, sem humor.",
   "O INSTAGRAM É 80% REEL DE VÍDEO E 20% CARROSSEL (09/12/2026, decisão do dono): o dia leva todas as peças da cadência. 80% são Reels de vídeo de terceiros em `reels` (a fala da pessoa, legendada); 20% são posts de notícia em `posts`, em carrossel de slides. Quando não há vídeo bom o bastante, diga por quê em porque.reels e o carrossel completa o dia.",
   "Formato de cada post, em `formatos`: \"carrossel\", a notícia em slides (capa com o protagonista em close, de 1 a 4 passos com foto cada e o fechamento da newsletter), publicada como carrossel. A pauta de pouco material vira o carrossel curto. Não existe vídeo montado com os slides.",

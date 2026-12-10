@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { interesseDoPublico, marcasDaPauta, ordemDasPautas, type PautaDoPlano } from "./plano";
+import { grandeAssunto, interesseDoPublico, marcasDaPauta, motivosDaPautaFria, ordemDasPautas, pautaFria, type PautaDoPlano } from "./plano";
 
 /*
  * Auditoria do Instagram de 02/12/2026: o Brasil nos EUA e a gente conhecida
@@ -73,12 +73,44 @@ describe("ordemDasPautas", () => {
 
   it("desce o fato sem os EUA à vista, mesmo quente", () => {
     const soBrasil = pauta({ storyId: "stf", veiculos: 3, soBrasil: true });
-    const eua = pauta({ storyId: "eua", veiculos: 1 });
+    const eua = pauta({ storyId: "eua", veiculos: 1, grandeAssunto: true });
     expect([soBrasil, eua].sort(ordemDasPautas)[0].storyId).toBe("eua");
   });
 
   it("mostra as marcas ao Claude", () => {
     expect(marcasDaPauta(pauta({ quente: true, brasil: true, famoso: true }))).toBe(" | QUENTE | BRASIL E EUA | GENTE CONHECIDA");
-    expect(marcasDaPauta(pauta({ soBrasil: true }))).toBe(" | SÓ BRASIL");
+    expect(marcasDaPauta(pauta({ soBrasil: true }))).toBe(" | SÓ BRASIL | FRIA");
+    expect(marcasDaPauta(pauta({ grandeAssunto: true }))).toBe(" | GRANDE ASSUNTO");
+  });
+});
+
+describe("o termômetro da pauta (10/12/2026)", () => {
+  it("reconhece o grande assunto em português e em inglês", () => {
+    expect(grandeAssunto("Nvidia shares jump after earnings")).toBe(true);
+    expect(grandeAssunto("Hackers invadem sistema do Tesouro americano")).toBe(true);
+    expect(grandeAssunto("New AI model beats doctors")).toBe(true);
+    expect(grandeAssunto("Homem-Aranha bate recorde de bilheteria")).toBe(true);
+    expect(grandeAssunto("Take-Two adia GTA 6 de novo")).toBe(true);
+    expect(grandeAssunto("AOC vai disputar o Senado em 2028")).toBe(false);
+    expect(grandeAssunto("Ai, que frio em Chicago")).toBe(false);
+  });
+
+  it("Bill Gates é gente conhecida", () => {
+    expect(interesseDoPublico("Bill Gates doa US$ 1 bilhão").famoso).toBe(true);
+  });
+
+  it("a pauta de nicho é FRIA e vai para trás da famosa com menos veículos", () => {
+    const aoc = pauta({ storyId: "aoc", veiculos: 2 });
+    const musk = pauta({ storyId: "musk", veiculos: 1, famoso: true });
+    expect(pautaFria(aoc)).toBe(true);
+    expect(pautaFria(musk)).toBe(false);
+    expect(pautaFria(pauta({ veiculos: 3 }))).toBe(false);
+    expect([aoc, musk].sort(ordemDasPautas)[0].storyId).toBe("musk");
+  });
+
+  it("a FRIA escolhida precisa dizer no porque que é fria", () => {
+    const pautas = [pauta({ storyId: "aoc", veiculos: 1 }), pauta({ storyId: "musk", famoso: true })];
+    expect(motivosDaPautaFria(["aoc", "musk"], pautas, { aoc: "candidata forte", musk: "x" }, "posts")).toHaveLength(1);
+    expect(motivosDaPautaFria(["aoc"], pautas, { aoc: "FRIA: só sobrou ela de política americana" }, "posts")).toEqual([]);
   });
 });

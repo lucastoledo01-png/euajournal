@@ -2644,3 +2644,36 @@ com uma troca de cena e exige que ela seja achada.
 **Lição.** Função que lê a saída de outro programa se testa contra o programa,
 não só contra o texto que se imagina que ele escreve: `tempoDosCortes` tinha
 teste e passava, com um texto que nunca chegava a ela.
+
+### 10/12/2026: o Supabase da VPS subiu com as chaves do exemplo, e um build quebrado foi mergeado
+
+**Sintoma 1.** O primeiro Supabase próprio, no EasyPanel, subiu e recebeu a
+cópia do banco aceitando a chave `service_role` de demonstração, que é pública.
+Ficou cerca de dois minutos assim, só alcançável pelo IP com o nome certo (o
+registro de DNS ainda não existia), e foi parado.
+
+**Causa.** A caixa "Ambiente" do serviço já estava preenchida com o
+`.env.example` quando o dono foi colar as chaves novas, e a colagem não
+substituiu o conteúdo. O banco grava as senhas dos papéis internos na primeira
+vez que liga, então trocar o ambiente depois não basta.
+
+**Corrigido.** O banco passou para uma pasta de dados nova (`data-v2`, volume
+`db-config-v2`), nascida com as chaves certas. A conferência que pegou foi
+comparar a impressão digital da chave no contêiner do Kong com a gerada, sem
+imprimir nenhuma das duas.
+
+**Sintoma 2.** O PR que pôs `infra/supabase` no repositório levou junto as
+funções Deno do Supabase, e o `next build` passou a falhar com
+`Cannot find name 'Deno'`. Um PR seguinte foi mergeado com o build quebrado.
+
+**Causa, de método.** O comando era `npm run build | grep ... | head && git
+commit ...`: o código de saída que o `&&` via era o do `head`, não o do build.
+É a lição de "filtrar a saída do verificador" com outro rosto.
+
+**Corrigido.** `tsconfig.json` exclui `infra/`. Nenhum deploy aconteceu entre
+os dois PRs, e o site não foi afetado.
+
+**Lição.** Antes de subir serviço com segredo, conferir o valor que o
+contêiner recebeu, por impressão digital, e não o que se pediu para colar. E
+verificador encadeado com `&&` precisa do próprio código de saída, nunca o de
+um `grep` ou `head` no meio.

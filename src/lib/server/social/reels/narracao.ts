@@ -108,6 +108,21 @@ export function conferirNarracao(n: { modo: ModoDaNarracao; texto: string }): st
     motivos.push(`[NARRACAO] o ${n.modo} tem ${palavras} palavras; o certo é de ${faixa.minimo} a ${faixa.maximo}`);
   }
   if (/[—–]/.test(n.texto)) motivos.push("[NARRACAO] travessão não entra na narração");
+  /*
+   * A narração conclui o assunto (10/12/2026): o dono ouviu um Reel que
+   * terminava "parecendo cortado no meio". A última frase fecha com ponto e
+   * não termina em conectivo nem em promessa do que vem depois.
+   */
+  const limpo = n.texto.replace(/\[[^\]]*\]/g, " ").trim();
+  if (n.modo === "narrado") {
+    if (!/[.!?]["”']?$/.test(limpo)) motivos.push("[NARRACAO] a narração termina sem ponto final: feche o assunto numa frase completa");
+    const frases = limpo.split(/(?<=[.!?])\s+/).filter(Boolean);
+    const ultima = frases[frases.length - 1] ?? "";
+    if (contarPalavras(ultima) < 3) motivos.push("[NARRACAO] a última frase da narração é curta demais para fechar o assunto");
+    if (/\b(e|mas|porque|que|quando|enquanto|como|então|and|but)\s*[.!?]?$/i.test(limpo)) {
+      motivos.push("[NARRACAO] a narração termina num conectivo, como se fosse continuar: termine com o desfecho do fato");
+    }
+  }
   if (/\b(oi|olá|fala,? galera|e aí|bom dia|boa tarde|boa noite)\b/i.test(n.texto.slice(0, 40))) {
     motivos.push("[NARRACAO] a narração não abre com saudação: a primeira frase já é o fato");
   }
@@ -167,6 +182,8 @@ export function palavrasPorIgual(texto: string, segundos: number): Palavra[] {
  * Pura: a legenda da narração, em pedaços de até 7 palavras, quebrando depois
  * de pontuação. `atraso` desloca tudo (a voz entra alguns décimos depois do 0).
  */
+const MESES_NA_LEGENDA = /^(janeiro|fevereiro|março|abril|maio|junho|julho|agosto|setembro|outubro|novembro|dezembro)$/i;
+
 export function legendasDaNarracao(palavras: Palavra[], atraso = 0, maximo = 7): Array<{ inicio: number; fim: number; texto: string }> {
   const pedacos: Array<{ inicio: number; fim: number; texto: string }> = [];
   let grupo: Palavra[] = [];
@@ -179,10 +196,24 @@ export function legendasDaNarracao(palavras: Palavra[], atraso = 0, maximo = 7):
     });
     grupo = [];
   };
-  for (const p of palavras) {
+  /*
+   * A legenda não quebra no meio de data, número ou expressão (10/12/2026):
+   * o Reel da Câmara saiu com "até 19" numa tela e "de março" na seguinte.
+   * No teto de palavras, o pedaço espera até três palavras a mais enquanto a
+   * palavra de agora pede continuação (número, preposição, artigo, moeda) ou
+   * a seguinte é "de" mais um mês.
+   */
+  const pedeContinuacao = (atual: string, seguinte?: string, depois?: string) =>
+    /^\d/.test(atual) && Boolean(seguinte && /^de$/i.test(seguinte) && depois && MESES_NA_LEGENDA.test(depois)) ||
+    /^(de|do|da|dos|das|a|o|as|os|e|em|no|na|até|por|para|com|um|uma|US\$|R\$)$/i.test(atual) ||
+    (/^\d/.test(atual) && Boolean(seguinte && /^(mil|milhões|milhão|bilhões|bilhão|trilhões|trilhão|%|por|votos|pontos)/i.test(seguinte)));
+  palavras.forEach((p, i) => {
     grupo.push(p);
-    if (grupo.length >= maximo || /[.,;:!?]$/.test(p.texto)) fechar();
-  }
+    const fimDeFrase = /[.,;:!?]$/.test(p.texto);
+    const cheio = grupo.length >= maximo;
+    const segura = cheio && grupo.length < maximo + 3 && pedeContinuacao(p.texto, palavras[i + 1]?.texto, palavras[i + 2]?.texto?.replace(/[.,;:!?]$/, ""));
+    if (fimDeFrase || (cheio && !segura)) fechar();
+  });
   fechar();
   // Sem buraco entre pedaços: cada um fica na tela até o seguinte começar.
   for (let i = 0; i < pedacos.length - 1; i++) pedacos[i].fim = Math.max(pedacos[i].fim, pedacos[i + 1].inicio);

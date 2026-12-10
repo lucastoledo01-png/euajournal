@@ -264,7 +264,10 @@ export async function renderizarCandidato(c: CandidatoDeReel, deps: DepsDoTrabal
       t.narracao?.modo === "narrado" || !t.trechos?.length
         ? { trechos: t.trechos, legendas: t.legendas, cortes: 0 }
         : semPausasLongas(t.trechos, t.legendas, (deps.fala ?? falaPeloAudio)(origem, t.trechos));
-    const encaixe = voz && t.narracao ? encaixarVoz(t.narracao.modo, voz.segundos, enxuto.trechos, enxuto.legendas, c.preparo.cenas ?? []) : null;
+    const encaixe =
+      voz && t.narracao
+        ? encaixarVoz(t.narracao.modo, voz.segundos, enxuto.trechos, enxuto.legendas, c.preparo.cenas ?? [], c.preparo.original?.segundos ?? Infinity)
+        : null;
     const trechos = encaixe?.trechos ?? enxuto.trechos;
     const legendasDoReel =
       voz && t.narracao?.modo === "narrado" ? legendasDaNarracao(voz.palavras, ATRASO_DA_VOZ) : (encaixe?.legendas ?? enxuto.legendas);
@@ -407,13 +410,14 @@ export function encaixarVoz(
   trechos: Array<{ inicio: number; fim: number }> | undefined,
   legendas: Array<{ inicio: number; fim: number; texto: string }> | undefined,
   cenas: number[],
+  duracaoDaOrigem = Infinity,
 ): {
   como: "antes_da_fala" | "por_cima" | "narrado";
   trechos?: Array<{ inicio: number; fim: number }>;
   legendas?: Array<{ inicio: number; fim: number; texto: string }>;
   segundosDaManchete?: number;
 } {
-  if (modo === "narrado") return { como: "narrado" };
+  if (modo === "narrado") return { como: "narrado", ...(trechos?.length ? { trechos: trechosParaANarracao(segundosDaVoz, trechos, duracaoDaOrigem) } : {}) };
   // A folga depois da voz era 0,4 s, e com o silêncio do começo da fala virava pausa de mais de 1 s (09/12/2026).
   const d = Math.round((segundosDaVoz + ATRASO_DA_VOZ + 0.15) * 10) / 10;
   const primeiro = trechos?.[0];
@@ -430,6 +434,45 @@ export function encaixarVoz(
     }
   }
   return { como: "por_cima", segundosDaManchete: Math.max(4, Math.ceil(d + 1)) };
+}
+
+/*
+ * A narração inteira cabe no vídeo (10/12/2026): o Reel da Câmara tinha 15,4 s
+ * de vídeo e 15,9 s de voz, e a última frase ("Agora, o texto vai ao Senado")
+ * foi cortada. O vídeo do narrado estica até a voz acabar: primeiro o fim do
+ * último trecho, depois o começo do primeiro, dentro do vídeo de origem. Sem
+ * vídeo bastante, o Reel não sai, em vez de sair com o assunto pela metade.
+ */
+export const FOLGA_DEPOIS_DA_NARRACAO = 0.8;
+
+export class NarracaoMaiorQueOVideo extends Error {}
+
+export function trechosParaANarracao(
+  segundosDaVoz: number,
+  trechos: Array<{ inicio: number; fim: number }>,
+  duracaoDaOrigem: number,
+): Array<{ inicio: number; fim: number }> {
+  const r2 = (x: number) => Math.round(x * 100) / 100;
+  const precisa = segundosDaVoz + ATRASO_DA_VOZ + FOLGA_DEPOIS_DA_NARRACAO;
+  const saida = trechos.map((t) => ({ ...t }));
+  let total = saida.reduce((s, t) => s + (t.fim - t.inicio), 0);
+  if (total >= precisa) return saida;
+  const ultimo = saida[saida.length - 1];
+  const maisNoFim = Math.min(precisa - total, Math.max(0, duracaoDaOrigem - ultimo.fim));
+  ultimo.fim = r2(ultimo.fim + maisNoFim);
+  total += maisNoFim;
+  if (total < precisa) {
+    const primeiro = saida[0];
+    const maisNoComeco = Math.min(precisa - total, primeiro.inicio);
+    primeiro.inicio = r2(primeiro.inicio - maisNoComeco);
+    total += maisNoComeco;
+  }
+  if (total + 0.05 < precisa) {
+    throw new NarracaoMaiorQueOVideo(
+      `a narração dura ${segundosDaVoz.toFixed(1)} s e o vídeo inteiro só tem ${duracaoDaOrigem.toFixed(1)} s: encurte a narração`,
+    );
+  }
+  return saida;
 }
 
 /** Um giro: devolve o que ficou preso, prepara um e renderiza um. */

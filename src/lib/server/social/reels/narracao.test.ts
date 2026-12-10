@@ -94,8 +94,23 @@ describe("onde a voz entra", () => {
     expect(encaixarVoz("gancho", 4, [{ inicio: 2, fim: 30 }], [], []).como).toBe("por_cima");
   });
 
-  it("no narrado não mexe em nada", () => {
-    expect(encaixarVoz("narrado", 20, [{ inicio: 0, fim: 25 }], undefined, [])).toEqual({ como: "narrado" });
+  it("no narrado não mexe no vídeo que já cabe a voz", () => {
+    expect(encaixarVoz("narrado", 20, [{ inicio: 0, fim: 25 }], undefined, [])).toEqual({ como: "narrado", trechos: [{ inicio: 0, fim: 25 }] });
+  });
+
+  it("no narrado o vídeo estica até a voz acabar (10/12/2026, o Reel da Câmara)", () => {
+    const r = encaixarVoz("narrado", 15.9, [{ inicio: 3.2, fim: 18.6 }], undefined, [], 60);
+    expect(r.trechos).toEqual([{ inicio: 3.2, fim: 20.2 }]);
+  });
+
+  it("no narrado, sem vídeo bastante, o Reel não sai cortado", () => {
+    expect(() => encaixarVoz("narrado", 15.9, [{ inicio: 0, fim: 10 }], undefined, [], 12)).toThrow(/encurte a narração/);
+  });
+
+  it("a narração precisa fechar o assunto", () => {
+    expect(conferirNarracao({ modo: "narrado", texto: "Os deputados americanos aprovaram por 344 votos a 74 um projeto que financia o governo federal até 19 de março e evita a paralisação na sexta. Agora o texto vai ao Senado, que vota" })).toContain(
+      "[NARRACAO] a narração termina sem ponto final: feche o assunto numa frase completa",
+    );
   });
 });
 
@@ -115,5 +130,16 @@ describe("a pronúncia dos nomes estrangeiros", () => {
   it("a legenda volta à grafia escrita", () => {
     const p = ["O", "Féd", "cortou"].map((t, i) => ({ texto: t, inicio: i, fim: i + 1 }));
     expect(legendaComAGrafia(p, "[animado] O Fed cortou").map((x) => x.texto)).toEqual(["O", "Fed", "cortou"]);
+  });
+});
+
+
+describe("a legenda da narração não quebra data nem número (10/12/2026)", () => {
+  it("mantém 'até 19 de março' junto", () => {
+    const texto = "Ele financia o governo federal até 19 de março e evita a paralisação.";
+    const palavras = texto.split(" ").map((t, i) => ({ texto: t, inicio: i * 0.4, fim: i * 0.4 + 0.35 }));
+    const l = legendasDaNarracao(palavras, 0, 7);
+    expect(l.some((x) => x.texto.includes("até 19 de março"))).toBe(true);
+    expect(l.every((x) => !x.texto.endsWith("19"))).toBe(true);
   });
 });

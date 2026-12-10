@@ -1,4 +1,4 @@
-import { dolarEmPortugues } from "../editorial/dolar-em-portugues";
+import { dolarEmPortugues, realComDuasCasas } from "../editorial/dolar-em-portugues";
 
 /**
  * Remove os sinais que denunciam texto de IA, depois da geração.
@@ -60,8 +60,22 @@ export function semTravessao(texto: string): string {
  * geração: newsletter, artigo, post, legenda e carrossel. Uma regra de forma
  * aplicada em um caminho só é uma regra que vaza pelos outros.
  */
+/*
+ * "Amazon, dos EUA, prepara..." (10/12/2026): empresa americana que o
+ * brasileiro conhece já situa a notícia, e o aposto ", dos EUA," é enchimento
+ * que o dono já tinha recusado em 08/12 ("as empresas americanas de Musk").
+ * Sai só o aposto entre vírgulas colado no nome da empresa.
+ */
+const EMPRESAS_QUE_JA_SITUAM =
+  "Amazon|Google|Apple|Microsoft|Meta|Nvidia|Tesla|SpaceX|OpenAI|Anthropic|Netflix|Disney|Broadcom|Intel|AMD|IBM|Oracle|Boeing|Walmart|Starbucks|McDonald's|Coca-Cola|JPMorgan|Goldman Sachs|Uber|Airbnb";
+const APOSTO_DOS_EUA = new RegExp(`\\b(${EMPRESAS_QUE_JA_SITUAM})(?:,\\s*(?:dos|nos) EUA,|\\s*\\(EUA\\))`, "g");
+
+export function semEuaDeEnchimento(texto: string): string {
+  return texto.replace(APOSTO_DOS_EUA, "$1").replace(/(\b(?:do|da) (?:Google|Amazon|Apple|Microsoft|Meta|Nvidia|Tesla|OpenAI)),\s*dos EUA\b(?!,)/g, "$1");
+}
+
 export function limparVicios<T>(valor: T): T {
-  if (typeof valor === "string") return dolarEmPortugues(semTravessao(valor)) as unknown as T;
+  if (typeof valor === "string") return semEuaDeEnchimento(realComDuasCasas(dolarEmPortugues(semTravessao(valor)))) as unknown as T;
 
   if (Array.isArray(valor)) {
     return valor.map((v) => limparVicios(v)) as unknown as T;

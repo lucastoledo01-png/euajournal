@@ -209,6 +209,8 @@ function userDoReel(m: MaterialDoReel): string {
     .join("\n\n");
 }
 
+const LARGURA_MINIMA_DO_CORTE_B = 360;
+
 export function materialDoCandidato(c: CandidatoDeReel, preparo: PreparoDoReel): MaterialDoReel {
   const canal = canalDoCandidato(c.metricas);
   return {
@@ -423,6 +425,19 @@ export function conferirTextoDoReel(
     if (t.corte.x + t.corte.largura > o.largura || t.corte.y + t.corte.altura > o.altura) {
       motivos.push(`[CORTE] o corte passa do vídeo (${o.largura}x${o.altura})`);
     }
+  }
+  /*
+   * Recorte pequeno esticado (10/12/2026): o Reel da Câmara usou 220x390 px de
+   * um vídeo de 720p, esticado quase cinco vezes para 1080x1920, e o deputado
+   * saiu borrado. Na tela cheia do molde B, o recorte tem pelo menos 360 px de
+   * largura (três vezes de ampliação); menor que isso, use o "quadrado".
+   */
+  const corteEfetivo =
+    t !== forcado ? null : (t.corte ?? (t.enquadramento === "quadrado" ? null : material.corteProposto[t.molde]));
+  if (corteEfetivo && t.molde === "b" && t.enquadramento !== "quadrado" && corteEfetivo.largura < LARGURA_MINIMA_DO_CORTE_B) {
+    motivos.push(
+      `[CORTE] o recorte tem ${corteEfetivo.largura} px de largura e seria esticado para 1080 (fica borrado); use enquadramento "quadrado" ou um corte com pelo menos ${LARGURA_MINIMA_DO_CORTE_B} px`,
+    );
   }
   if (motivos.length) return { ok: false, motivos };
 

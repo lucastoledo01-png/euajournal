@@ -171,3 +171,23 @@ export const REGRA_DO_DOLAR =
   'DÓLAR: valor em dólar se escreve "US$" com número brasileiro, ponto no milhar e vírgula no decimal: ' +
   '"US$ 250.000", "US$ 1,5 milhão", "US$ 19,99". Nunca "$250,000", "USD 3,000" nem "$1.5 million". ' +
   "Trocar a grafia não muda o valor: o número continua sendo o da fonte.";
+
+/*
+ * O real se escreve com duas casas (10/12/2026, regra do dono, repetida há
+ * meses): "R$ 5,7320" é "R$ 5,73". A cotação de agência vem com quatro casas e
+ * o redator copiava. Arredonda e não corta: "R$ 5,7360" vira "R$ 5,74".
+ */
+export function realComDuasCasas(texto: string): string {
+  return texto.replace(/R\$\s?(\d{1,3}(?:\.\d{3})*),(\d{3,6})\b/g, (_m, inteiro: string, casas: string) => {
+    const centavos = Math.round(Number(`0.${casas}`) * 100);
+    let inteiroNum = Number(inteiro.replace(/\./g, ""));
+    let c = centavos;
+    if (c === 100) {
+      inteiroNum += 1;
+      c = 0;
+    }
+    const inteiroFormatado = inteiroNum.toLocaleString("pt-BR");
+    return `R$ ${inteiroFormatado},${String(c).padStart(2, "0")}`;
+  });
+}
+

@@ -248,7 +248,7 @@ export async function montarPost(
   /*
    * O post de notícia é publicado como carrossel, slides separados (09/12/2026,
    * dono: "não um vídeo de reels com os slides"). "reel" no plano é lido como
-   * carrossel; o Reel de foto só sai quando o carrossel não fecha.
+   * carrossel; o Reel de foto não sai mais (10/12/2026).
    */
   let formato = "carrossel" as FormatoDaPeca;
   let nota: string | undefined;
@@ -264,8 +264,8 @@ export async function montarPost(
       telas = artes.slice(1).map((a) => a.jpeg);
       credito = linhaDeCredito([visualDoMaterial(pronto.material).asset, ...c.fotos]);
     } else {
-      nota = `o carrossel não fecha (${c.error}); vai como Reel de foto`;
-      formato = "reel";
+      // Sem Reel de foto como plano B desde 10/12/2026 (ver `agendarPost`).
+      return falha(`o carrossel não fecha (${c.error}). Escolha as fotos dos slides de novo ou deixe a pauta de fora`);
     }
   }
   if (png) {
@@ -351,9 +351,15 @@ export async function agendarPost(
       carrossel = c;
       artefatos = congelado.artefatos;
     } else {
-      // O carrossel que não fecha vira o Reel de foto da mesma pauta: a capa e a legenda já passaram por tudo.
-      nota = `o carrossel não fechou (${c.ok ? (congelado && !congelado.ok ? congelado.motivo : "sem artefato") : c.error}); saiu como Reel de foto`;
-      formato = "reel";
+      /*
+       * Até 10/12/2026 o carrossel que não fechava virava o Reel de foto da
+       * mesma pauta (zoom lento numa foto). O dono já tinha descartado esse
+       * formato, e ele voltou por aqui com metade do rosto do Jensen Huang.
+       * Agora a peça não sai, com o motivo: quem refaz é a foto dos slides.
+       */
+      return falha(
+        `o carrossel não fechou (${c.ok ? (congelado && !congelado.ok ? congelado.motivo : "sem artefato") : c.error}). O Reel de foto não é mais plano B: escolha as fotos dos slides de novo ou deixe a pauta de fora`,
+      );
     }
   }
   if (carrossel || reelDoCarrossel) {

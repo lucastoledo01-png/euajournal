@@ -3583,3 +3583,32 @@ alto demais. A marca desceu de y 250 para 400, a manchete de base 560 para 475,
 e a legenda da fala de 1395/1300 para 1480/1450, até onde a legenda de duas
 linhas ainda termina antes de y 1615, onde começa a interface de baixo do
 Instagram nas capturas dele (`montar-reel.ts`).
+
+## A fila de 10/12/2026: o que o dono devolveu virou regra (10/12/2026)
+
+O dia saiu com 12 carrosséis e 1 Reel de vídeo, o contrário do 80/20. O dono
+pediu as correções em código, e o foco nos Reels.
+
+- **Carrossel não completa o dia.** O teto é 20% da cadência e ponto
+  (`tetoDeCarrosseisDoDia`), no plano e no complemento (`tetoDeCarrosseis` no
+  material). Sem vídeo bom, o dia fica com menos peças. Isto substitui "o
+  carrossel completa o dia" de 09/12/2026.
+- **Reel de foto não é mais plano B.** O carrossel que não fecha não vira o
+  vídeo com zoom numa foto (`agendar.ts`): a peça não sai, com o motivo.
+- **No máximo 2 posts sobre o mesmo assunto** (`motivosDeAssuntoRepetido`):
+  o assunto é o nome próprio repetido nos títulos; Trump, EUA e Brasil não
+  contam.
+- **A narração fecha o assunto.** O narrado termina com ponto, sem conectivo,
+  e o vídeo estica até a voz acabar (`trechosParaANarracao`); sem vídeo
+  bastante, o Reel não sai cortado.
+- **Real com duas casas**, em toda copy (`realComDuasCasas`): "R$ 5,7320"
+  vira "R$ 5,73", e a conferência aceita o arredondado contra a fonte.
+- **"Quarter-point" é 0,25 ponto** para a conferência de números.
+- **Sem "Amazon, dos EUA,"**: empresa americana conhecida já situa
+  (`semEuaDeEnchimento` e a regra 8 do dono na manchete).
+- **Crédito**: "REUTERS" assina como "Reuters"; "United States of America"
+  sai. O apelido do Commons fica, porque a CC BY pede o autor.
+- **A capa trocada não repete um slide** (`capaRepeteSlide`).
+- **Recorte de vídeo com menos de 360 px** de largura não vai à tela cheia:
+  usa o quadrado.
+- **A legenda da narração não quebra data nem número** ("até 19 de março").

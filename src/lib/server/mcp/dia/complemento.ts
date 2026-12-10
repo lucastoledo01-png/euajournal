@@ -82,7 +82,8 @@ export function conferirComplemento(c: Complemento, m: MaterialDoComplemento): s
   for (const id of [...c.posts, ...c.reels]) if (!c.porque[id]) motivos.push(`porque: falta a frase de ${id}`);
   motivos.push(...motivosDaPautaFria(c.posts, m.pautas, c.porque, "posts"));
   // O complemento sozinho pôs 6 carrosséis em 10/12/2026: o teto do dia vale aqui também.
-  if (m.tetoDeCarrosseis !== undefined && m.noDia.length + c.posts.length > m.tetoDeCarrosseis) {
+  // Só quando o complemento traz carrossel: vazio ou só Reel sempre passa, mesmo com o dia acima do teto.
+  if (m.tetoDeCarrosseis !== undefined && c.posts.length > 0 && m.noDia.length + c.posts.length > m.tetoDeCarrosseis) {
     motivos.push(
       `posts: o dia já tem ${m.noDia.length} carrossel(éis) e aceita ${m.tetoDeCarrosseis} (20% das peças); complete com Reel de vídeo em reels, ou devolva vazio`,
     );

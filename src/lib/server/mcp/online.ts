@@ -45,6 +45,7 @@ const CHAMADAS: Record<NomeDaFerramenta, (acesso: AcessoDoMcp, args: Record<stri
   imagens_da_pagina: (a, args) => imagensDaPagina(a, args),
   trocar_imagem: (a, args) => trocarImagem(a, args),
   publicar_de_madrugada: (a, args) => servico.publicarDeMadrugada(a, args),
+  narracao_dos_reels: (a, args) => servico.narracaoDosReels(a, args),
 };
 
 /** Acima disto, a chamada é registrada como lenta: o Claude do usuário costuma desistir perto de 60 s. */

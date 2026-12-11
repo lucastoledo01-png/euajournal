@@ -34,6 +34,7 @@ const ROTAS: Record<NomeDaFerramenta, { caminho: string; metodo: "GET" | "POST" 
   imagens_da_pagina: { caminho: "imagem/pagina", metodo: "POST" },
   trocar_imagem: { caminho: "imagem/trocar", metodo: "POST" },
   publicar_de_madrugada: { caminho: "post/madrugada", metodo: "POST" },
+  narracao_dos_reels: { caminho: "reels/narracao", metodo: "POST" },
 };
 
 export function backendPorHttp(config: ConfigDaPlataforma, fetcher: typeof fetch = fetch): Backend {

@@ -3724,3 +3724,13 @@ pacote e sem o briefing, só com a pergunta de contexto do editor-chefe.
   `platform_events` (`leitor_frio`), sem segurar nada. O `enforce` só depois de
   uns dias de ensaio mostrando que o "não" acerta. A newsletter fica de fora,
   pelo hash do prompt.
+
+## A chave da narração dos Reels (11/12/2026)
+
+Pedido do dono no desenho da arquitetura: a narração tem de ser modular,
+"Claude, vamos desligar a narração". `settings.reels.narracao = false` desliga
+a voz no projeto (ausente vale ligada). Desligada, a tarefa `escrever_reel`
+não oferece narração e diz que a manchete na tela segura o Reel sozinha (quem
+é, o que fez, o fato), e o render não chama o ElevenLabs, nem para texto que
+já tinha narração. O Claude liga e desliga pela ferramenta
+`narracao_dos_reels`, só quando o dono pedir no chat.

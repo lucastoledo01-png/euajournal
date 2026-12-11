@@ -103,6 +103,17 @@ export function vozConfigurada(env: Record<string, string | undefined> = process
   return Boolean(env.ELEVENLABS_API_KEY?.trim() && env.ELEVENLABS_VOICE_ID?.trim());
 }
 
+/**
+ * A chave da narração (11/12/2026, pedido do dono: "Claude, vamos desligar a
+ * narração"). `settings.reels.narracao = false` desliga a voz no projeto: a
+ * tarefa não oferece narração e o render não chama o ElevenLabs. Ausente vale
+ * ligada. Desligada, a manchete na tela segura o Reel sozinha.
+ */
+export function narracaoLigada(projeto: { settings?: unknown } | null | undefined): boolean {
+  const reels = (projeto?.settings as { reels?: { narracao?: unknown } } | null | undefined)?.reels;
+  return reels?.narracao !== false;
+}
+
 export function contarPalavras(texto: string): number {
   return texto.replace(/\[[^\]]*\]/g, " ").split(/\s+/).filter((p) => /[\p{L}\p{N}]/u.test(p)).length;
 }

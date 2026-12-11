@@ -154,3 +154,13 @@ describe("dinheiroFalado", () => {
     expect(dinheiroFalado("R$ 5,73")).toBe("R$ 5,73");
   });
 });
+
+describe("a chave da narração (11/12/2026)", () => {
+  it("ausente vale ligada; só false desliga", async () => {
+    const { narracaoLigada } = await import("./narracao");
+    expect(narracaoLigada({ settings: {} })).toBe(true);
+    expect(narracaoLigada({ settings: { reels: { narracao: true } } })).toBe(true);
+    expect(narracaoLigada({ settings: { reels: { narracao: false } } })).toBe(false);
+    expect(narracaoLigada(null)).toBe(true);
+  });
+});

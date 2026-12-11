@@ -140,6 +140,11 @@ export async function entregar(acesso: AcessoDoMcp, args: { id?: unknown; result
   }
   const r = await entregarTarefaDoPost(acesso.projeto, { id, resultado: args.resultado, quem: acesso.quem }, depsDoPost(client));
   if (!r.ok) return recusa(422, r.error);
+  // O leitor frio lê o post pronto (11/12/2026); em ensaio, nada é segurado.
+  if (r.desfecho === "pronto" && tarefa) {
+    const { abrirLeituraDoPost } = await import("./dia/leitura");
+    await abrirLeituraDoPost(acesso.projeto, tarefa.editionDate, r.storyId, client, tarefasSupabase(client));
+  }
   const proximo = tarefa ? await proximoSeHouverDia(acesso, tarefa.editionDate, client, tarefa) : null;
   /*
    * A tarefa seguinte já vai em `proximo`, compacta. Devolver também a

@@ -131,6 +131,14 @@ export const CAPACIDADES = [
    * candidato; `enforce` grava. Ausente vale `off`. Ver `social/reels/`.
    */
   "reels",
+  /**
+   * O leitor frio (11/12/2026, fase 2 da arquitetura por agentes): depois de
+   * pronto, o post e o Reel do motor Claude são lidos por quem não viu o
+   * pacote, e cada resposta é um trecho literal da peça. `dry_run` lê e grava
+   * o veredito em `platform_events` (`leitor_frio`), sem segurar nada;
+   * `enforce` devolve ao texto o que o leitor não entendeu. Ausente vale `off`.
+   */
+  "leitor_frio",
 ] as const;
 
 export type Capacidade = (typeof CAPACIDADES)[number];

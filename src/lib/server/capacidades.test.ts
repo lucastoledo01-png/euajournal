@@ -136,6 +136,7 @@ describe("o cardápio de capacidades", () => {
       "termometro",
       "quente_da_tarde",
       "reels",
+      "leitor_frio",
     ]);
   });
 });

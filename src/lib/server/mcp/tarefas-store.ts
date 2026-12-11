@@ -39,6 +39,8 @@ export const TIPOS_DE_TAREFA = [
   "auditar_newsletter",
   // O avaliador do assunto da newsletter (08/12/2026): `mcp/newsletter/assunto.ts`.
   "avaliar_assunto",
+  // O leitor frio (11/12/2026): `mcp/leitor-frio.ts`.
+  "ler_frio",
 ] as const;
 
 export type TipoDeTarefa = (typeof TIPOS_DE_TAREFA)[number];
@@ -104,6 +106,8 @@ export const TIPOS_DO_DIA_QUE_EXPIRAM: readonly TipoDeTarefa[] = [
   "propor_complemento",
   "escrever_newsletter",
   "auditar_newsletter",
+  // A leitura fria de um dia que passou não serve mais para nada (11/12/2026).
+  "ler_frio",
 ];
 
 export function ehTipoDeTarefa(valor: unknown): valor is TipoDeTarefa {

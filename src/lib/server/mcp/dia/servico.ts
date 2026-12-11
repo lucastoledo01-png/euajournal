@@ -21,6 +21,8 @@ import { entregarFoto, TIPO_DA_FOTO, type MaterialDaFoto } from "./fotos";
 import { entregarPacote, TIPO_DO_PACOTE } from "./pacotes";
 import { entregarPlano, TIPO_DO_PLANO } from "./plano";
 import { planosSupabase } from "./plano-store";
+import { abrirLeituraDoReel, entregarLeituraFria } from "./leitura";
+import { TIPO_DA_LEITURA_FRIA } from "../leitor-frio";
 import { entregarTriagem, TIPO_DA_TRIAGEM } from "./triagem";
 import { entregarRevisao, TIPO_DA_REVISAO, type CanalDaRevisao, type DepsDaEntregaDaRevisao, type MaterialDaRevisao } from "./revisao-da-arte";
 import type { Aprovacao } from "@/lib/server/aprovacao/contrato";
@@ -261,7 +263,12 @@ export async function entregarDoDia(
   } else if ((TIPOS_DA_NEWSLETTER as readonly string[]).includes(tarefa.tipo)) {
     desfecho = await entregarTarefaDaNewsletter(projeto, tarefa, resultado, quem, depsDaNewsletter(client, tarefas));
   } else if (tarefa.tipo === TIPO_DA_ESCRITA_DO_REEL) {
-    desfecho = await entregarEscritaDoReel(tarefa, resultado, quem, { tarefas, candidatos: candidatosSupabase(client) });
+    const doReel = await entregarEscritaDoReel(tarefa, resultado, quem, { tarefas, candidatos: candidatosSupabase(client) });
+    desfecho = doReel;
+    // O leitor frio lê o texto aceito (11/12/2026); em ensaio, não segura o render.
+    if (doReel.desfecho === "pronto") await abrirLeituraDoReel(projeto, tarefa.editionDate, doReel.candidatoId, client, tarefas);
+  } else if (tarefa.tipo === TIPO_DA_LEITURA_FRIA) {
+    desfecho = await entregarLeituraFria(projeto, tarefa, resultado, quem, client, tarefas);
   } else {
     return null;
   }

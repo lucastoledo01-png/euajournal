@@ -28,6 +28,7 @@ import {
 import type { ReelParaGravar } from "./gravar";
 import { segmentosAte, segmentosDoVtt, transcreverDoArquivo, transcreverDoYoutube, type Segmento } from "./transcricao";
 import { ehVideoDoSite } from "./videos-do-site";
+import { baixadoPeloColetor } from "./youtube-pelo-coletor";
 import { legendasDaNarracao, misturarVoz, narrar, vozConfigurada, type Narracao } from "./narracao";
 
 export type VideoEmPe = { emPe: boolean; apagar: Corte[] };
@@ -131,8 +132,10 @@ export async function prepararCandidato(c: CandidatoDeReel, deps: DepsDoTrabalho
      * ajuda para escolher o trecho; sem ela, o Reel sai como sempre.
      */
     let transcricao: Segmento[] | null = null;
+    // O vídeo do YouTube que o coletor baixou (11/12/2026): a VPS não chama o yt-dlp nem para a legenda.
+    const doColetor = baixadoPeloColetor(c.metricas);
     const vtt = doSite && typeof c.metricas.legenda_vtt === "string" ? c.metricas.legenda_vtt : null;
-    const vttTexto = doSite && typeof c.metricas.legenda_vtt_texto === "string" ? c.metricas.legenda_vtt_texto : null;
+    const vttTexto = (doSite || doColetor) && typeof c.metricas.legenda_vtt_texto === "string" ? c.metricas.legenda_vtt_texto : null;
     if (vttTexto) {
       // A C-SPAN (09/12/2026): a legenda vem em texto na própria linha, sem endereço.
       transcricao = segmentosDoVtt(vttTexto);
@@ -145,7 +148,7 @@ export async function prepararCandidato(c: CandidatoDeReel, deps: DepsDoTrabalho
         console.error("[REELS] legenda do site:", e instanceof Error ? e.message : e);
       }
       if (!transcricao?.length) transcricao = null;
-    } else if (canal && c.permalink && !doSite) {
+    } else if (canal && c.permalink && !doSite && !doColetor) {
       try {
         transcricao = (deps.transcrever ?? transcreverDoYoutube)(c.permalink, canal.idioma, dir);
       } catch (e) {

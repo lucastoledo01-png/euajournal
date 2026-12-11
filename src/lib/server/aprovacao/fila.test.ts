@@ -292,6 +292,18 @@ describe("reprovar e refazer (RF-22, RF-29)", () => {
     expect(m.store.aprovacoes[0].refazimentos).toBe(1);
   });
 
+  it("a reprovação marcada como antiexemplo grava a marca; sem marcar, não (11/12/2026)", async () => {
+    const ok = async () => ({ ok: true as const });
+    const m = montar(undefined, { post: { imagem: ok, arte: ok, texto: ok } });
+    const p = projeto();
+    const a = await enfileirarTexto(p, m, "post", "p1", "Post");
+    await reprovar(p, a!.id, "texto", "não diz que contrato é", "dono", m.deps, { antiexemplo: true });
+    const b = await enfileirarTexto(p, m, "post", "p2", "Outro post");
+    await reprovar(p, b!.id, "texto", "manchete fraca", "dono", m.deps);
+    expect(m.store.reprovacoes[0].detalhes?.antiexemplo).toBe(true);
+    expect(m.store.reprovacoes[1].detalhes?.antiexemplo).toBeUndefined();
+  });
+
   it("cenário 6: a terceira reprovação descarta, com o motivo", async () => {
     const ok = async () => ({ ok: true as const });
     const m = montar(undefined, { post: { imagem: ok, arte: ok, texto: ok } });

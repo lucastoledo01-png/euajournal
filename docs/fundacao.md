@@ -1,8 +1,10 @@
-# A fundação do eua.journal (RASCUNHO para o dono revisar)
+# A fundação do eua.journal
 
-Rascunho de 11/12/2026. Fase 1 da arquitetura por agentes: o documento que
-todo agente lê antes de trabalhar. **Ainda não está em prompt nenhum.** Entra
-depois de o dono aprovar, linha a linha.
+Aprovada pelo dono em 11/12/2026 (pilares na ordem abaixo; voz de jornal no
+Instagram e de conversa na newsletter; os óculos do Google corrigidos: a pauta
+era boa, o erro foi a foto e o jeito de contar). Em código:
+`src/lib/server/editorial/fundacao.ts`, lida pelo plano, pelo complemento,
+pelo post, pela matéria e pelo Reel do motor Claude.
 
 Nada aqui é novo: cada linha diz de onde veio. O que contradisser uma decisão
 do `decisoes.md` está errado aqui, não lá. A linha editorial que os prompts já
@@ -80,16 +82,14 @@ Pauta fria (nenhum dos cinco) só entra sem alternativa, e dita como fria.
 | Reel do Jim Cramer sobre o Fed (11/12) | "não tem muito contexto para quem está no Brasil" | o portão "o brasileiro se interessa?" vale para vídeo |
 | Reel do Jensen Huang chegando à audiência (11/12) | mostra a pergunta e não a resposta | clipe é um pensamento completo |
 | Reel do salário de US$ 1 do Huang (11/12) | a voz leu "mil dólares" | dinheiro por extenso na narração |
-| Carrossel dos óculos do Google (11/12) | foto ampliada, o produto mal aparece | enquadrador: o objeto da notícia inteiro e legível |
+| Carrossel dos óculos do Google (11/12) | a pauta era boa (produto de big tech); a foto ampliada escondia o produto e o texto não contava o que ele faz | o objeto inteiro na foto, e o texto diz para que ele serve |
 | Reels de economista do Fed e "AOC vai disputar o Senado em 2028" (10/12) | nome que o brasileiro não reconhece | termômetro: gente conhecida e grande assunto |
 | Perfil do Buffett três dias depois da morte; Calçada da Fama (04/12) | anedota sem efeito na vida do leitor; assunto velho | relevância e fato de hoje |
 | Carrossel montado como vídeo (09/12) | "ninguém faz isso" | post é carrossel; Reel é vídeo real |
 | Foto do casamento na pauta do Caiado (06/10) | cena genérica no lugar do protagonista | a foto mostra quem a manchete nomeia |
 
-## 6. Para o dono decidir antes de entrar em prompt
+## 6. Antiexemplos novos
 
-1. A ordem dos pilares está certa? Hoje o Brasil pelo bolso vem antes da
-   gente conhecida.
-2. Algum anti-exemplo sai, ou falta algum?
-3. A voz do Instagram é de jornal (terceira pessoa, decisão de 06/10) e a da
-   newsletter é de conversa. Fica assim?
+Ao reprovar uma peça no painel, marque **Antiexemplo** quando o erro vale para
+o perfil inteiro. A peça e o motivo entram na lista que o editor-chefe e quem
+escreve leem todo dia (as 12 mais recentes, antes das fixas acima).

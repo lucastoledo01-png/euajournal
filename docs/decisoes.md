@@ -3656,3 +3656,22 @@ são pedidos do dono no chat.
 
 Código em `src/lib/server/mcp/dia/angulo.ts`; os testes usam os casos reais
 do Ellison e do Cramer.
+
+## A fundação entra nos prompts, e a reprovação ganha "antiexemplo" (11/12/2026)
+
+O dono aprovou o rascunho de `docs/fundacao.md` com uma correção: os óculos do
+Google são pauta boa (produto de big tech); o erro foi a foto ampliada e o
+texto que não contava o que o produto faz. E pediu uma opção de reprovação
+chamada antiexemplo, para alimentar a lista.
+
+- **A fundação** (pilares e voz) entra no system do plano e do complemento do
+  motor Claude, e é estável: não muda o hash da tarefa no meio do dia.
+- **Os antiexemplos** entram no user do plano, do complemento, do post e da
+  matéria: os marcados no painel (os 12 mais recentes, em
+  `reprovacoes.detalhes.antiexemplo`) antes dos fixos de `fundacao.ts`. O Reel
+  recebe só os fixos, porque a tarefa dele nasce no worker.
+- **A newsletter fica de fora** de propósito: o laço dela acha a resposta do
+  Claude pelo hash do prompt (incidente de 02/12), e uma lista que cresce
+  durante o dia quebraria esse reencontro.
+- **No painel**, a caixa "Antiexemplo" fica no formulário de reprovação. Ela não
+  muda a refação: só marca a peça para a lista.

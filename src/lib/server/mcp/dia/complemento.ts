@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { AnguloSchema, motivosDoAngulo, REGRA_DO_ANGULO } from "./angulo";
+import { blocoDaFundacao } from "@/lib/server/editorial/fundacao";
 import type { Project } from "@/lib/server/projects";
 import type { Tarefa, TarefasStore } from "../tarefas-store";
 import { blocoDoPerfil, motivosDaPautaFria, motivosDeFormato, linhaDoReel, marcasDaPauta, REGRA_DA_PAUTA_FRIA, REGRA_DA_RELEVANCIA, REGRA_DO_ASSUNTO_ANTIGO, type MaterialDoPlano, type PautaDoPlano } from "./plano";
@@ -40,6 +41,8 @@ const ESQUEMA = z.toJSONSchema(ComplementoSchema, { io: "input" }) as Record<str
 
 export type MaterialDoComplemento = {
   data: string;
+  /** O bloco de antiexemplos do perfil (11/12/2026). */
+  antiexemplos?: string;
   planoId: string;
   rodada: number;
   /** Quantas peças do Instagram faltam para o alvo do dia. */
@@ -124,6 +127,7 @@ const SYSTEM = [
   REGRA_DA_RELEVANCIA,
   REGRA_DA_PAUTA_FRIA,
   REGRA_DO_ANGULO,
+  blocoDaFundacao(),
   REGRA_DO_ASSUNTO_ANTIGO,
   "Se nenhuma pauta da lista vale um post, devolva as listas vazias: é melhor que encher o dia.",
 ].join("\n");
@@ -140,6 +144,7 @@ function userDoComplemento(m: MaterialDoComplemento, noDia: Array<{ id: string; 
     `JÁ NO DIA (não repita o assunto):\n${noDia.map((x) => `- ${x.id} | ${x.titulo}`).join("\n") || "(nada)"}`,
     `PAUTAS DISPONÍVEIS (${m.pautas.length}):\n${pautas || "(nenhuma)"}`,
     `VÍDEOS SUGERIDOS PARA REEL (${m.reels.length}):\n${reels || "(nenhum)"}`,
+    m.antiexemplos ?? "",
   ]
     .filter(Boolean)
     .join("\n\n");

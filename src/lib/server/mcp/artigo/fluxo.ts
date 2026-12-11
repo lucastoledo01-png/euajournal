@@ -50,6 +50,8 @@ const REPAROS_DA_ESTEIRA = 1;
 export type MaterialDoArtigo = {
   /** O briefing do editor-chefe (11/12/2026); plano antigo não tem. */
   angulo?: Angulo;
+  /** O bloco de antiexemplos do perfil (11/12/2026). */
+  antiexemplos?: string;
   storyId: string;
   data: string;
   publicarEm: string;
@@ -85,7 +87,7 @@ export async function iniciarArtigo(projeto: Project, material: MaterialDoArtigo
   const instrucao = await deps.comInstrucoes(projeto, async () => ({
     system: montarSystemDoArtigo(marca, { variasFontes: temVariasFontes(pacote) }),
     // O briefing do editor-chefe (11/12/2026).
-    user: [montarUserDoArtigo(pauta, pacote), blocoDoAngulo(material.angulo)].filter(Boolean).join("\n\n"),
+    user: [montarUserDoArtigo(pauta, pacote), blocoDoAngulo(material.angulo), material.antiexemplos ?? ""].filter(Boolean).join("\n\n"),
     orientacao: "Responda SÓ com o JSON do esquema.",
     reparos: 0,
   }));

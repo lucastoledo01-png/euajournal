@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { conferirNarracao, vozConfigurada } from "@/lib/server/social/reels/narracao";
+import { blocoDosAntiexemplos } from "@/lib/server/editorial/fundacao";
 import { AnguloSchema, blocoDoAngulo, type Angulo } from "../dia/angulo";
 import type { PacoteFactual } from "@/lib/server/editorial/pacote-factual";
 import { validarAncoragem } from "@/lib/server/editorial/pacote-factual";
@@ -194,6 +195,8 @@ function userDoReel(m: MaterialDoReel): string {
     m.historia ? `A HISTÓRIA DO DIA COM QUE ELE CASOU (termômetro): ${m.historia}` : "",
     // O briefing do editor-chefe (11/12/2026): o Reel existe para responder a ele. Não entra no texto de origem da ancoragem.
     blocoDoAngulo(anguloDasMetricas(m.metricas)),
+    // Os antiexemplos fixos da fundação (11/12/2026): o Reel do Cramer e o do Huang estão entre eles.
+    blocoDosAntiexemplos(),
     `VÍDEO ORIGINAL: ${m.original.largura}x${m.original.altura}, ${Math.round(m.original.segundos)} s.`,
     `CORTE PROPOSTO (tira logotipo e legenda gravada de quem publicou): molde A ${JSON.stringify(m.corteProposto.a)}, molde B ${JSON.stringify(m.corteProposto.b)}.`,
     videoEmPe(m.original)

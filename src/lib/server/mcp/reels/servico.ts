@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { AnguloSchema, motivosDoAngulo, REGRA_CURTA_DO_ANGULO, type Angulo } from "../dia/angulo";
 import { candidatosSupabase, type CandidatoDeReel, type CandidatosDeReel } from "@/lib/server/social/reels/candidatos";
 import { modoDosReels } from "@/lib/server/social/reels/descoberta";
 import { linkDoPainel } from "../dia";
@@ -22,6 +23,8 @@ export type DepsDoReelNoMcp = {
   candidatoDoLink?: (projectId: string, video: VideoDoLink) => Promise<string>;
   /** Título e canal do vídeo do YouTube, pelo oEmbed público (sem chave). */
   dadosDoYoutube?: (url: string) => Promise<{ titulo: string; canal: string } | null>;
+  /** Grava o briefing de ângulo no candidato (11/12/2026); a tarefa escrever_reel o lê. */
+  anotarAngulo?: (id: string, angulo: Angulo) => Promise<void>;
 };
 
 export type VideoDoLink = {
@@ -94,6 +97,15 @@ export function depsDoReelNoMcp(client: SupabaseClient): DepsDoReelNoMcp {
   return {
     candidatos: candidatosSupabase(client),
     tarefas: tarefasSupabase(client),
+    async anotarAngulo(id, angulo) {
+      const { data: linha } = await client.from("reels_candidatos").select("metricas").eq("id", id).maybeSingle();
+      if (!linha) return;
+      const { error } = await client
+        .from("reels_candidatos")
+        .update({ metricas: { ...((linha.metricas ?? {}) as Record<string, unknown>), angulo } })
+        .eq("id", id);
+      if (error) throw new Error(`o briefing do Reel não foi gravado: ${error.message}`);
+    },
     async candidatoDoLink(projectId, v) {
       const linha = {
         project_id: projectId,
@@ -175,10 +187,20 @@ export async function reelsSugeridos(acesso: AcessoDoMcp, args: { limite?: unkno
 
 export async function produzirReel(
   acesso: AcessoDoMcp,
-  args: { candidato_id?: unknown; url?: unknown; idioma?: unknown; credito?: unknown; titulo?: unknown },
+  args: { candidato_id?: unknown; url?: unknown; idioma?: unknown; credito?: unknown; titulo?: unknown; angulo?: unknown },
   deps: DepsDoReelNoMcp,
 ): Promise<Resposta> {
   let id = typeof args.candidato_id === "string" ? args.candidato_id : "";
+  // O briefing de ângulo (11/12/2026): obrigatório no vídeo por link; com o id, gravado quando vier.
+  const angulo = AnguloSchema.safeParse(args.angulo);
+  if (angulo.success) {
+    const motivos = motivosDoAngulo(["reel"], { reel: angulo.data }, new Map([["reel", typeof args.titulo === "string" ? args.titulo : ""]]));
+    if (motivos.length) return { ok: false, status: 400, error: motivos.map((m) => m.replace("angulos.reel.", "angulo.")).join("; ") };
+  } else if (!id && args.angulo === undefined) {
+    return { ok: false, status: 400, error: `informe angulo: ${REGRA_CURTA_DO_ANGULO}` };
+  } else if (args.angulo !== undefined) {
+    return { ok: false, status: 400, error: `angulo mal formado: ${REGRA_CURTA_DO_ANGULO}` };
+  }
   // O vídeo que o dono mandou (10/11/2026): vira candidato e segue o mesmo caminho dos sugeridos.
   if (!id && typeof args.url === "string" && args.url.trim()) {
     if (modoDosReels(acesso.projeto) === "off") {
@@ -193,6 +215,7 @@ export async function produzirReel(
   }
   const c = id ? await deps.candidatos.porId(id) : null;
   if (!c || c.projectId !== acesso.projeto.id) return { ok: false, status: 404, error: "candidato não encontrado neste projeto" };
+  if (angulo.success && deps.anotarAngulo) await deps.anotarAngulo(id, angulo.data);
   // O que falhou (download, render, sem vaga) tenta de novo com o preparo e o texto que já tinha.
   if (c.estado === "falhou") {
     if (!(await deps.candidatos.tentarDeNovo(id))) return { ok: false, status: 409, error: "outro pedido mexeu neste candidato antes" };

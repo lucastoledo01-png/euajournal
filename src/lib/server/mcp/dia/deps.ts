@@ -227,7 +227,7 @@ export function depsDaNewsletter(client: SupabaseClient, tarefas: TarefasStore):
       const saida = [];
       for (const id of ids) {
         const c = mapa.get(id);
-        if (c) saida.push({ candidata: c, foto: await lerImagemDaPauta(client, projeto.id, id) });
+        if (c) saida.push({ candidata: c, foto: await lerImagemDaPauta(client, projeto.id, id), ...(plano.itens.angulos?.[id] ? { angulo: plano.itens.angulos[id] } : {}) });
       }
       return saida;
     },
@@ -433,7 +433,7 @@ export function depsDoDiretor(client: SupabaseClient): DepsDoDiretor {
         tarefas,
       );
     },
-    async abrirPacote(projeto, data, c) {
+    async abrirPacote(projeto, data, c, angulo) {
       // Sem leitura, o Claude lê pela web (06/11/2026): antes a pauta saía do plano em silêncio.
       const lido = await buscarTextoDaFonte(c.canonicalUrl || c.url).catch(() => null);
       let texto = lido?.texto ?? "";
@@ -443,10 +443,19 @@ export function depsDoDiretor(client: SupabaseClient): DepsDoDiretor {
         const guardado = textoGuardadoPeloColetor((linha as { metadata_json?: unknown } | null)?.metadata_json);
         if (guardado.length > texto.length) texto = guardado;
       }
-      return abrirPacote(projeto, data, { storyId: c.storyId, titulo: c.title, url: c.canonicalUrl || c.url, texto }, tarefas);
+      // A pergunta de contexto do editor-chefe vai para a apuração (11/12/2026).
+      return abrirPacote(projeto, data, { storyId: c.storyId, titulo: c.title, url: c.canonicalUrl || c.url, texto, ...(angulo ? { angulo } : {}) }, tarefas);
     },
     reels: async (_projeto, ids) => (await Promise.all(ids.map((id) => reels.porId(id)))).filter((r): r is NonNullable<typeof r> => r !== null),
     escolherReel: (id) => reels.escolher(id),
+    async anotarAnguloDoReel(id, angulo) {
+      const { data: linha } = await client.from("reels_candidatos").select("metricas").eq("id", id).maybeSingle();
+      if (!linha) return;
+      await client
+        .from("reels_candidatos")
+        .update({ metricas: { ...((linha.metricas ?? {}) as Record<string, unknown>), angulo } })
+        .eq("id", id);
+    },
     async verificarPeloPlano(projeto, storyIds) {
       const mapa = await candidatos.buscarPorStoryIds(projeto.id, storyIds);
       for (const c of mapa.values()) {
@@ -476,7 +485,8 @@ export function depsDoDiretor(client: SupabaseClient): DepsDoDiretor {
     async iniciarPost(projeto, data, storyId) {
       const plano = await planos.doDia(projeto.id, data);
       const carrossel = postsDoPlano(plano.itens).includes(storyId) && postEscritoEmSlides(plano.itens, storyId);
-      const r = await iniciarPost(projeto, { storyId, data, carrossel }, post);
+      const angulo = plano.itens.angulos?.[storyId];
+      const r = await iniciarPost(projeto, { storyId, data, carrossel, ...(angulo ? { angulo } : {}) }, post);
       return r.ok ? r.tarefa : { erro: r.error };
     },
     async agendarPost(projeto, data, storyId) {
@@ -498,7 +508,14 @@ export function depsDoDiretor(client: SupabaseClient): DepsDoDiretor {
       const horarios = horariosDosArtigos(lista.length, plano.data, projeto.timezone, horariosDoPortal(projeto));
       return iniciarArtigo(
         projeto,
-        { storyId, data: plano.data, publicarEm: horarios[indice] ?? horarios[0], candidata: c, foto: await lerImagemDaPauta(client, projeto.id, storyId) },
+        {
+          storyId,
+          data: plano.data,
+          publicarEm: horarios[indice] ?? horarios[0],
+          candidata: c,
+          foto: await lerImagemDaPauta(client, projeto.id, storyId),
+          ...(plano.itens.angulos?.[storyId] ? { angulo: plano.itens.angulos[storyId] } : {}),
+        },
         artigo,
       );
     },

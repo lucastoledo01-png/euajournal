@@ -1,5 +1,6 @@
 import { z } from "zod";
 import type { Project } from "@/lib/server/projects";
+import { linhaDaPergunta, type Angulo } from "./angulo";
 import {
   citacoesLiterais,
   montarSystemDoExtrator,
@@ -25,7 +26,7 @@ export function userDoExtrator(titulo: string, texto: string): string {
   return `Título: ${titulo}\n\nMatéria:\n${texto.slice(0, 8000)}`;
 }
 
-export type MaterialDoPacote = { storyId: string; titulo: string; url: string; texto: string };
+export type MaterialDoPacote = { storyId: string; titulo: string; url: string; texto: string; angulo?: Angulo };
 
 const ESQUEMA = z.toJSONSchema(PacoteFactualSchema, { io: "input" }) as Record<string, unknown>;
 
@@ -42,10 +43,11 @@ export async function abrirPacote(projeto: Project, data: string, material: Mate
     chave: material.storyId,
     instrucao: {
       system: montarSystemDoExtrator(),
-      user: material.texto
-        ? userDoExtrator(material.titulo, material.texto)
-        : `Título: ${material.titulo}\nURL: ${material.url}\n\nA plataforma NÃO conseguiu ler esta matéria (bloqueio ou paywall). ` +
-          "Leia-a você pela web, ou outra fonte confiável sobre o mesmo fato, e extraia dela.",
+      user:
+        (material.texto
+          ? userDoExtrator(material.titulo, material.texto)
+          : `Título: ${material.titulo}\nURL: ${material.url}\n\nA plataforma NÃO conseguiu ler esta matéria (bloqueio ou paywall). ` +
+            "Leia-a você pela web, ou outra fonte confiável sobre o mesmo fato, e extraia dela.") + linhaDaPergunta(material.angulo),
       orientacao: material.texto
         ? "Responda SÓ com o JSON do esquema, mais o campo citacoes descrito na instrução."
         : "Responda com o JSON do esquema, mais citacoes, mais texto_lido (o texto da matéria que você leu, copiado) e url_lida (a URL que você leu).",

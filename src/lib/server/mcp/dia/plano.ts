@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { AnguloSchema, motivosDoAngulo, REGRA_DO_ANGULO } from "./angulo";
 import type { Project } from "@/lib/server/projects";
 import { cadenciaDoProjeto } from "@/lib/server/cadencia";
 import { nomesDoTitulo } from "@/lib/server/editorial/termometro";
@@ -36,6 +37,10 @@ export const ItensDoPlanoSchema = z.object({
     .record(z.string(), z.enum(FORMATOS_DO_POST))
     .default({})
     .describe("Para cada storyId de `posts`: \"carrossel\" (notícia em slides com fotos). Desde 02/12/2026 todo post de notícia é carrossel; o Reel é só de vídeo de verdade, em `reels`."),
+  angulos: z
+    .record(z.string(), AnguloSchema)
+    .default({})
+    .describe("Para cada storyId e cada id de vídeo do plano: o briefing de ângulo (fato, interessa, pergunta)."),
 });
 
 const ESQUEMA = z.toJSONSchema(ItensDoPlanoSchema, { io: "input" }) as Record<string, unknown>;
@@ -555,6 +560,13 @@ export function conferirPlano(itens: ItensDoPlano, material: MaterialDoPlano): s
     ...motivosDeAssuntoRepetido(itens.posts.map((id) => ({ id, titulo: material.pautas.find((p) => p.storyId === id)?.titulo ?? "" }))),
   );
 
+  // O briefing de ângulo (11/12/2026): toda peça diz por que o brasileiro se interessa.
+  const titulos = new Map<string, string>([
+    ...material.pautas.map((p) => [p.storyId, p.titulo] as [string, string]),
+    ...material.reels.map((r) => [r.id, r.titulo ?? ""] as [string, string]),
+  ]);
+  motivos.push(...motivosDoAngulo([...itens.newsletter, ...itens.artigos, ...itens.posts, ...itens.reels], itens.angulos, titulos));
+
   if (comFoto.size === 0 && itens.reels.length === 0) motivos.push("o plano está vazio");
   return motivos;
 }
@@ -568,6 +580,7 @@ const SYSTEM = [
   REGRA_DA_RELEVANCIA,
   REGRA_DA_PAUTA_FRIA,
   REGRA_DO_ASSUNTO_ANTIGO,
+  REGRA_DO_ANGULO,
   "Prefira NARRATIVAS: a história que está andando e rende capítulo (personagem conhecido, conflito, virada, número que surpreende, decisão com consequência), e não o comunicado frio ou a matéria de serviço. Pauta fria só completa o dia.",
   "NEWSLETTER E PORTAL NÃO DEPENDEM DO INSTAGRAM (10/12/2026): com o Instagram 80% vídeo, o dia tem poucos posts, então escolha sempre as pautas da newsletter em `newsletter` e as do portal em `artigos`, inclusive as que não viram post.",
   "Newsletter: as pautas mais fortes do dia, a mais forte primeiro. Matérias do portal: pautas com material para um texto completo e que alguém procuraria no Google. Posts: as mais quentes e visuais, com gente ou marca conhecida no centro. Reels sugeridos (vídeos de terceiros): só vídeo que conte uma notícia, sem humor.",
@@ -639,6 +652,7 @@ export function comExtrasDe(novo: ItensDoPlano, anterior: ItensDoPlano | undefin
     formatos: { ...de(anterior?.formatos), ...(novo.formatos ?? {}) },
     cenas: { ...de(anterior?.cenas), ...novo.cenas },
     porque: { ...de(anterior?.porque), ...novo.porque },
+    angulos: { ...de(anterior?.angulos), ...(novo.angulos ?? {}) },
   };
 }
 

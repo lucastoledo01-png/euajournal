@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import { z } from "zod";
+import { blocoDoAngulo, type Angulo } from "../dia/angulo";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Project } from "@/lib/server/projects";
 import { pautaAvaliadaDoContexto, pautaDaCandidata, montarContexto } from "@/lib/server/aprovacao/contexto-de-producao";
@@ -91,7 +92,7 @@ export function modeloDoClaude(data: string, respostas: Map<string, unknown>): N
   };
 }
 
-export type PautaDaNewsletter = { candidata: CandidataPersistida; foto: ResultadoVisual | null };
+export type PautaDaNewsletter = { candidata: CandidataPersistida; foto: ResultadoVisual | null; angulo?: Angulo };
 
 export type DepsDaNewsletter = {
   tarefas: TarefasStore;
@@ -118,6 +119,14 @@ export type PassoDaNewsletter =
   | { ok: true; desfecho: "tarefa"; tarefa: Tarefa }
   | { ok: true; desfecho: "pronto"; edicaoId: string }
   | { ok: true; desfecho: "descartado"; motivos: string[] };
+
+/** Pura: os briefings das notas, um por pauta, na ordem da edição. Vazio sem briefing (plano antigo). */
+export function briefingsDaNewsletter(lista: PautaDaNewsletter[]): string {
+  const blocos = lista
+    .filter((p) => p.angulo)
+    .map((p) => `Nota "${p.candidata.title.slice(0, 120)}":\n${blocoDoAngulo(p.angulo)}`);
+  return blocos.length ? `CADA NOTA RESPONDE AO BRIEFING DO EDITOR-CHEFE:\n\n${blocos.join("\n\n")}` : "";
+}
 
 /** Roda o laço da redação com o que já foi entregue, e devolve o próximo passo. */
 export const TETO_DE_REDACOES = 3;
@@ -146,7 +155,9 @@ export async function avancarNewsletter(projeto: Project, data: string, deps: De
   const respostas = new Map(feitas.map((t) => [t.chave, t.resultado]));
 
   try {
-    const r = await deps.reescrever({ projeto, data, pautas, pacotes, imagens, legendas, instrucao: "" }, modeloDoClaude(data, respostas));
+    // O briefing do editor-chefe de cada nota (11/12/2026).
+    const instrucao = briefingsDaNewsletter(lista);
+    const r = await deps.reescrever({ projeto, data, pautas, pacotes, imagens, legendas, instrucao }, modeloDoClaude(data, respostas));
     if (!r.ok) return { ok: true, desfecho: "descartado", motivos: [r.motivo] };
     // O avaliador do assunto (08/12/2026): entre as opções da forma da vez, a de maior nota fiel.
     const assunto = await assuntoPeloAvaliador(projeto.id, data, r.edicao, pacotes, await deps.tarefas.doDia(projeto.id, data), {

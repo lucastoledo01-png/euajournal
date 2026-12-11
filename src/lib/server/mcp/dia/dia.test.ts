@@ -20,6 +20,12 @@ function coletada(extra: Partial<Coletada>): Coletada {
   return { storyId: "s", url: "https://a.com/1", title: "Trump anuncia tarifa sobre o aço", summary: "", sourceDomain: "a.com", status: "collected", publishedAt: "2026-10-29T12:00:00Z", ...extra };
 }
 
+/** Um briefing válido para qualquer id: estes testes não são sobre o briefing (11/12/2026). */
+const QUALQUER_ANGULO = new Proxy({} as Record<string, { fato: string; interessa: string; pergunta: string }>, {
+  get: () => ({ fato: "A empresa anunciou um corte de 10% nos preços hoje", interessa: "o brasileiro que trabalha lá paga menos no mercado e no aluguel", pergunta: "nenhuma" }),
+  has: () => true,
+});
+
 describe("a triagem", () => {
   it("pré-filtra: janela, agregador, já classificada e título repetido", () => {
     const r = preFiltrar(
@@ -121,6 +127,7 @@ describe("o plano", () => {
     posts: ["p1", "p2"],
     reels: ["r1"],
     porque: { p1: "quente", p2: "visual", r1: "vídeo forte" },
+    angulos: QUALQUER_ANGULO,
     cenas: { p1: { consulta: "steel factory", objeto: "fábrica" }, p2: { consulta: "white house", objeto: "Casa Branca" } },
     formatos: { p1: "reel" as const, p2: "carrossel" as const },
   };

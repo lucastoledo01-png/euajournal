@@ -1,5 +1,6 @@
 import type { Project } from "@/lib/server/projects";
 import type { CandidataPersistida } from "@/lib/server/editorial/candidatos-store";
+import type { Angulo } from "./angulo";
 import type { CandidatoDeReel } from "@/lib/server/social/reels/candidatos";
 import type { ResultadoVisual } from "@/lib/server/visual/tipos";
 import type { Tarefa, TarefasStore } from "../tarefas-store";
@@ -72,9 +73,11 @@ export type DepsDoDiretor = {
    */
   fotoChegando?: (projeto: Project, candidata: CandidataPersistida) => Promise<boolean>;
   /** Abre `extrair_pacote`; matéria ilegível devolve null (a pauta sai do plano). */
-  abrirPacote: (projeto: Project, data: string, candidata: CandidataPersistida) => Promise<Tarefa | null>;
+  abrirPacote: (projeto: Project, data: string, candidata: CandidataPersistida, angulo?: Angulo) => Promise<Tarefa | null>;
   reels: (projeto: Project, ids: string[]) => Promise<CandidatoDeReel[]>;
   escolherReel: (id: string) => Promise<boolean>;
+  /** Grava o briefing do editor-chefe no candidato do Reel (11/12/2026); a tarefa escrever_reel o lê. Ausente, nada. */
+  anotarAnguloDoReel?: (id: string, angulo: Angulo) => Promise<void>;
   /**
    * A aprovação do plano pelo dono é a verificação de finalista do Instagram
    * (29/10/2026): grava `verificacao: confirm` nas pautas de post do plano.
@@ -230,7 +233,7 @@ export async function proximoPassoDoDia(projeto: Project, data: string, deps: De
       const tarefasDoPacote = doDia.filter((t) => t.tipo === "extrair_pacote" && t.chave === id);
       if (tarefasDoPacote.length === 0) {
         try {
-          const t = await deps.abrirPacote(projeto, data, c);
+          const t = await deps.abrirPacote(projeto, data, c, plano.itens.angulos?.[c.storyId]);
           if (t) return tarefa(t, `fatos da pauta: ${nome(id)}`);
         } catch (e) {
           avisos.push(`${nome(id)}: o pacote de fatos não abriu (${erroEmTexto(e)})`);
@@ -433,7 +436,7 @@ export async function proximoPassoDoDia(projeto: Project, data: string, deps: De
       }
       const jaTemPacote = Boolean(c.factualPackage) || doDia.some((t) => t.tipo === "extrair_pacote" && t.chave === id);
       if (!jaTemPacote) {
-        const t = await deps.abrirPacote(projeto, data, c);
+        const t = await deps.abrirPacote(projeto, data, c, plano.itens.angulos?.[c.storyId]);
         if (t) return tarefa(t, `fatos da pauta: ${c.title.slice(0, 80)}`);
       }
     }
@@ -446,7 +449,11 @@ export async function proximoPassoDoDia(projeto: Project, data: string, deps: De
           "chame aguardar e depois fazer_o_dia; a tarefa da foto abre quando as fotos chegarem ao banco",
       });
     }
-    for (const r of await deps.reels(projeto, itens.reels)) if (r.estado === "nova") await deps.escolherReel(r.id);
+    for (const r of await deps.reels(projeto, itens.reels)) {
+      const angulo = itens.angulos?.[r.id];
+      if (angulo && deps.anotarAnguloDoReel) await deps.anotarAnguloDoReel(r.id, angulo).catch(() => undefined);
+      if (r.estado === "nova") await deps.escolherReel(r.id);
+    }
     plano = await deps.planos.atualizar(plano.id, { etapa: "producao" });
   }
 

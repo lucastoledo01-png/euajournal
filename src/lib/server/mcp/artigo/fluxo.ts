@@ -1,5 +1,6 @@
 import { z } from "zod";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { blocoDoAngulo, type Angulo } from "../dia/angulo";
 import type { Project } from "@/lib/server/projects";
 import { pautaAvaliadaDoContexto, pautaDaCandidata } from "@/lib/server/aprovacao/contexto-de-producao";
 import type { CandidataPersistida } from "@/lib/server/editorial/candidatos-store";
@@ -47,6 +48,8 @@ export const ESQUEMA_DA_AUDITORIA_DO_ARTIGO = z.toJSONSchema(RespostaDeClaimsSch
 const REPAROS_DA_ESTEIRA = 1;
 
 export type MaterialDoArtigo = {
+  /** O briefing do editor-chefe (11/12/2026); plano antigo não tem. */
+  angulo?: Angulo;
   storyId: string;
   data: string;
   publicarEm: string;
@@ -81,7 +84,8 @@ export async function iniciarArtigo(projeto: Project, material: MaterialDoArtigo
   const marca = await deps.marca(projeto);
   const instrucao = await deps.comInstrucoes(projeto, async () => ({
     system: montarSystemDoArtigo(marca, { variasFontes: temVariasFontes(pacote) }),
-    user: montarUserDoArtigo(pauta, pacote),
+    // O briefing do editor-chefe (11/12/2026).
+    user: [montarUserDoArtigo(pauta, pacote), blocoDoAngulo(material.angulo)].filter(Boolean).join("\n\n"),
     orientacao: "Responda SÓ com o JSON do esquema.",
     reparos: 0,
   }));

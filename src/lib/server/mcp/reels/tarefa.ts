@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { conferirNarracao, vozConfigurada } from "@/lib/server/social/reels/narracao";
+import { AnguloSchema, blocoDoAngulo, type Angulo } from "../dia/angulo";
 import type { PacoteFactual } from "@/lib/server/editorial/pacote-factual";
 import { validarAncoragem } from "@/lib/server/editorial/pacote-factual";
 import { REGRA_DO_DOLAR } from "@/lib/server/editorial/dolar-em-portugues";
@@ -191,6 +192,8 @@ function userDoReel(m: MaterialDoReel): string {
     `TÍTULO DE ORIGEM: ${m.titulo}`,
     `LEGENDA DE ORIGEM:\n${m.legendaDeOrigem || "(vazia)"}`,
     m.historia ? `A HISTÓRIA DO DIA COM QUE ELE CASOU (termômetro): ${m.historia}` : "",
+    // O briefing do editor-chefe (11/12/2026): o Reel existe para responder a ele. Não entra no texto de origem da ancoragem.
+    blocoDoAngulo(anguloDasMetricas(m.metricas)),
     `VÍDEO ORIGINAL: ${m.original.largura}x${m.original.altura}, ${Math.round(m.original.segundos)} s.`,
     `CORTE PROPOSTO (tira logotipo e legenda gravada de quem publicou): molde A ${JSON.stringify(m.corteProposto.a)}, molde B ${JSON.stringify(m.corteProposto.b)}.`,
     videoEmPe(m.original)
@@ -207,6 +210,12 @@ function userDoReel(m: MaterialDoReel): string {
   ]
     .filter(Boolean)
     .join("\n\n");
+}
+
+/** Pura: o briefing gravado no candidato pelo plano, se houver e se estiver bem formado. */
+export function anguloDasMetricas(metricas: Record<string, unknown> | null | undefined): Angulo | null {
+  const lido = AnguloSchema.safeParse(metricas?.angulo);
+  return lido.success ? lido.data : null;
 }
 
 const LARGURA_MINIMA_DO_CORTE_B = 360;

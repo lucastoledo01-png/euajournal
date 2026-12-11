@@ -3684,3 +3684,14 @@ entra em `itens.angulos` do dia. `produzir_reel` exige o `angulo` com `url`; com
 `candidato_id` ele é opcional e, quando vem, é gravado no candidato como o do
 plano. Assim nenhuma peça do motor Claude nasce sem dizer por que o brasileiro
 se interessa.
+## O PO token do YouTube no worker, como experimento (11/12/2026)
+
+Segundo caminho escolhido pelo dono para o YouTube que recusa o IP da VPS
+("not a bot"): o provedor bgutil (versão 2.0.2, fixada) roda dentro do
+contêiner do worker em 127.0.0.1:4416, e o plugin dele mora em
+`/etc/yt-dlp-plugins`, onde o binário do yt-dlp o carrega sozinho. Conferido
+num contêiner local: o yt-dlp lista `bgutil:http-2.0.2` entre os provedores.
+
+**Regra de parada:** um deploy e um Reel de teste do YouTube. Se ainda falhar
+com "not a bot", o experimento para (o provedor fica, sem efeito) e o caminho
+é só o coletor do computador.

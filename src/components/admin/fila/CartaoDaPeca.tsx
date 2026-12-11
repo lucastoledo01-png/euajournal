@@ -202,6 +202,7 @@ function Acoes({
   const [etapa, setEtapa] = useState<Etapa | null>(null);
   const [motivo, setMotivo] = useState("");
   const [alvo, setAlvo] = useState<string | null>(null);
+  const [antiexemplo, setAntiexemplo] = useState(false);
   const permitidas = acoesDaPeca(a, situacao, modo);
   const acoes = mudou ? { ...permitidas, aprovar: false } : permitidas;
   const pautasDaEdicao = a.ramo === "newsletter" ? (a.resumo.contexto?.pautas ?? []) : [];
@@ -329,6 +330,15 @@ function Acoes({
             value={motivo}
             onChange={(ev) => setMotivo(ev.target.value)}
           />
+          <label className="flex items-start gap-2 rounded-lg border border-slate-200 px-3 py-2 text-[13px] text-slate-800">
+            <input type="checkbox" className="mt-0.5" checked={antiexemplo} onChange={(ev) => setAntiexemplo(ev.target.checked)} />
+            <span>
+              <span className="block font-semibold">Antiexemplo</span>
+              <span className="block text-[12px] text-slate-500">
+                O erro vale para o perfil inteiro: esta peça e o seu motivo passam a ser lidos pelo editor-chefe e por quem escreve, em todo dia.
+              </span>
+            </span>
+          </label>
           {modo !== "enforce" ? (
             <p className="text-[12px] text-slate-500">
               A fila está em ensaio: a refação não roda, e a peça segue o horário dela. A reprovação fica registrada e ensina o canal.
@@ -340,7 +350,7 @@ function Acoes({
             disabled={ocupado || !etapa || !motivo.trim() || (precisaDeAlvo && !alvo)}
             onClick={() =>
               void agir(
-                { acao: "reprovar", id: a.id, etapa, motivo, ...(alvo ? { alvo } : {}) },
+                { acao: "reprovar", id: a.id, etapa, motivo, ...(alvo ? { alvo } : {}), ...(antiexemplo ? { antiexemplo: true } : {}) },
                 ultimaChance
                   ? "Reprovada pela terceira vez: a peça foi descartada."
                   : modo === "enforce"

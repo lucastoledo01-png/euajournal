@@ -317,7 +317,7 @@ export async function reprovar(
   motivo: string,
   quem: string,
   deps: DepsDaFila,
-  opcoes: { alvo?: string | null } = {},
+  opcoes: { alvo?: string | null; antiexemplo?: boolean } = {},
 ): Promise<ResultadoDaReprovacao> {
   const motivoLimpo = motivo.trim();
   if (!motivoLimpo) return { ok: false, motivo: "reprovação precisa de motivo escrito: é ele que a memória guarda" };
@@ -343,7 +343,10 @@ export async function reprovar(
     textoReprovado: peca?.texto ?? atual.resumo.texto ?? atual.resumo.titulo ?? "",
     decididoPor: quem,
     // O que a peça tinha na etapa culpada: é disso que a etapa do canal aprende (06/10/2026).
-    detalhes: detalhesDaReprovacao(atual, etapa, peca?.extras ?? null, opcoes.alvo ?? null),
+    detalhes: {
+      ...detalhesDaReprovacao(atual, etapa, peca?.extras ?? null, opcoes.alvo ?? null),
+      ...(opcoes.antiexemplo ? { antiexemplo: true } : {}),
+    },
   });
 
   // A proposta de regra é consequência, e falhar nela não desfaz a reprovação.

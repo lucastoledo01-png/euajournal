@@ -80,6 +80,12 @@ export type DetalhesDaReprovacao = {
   /** As fotos de fundo (não a arte renderizada), por URL. */
   fotos?: string[];
   arte?: ArteRecusada;
+  /**
+   * O dono marcou a peça como ANTIEXEMPLO (11/12/2026): o erro dela é de
+   * comunicação e vale para todo o perfil, não só para a etapa. Entra na
+   * lista de antiexemplos que o editor-chefe e quem escreve leem.
+   */
+  antiexemplo?: boolean;
 };
 
 /** Os tipos de texto que viram exemplo, por canal. Nunca cruzam canal. */

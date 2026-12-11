@@ -169,7 +169,7 @@ function erro(mensagem: string) {
 /** Abre a escrita de um post. Pauta que já tem escrita no dia devolve a tarefa que existe. */
 export async function iniciarPost(
   projeto: Project,
-  pedido: { storyId: string; data: string; carrossel?: boolean; angulo?: Angulo },
+  pedido: { storyId: string; data: string; carrossel?: boolean; angulo?: Angulo; antiexemplos?: string },
   deps: DepsDoPost,
 ): Promise<{ ok: true; tarefa: Tarefa } | { ok: false; error: string }> {
   const m = await deps.material(projeto, pedido.storyId, pedido.data);
@@ -198,6 +198,7 @@ export async function iniciarPost(
   // O briefing do editor-chefe (11/12/2026): por que o brasileiro se interessa e o contexto que falta.
   const briefing = blocoDoAngulo(pedido.angulo);
   if (briefing) instrucao.user = `${instrucao.user}\n\n${briefing}`;
+  if (pedido.antiexemplos) instrucao.user = `${instrucao.user}\n\n${pedido.antiexemplos}`;
 
   const material: MaterialDaEscrita = {
     ...m.material,

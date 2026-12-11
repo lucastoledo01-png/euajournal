@@ -1,5 +1,7 @@
 import { DIAS_PARA_ACHAR_VAGA, somarDias } from "@/lib/server/social/proxima-vaga";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { blocoDosAntiexemplos } from "@/lib/server/editorial/fundacao";
+import { lerAntiexemplos } from "@/lib/server/aprendizado/antiexemplos";
 import type { Project } from "@/lib/server/projects";
 import { comInstrucoesDoProjeto } from "@/lib/server/instrucoes";
 import { criarCandidatosStore, type CandidataPersistida } from "@/lib/server/editorial/candidatos-store";
@@ -303,6 +305,8 @@ export function depsDoDiretor(client: SupabaseClient): DepsDoDiretor {
       // As mais quentes primeiro (09/11/2026), e entre as de calor parecido a de nota maior.
       const material: MaterialDoPlano = {
         data: plano.data,
+        // A fundação aprovada em 11/12/2026: os antiexemplos do perfil, fixos e marcados no painel.
+        antiexemplos: blocoDosAntiexemplos(await lerAntiexemplos(client, projeto.id)),
         volumes: volumesDoProjeto(projeto),
         pautas: janela
           .map((c) => pautaDoPlano(c, doDia, null, pesoDaFontePrioritaria(c.sourceDomain, prioritarias), historico, new Date(agora)))
@@ -359,6 +363,7 @@ export function depsDoDiretor(client: SupabaseClient): DepsDoDiretor {
       const titulos = await candidatos.buscarPorStoryIds(projeto.id, noDia);
       const material: MaterialDoComplemento = {
         data: plano.data,
+        antiexemplos: blocoDosAntiexemplos(await lerAntiexemplos(client, projeto.id)),
         planoId: plano.id,
         rodada,
         faltam,
@@ -486,7 +491,8 @@ export function depsDoDiretor(client: SupabaseClient): DepsDoDiretor {
       const plano = await planos.doDia(projeto.id, data);
       const carrossel = postsDoPlano(plano.itens).includes(storyId) && postEscritoEmSlides(plano.itens, storyId);
       const angulo = plano.itens.angulos?.[storyId];
-      const r = await iniciarPost(projeto, { storyId, data, carrossel, ...(angulo ? { angulo } : {}) }, post);
+      const antiexemplos = blocoDosAntiexemplos(await lerAntiexemplos(client, projeto.id));
+      const r = await iniciarPost(projeto, { storyId, data, carrossel, antiexemplos, ...(angulo ? { angulo } : {}) }, post);
       return r.ok ? r.tarefa : { erro: r.error };
     },
     async agendarPost(projeto, data, storyId) {
@@ -515,6 +521,7 @@ export function depsDoDiretor(client: SupabaseClient): DepsDoDiretor {
           candidata: c,
           foto: await lerImagemDaPauta(client, projeto.id, storyId),
           ...(plano.itens.angulos?.[storyId] ? { angulo: plano.itens.angulos[storyId] } : {}),
+          antiexemplos: blocoDosAntiexemplos(await lerAntiexemplos(client, projeto.id)),
         },
         artigo,
       );

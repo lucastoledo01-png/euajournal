@@ -74,6 +74,8 @@ export type CorpoDaAcao = {
   texto?: unknown;
   /** Newsletter: a pauta (storyId) que a reprovação aponta. */
   alvo?: unknown;
+  /** Reprovação: a peça vira antiexemplo do perfil (11/12/2026). */
+  antiexemplo?: unknown;
 };
 
 export type RespostaDaAcao = { ok: boolean; status: number; corpo: Record<string, unknown> };
@@ -114,6 +116,7 @@ export async function executarAcao(
       if (!ehEtapa(corpo.etapa)) return falha(400, "informe a etapa culpada: selecao, texto, imagem ou arte");
       const r = await reprovar(projeto, id, corpo.etapa, texto(corpo.motivo), quem, deps, {
         alvo: texto(corpo.alvo) || null,
+        antiexemplo: corpo.antiexemplo === true,
       });
       return r.ok
         ? { ok: true, status: 200, corpo: { ok: true, aprovacao: r.aprovacao, desfecho: r.desfecho, detalhe: r.detalhe } }

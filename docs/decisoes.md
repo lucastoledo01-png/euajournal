@@ -3675,3 +3675,12 @@ chamada antiexemplo, para alimentar a lista.
   durante o dia quebraria esse reencontro.
 - **No painel**, a caixa "Antiexemplo" fica no formulário de reprovação. Ela não
   muda a refação: só marca a peça para a lista.
+
+## O briefing de ângulo vale também para o pedido por link (11/12/2026)
+
+`pauta_do_link` exige o `angulo` (fato, interessa, pergunta) e recusa com o
+motivo quando falta ou quando o interesse é genérico ou repete a manchete; ele
+entra em `itens.angulos` do dia. `produzir_reel` exige o `angulo` com `url`; com
+`candidato_id` ele é opcional e, quando vem, é gravado no candidato como o do
+plano. Assim nenhuma peça do motor Claude nasce sem dizer por que o brasileiro
+se interessa.

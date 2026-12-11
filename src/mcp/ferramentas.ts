@@ -18,6 +18,14 @@ import { z } from "zod";
  * peça. Isso é só do painel. O Claude produz e corrige; quem decide é uma pessoa.
  */
 
+const ANGULO = z
+  .object({
+    fato: z.string().describe("O que aconteceu, em uma frase, com quem e quanto."),
+    interessa: z.string().describe("Por que o brasileiro que sonha com os EUA se interessa, nos termos dele (bolso, carreira, gente que ele conhece). Não repita a manchete."),
+    pergunta: z.string().describe("O contexto que falta para quem nunca ouviu falar do assunto, como pergunta (\"que contrato é esse?\"), ou \"nenhuma\"."),
+  })
+  .describe("O briefing de ângulo (regra do dono, 11/12/2026): sem a linha do interesse, a peça não entra.");
+
 export const NOMES_DAS_FERRAMENTAS = [
   "estado_do_dia",
   "ver_fila",
@@ -80,7 +88,7 @@ export const INSTRUCOES_DO_MCP = [
   "Quando o dono pedir o dia, as pautas, o que produzir hoje ou \"faça o dia\", use SEMPRE fazer_o_dia: a triagem lê as notícias das últimas 24 horas. Não use pautas_disponiveis para isso.",
   "A REUTERS VEM DO COMPUTADOR (07/12/2026): se você tiver a ferramenta ligar_coletor (conector local eua-coletor), chame-a ANTES do primeiro fazer_o_dia de uma triagem nova e chame estado_do_coletor a cada 30 segundos até dizer \"pronto\" ou \"erro\", por no máximo 5 minutos; só então chame fazer_o_dia. Se ficar \"lendo\" mais de 3 minutos, avise o dono que pode haver um captcha na janela do Chrome. Sem a ferramenta, ou com erro, siga sem a Reuters e diga isso.",
   "O DIA NÃO FECHA: depois do plano aprovado, e mesmo com o dia pronto, dá para pôr mais pautas. O alvo é 5 peças no Instagram por dia; quando o dono reprova ou cancela e o dia fica abaixo disso, chame fazer_o_dia de novo (ele abre o complemento sozinho) ou complementar_o_dia (com quantas e o pedido do dono). Vale para qualquer data, inclusive sábado e domingo: passe a data do dia pedido, nunca troque por outro dia.",
-  "FORA DO PLANO, com autonomia: quando o dono mandar o link de uma notícia, ou pedir que você ache uma (use a sua busca na web), chame pauta_do_link com o link, o título e o resumo que você leu na página. Ela vira post, matéria do blog e, se couber, newsletter do dia, e o retorno traz o primeiro passo: siga até \"pronto\". Vídeo: produzir_reel com url (YouTube, Instagram, X). Arquivo de vídeo arrastado no chat não chega à plataforma: peça o link.",
+  "FORA DO PLANO, com autonomia: quando o dono mandar o link de uma notícia, ou pedir que você ache uma (use a sua busca na web), chame pauta_do_link com o link, o título, o resumo que você leu na página e o angulo (fato, por que o brasileiro se interessa, o contexto que falta como pergunta). Ela vira post, matéria do blog e, se couber, newsletter do dia, e o retorno traz o primeiro passo: siga até \"pronto\". Vídeo: produzir_reel com url (YouTube, Instagram, X). Arquivo de vídeo arrastado no chat não chega à plataforma: peça o link.",
   "Todo post do MCP vira também matéria do blog e entra na newsletter do dia, até 4 pautas na newsletter; o que passar disso fica só no post e na matéria.",
   "Caminho avulso antigo, só se o dono pedir um post de uma pauta específica de pautas_disponiveis: iniciar_post, proxima_tarefa e entregar_tarefa até ficar pronto, montar_post, agendar_post.",
   "Cada tarefa traz a instrução (system e user), o material e o esquema JSON da resposta. Siga a instrução ao pé da letra e entregue SÓ o JSON do esquema.",
@@ -366,11 +374,12 @@ export function criarServidorMcp(backend: Backend, versao = "0.4.0"): McpServer 
         atores: z.array(z.string()).max(8).optional().describe("Pessoas e organizações no centro da notícia, com o nome completo: guiam a busca da foto."),
         formato: FORMATO,
         cena: z.string().max(200).optional().describe("Uma busca em inglês de foto de contexto, sem pessoa identificável nem texto."),
+        angulo: ANGULO,
         data: DATA,
       },
     },
-    ({ url, titulo, resumo, eixo, pais, atores, formato, cena, data }) =>
-      chamar("pauta_do_link", { url, titulo, resumo, eixo, pais, atores, formato, cena, data }),
+    ({ url, titulo, resumo, eixo, pais, atores, formato, cena, angulo, data }) =>
+      chamar("pauta_do_link", { url, titulo, resumo, eixo, pais, atores, formato, cena, angulo, data }),
   );
 
   servidor.registerTool(
@@ -401,9 +410,10 @@ export function criarServidorMcp(backend: Backend, versao = "0.4.0"): McpServer 
         idioma: z.enum(["en", "pt"]).optional().describe("Só com url: o idioma da fala (en pede legenda traduzida). Padrão en."),
         credito: z.string().max(80).optional().describe("Só com url: quem publicou (o canal), para o crédito na legenda do post. Do YouTube, lido sozinho."),
         titulo: z.string().max(200).optional().describe("Só com url fora do YouTube: do que o vídeo trata."),
+        angulo: ANGULO.optional().describe("O briefing de ângulo: obrigatório com url; com candidato_id, mande também quando o plano não o escreveu."),
       },
     },
-    ({ candidato_id, url, idioma, credito, titulo }) => chamar("produzir_reel", { candidato_id, url, idioma, credito, titulo }),
+    ({ candidato_id, url, idioma, credito, titulo, angulo }) => chamar("produzir_reel", { candidato_id, url, idioma, credito, titulo, angulo }),
   );
 
   servidor.registerTool(

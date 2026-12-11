@@ -1,5 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Project } from "@/lib/server/projects";
+import { AnguloSchema, motivosDoAngulo, REGRA_CURTA_DO_ANGULO, type Angulo } from "./angulo";
 import { gerarStoryId } from "@/lib/server/editorial/history";
 import { dominioDe, urlCanonica } from "@/lib/server/editorial/url-canonica";
 import { FORMATOS_DO_POST, postsDoPlano, type FormatoDoPostDoClaude, type ItensDoPlano, type PlanoDoDia, type PlanosStore } from "./plano-store";
@@ -26,6 +27,8 @@ export type PedidoDoLink = {
   atores: string[];
   formato: FormatoDoPostDoClaude;
   cena: string;
+  /** O briefing de ângulo (11/12/2026): obrigatório no link, como no plano. */
+  angulo?: Angulo;
 };
 
 /** Pura: os argumentos da ferramenta, conferidos. */
@@ -39,11 +42,16 @@ export function lerPedidoDoLink(args: Record<string, unknown>): PedidoDoLink | {
   const pais = args.pais === "Brasil" || args.pais === "outro" ? args.pais : "EUA";
   const atores = Array.isArray(args.atores) ? args.atores.filter((a): a is string => typeof a === "string" && a.trim().length > 1).map((a) => a.trim()).slice(0, 8) : [];
   const formato = (FORMATOS_DO_POST as readonly string[]).includes(texto(args.formato)) ? (texto(args.formato) as FormatoDoPostDoClaude) : "carrossel";
-  return { url, titulo: titulo.slice(0, 300), resumo: texto(args.resumo).slice(0, 2000), eixo, pais, atores, formato, cena: texto(args.cena) || titulo };
+  // O briefing de ângulo (11/12/2026): a peça por link também diz por que o brasileiro se interessa.
+  const angulo = AnguloSchema.safeParse(args.angulo);
+  if (!angulo.success) return { erro: `informe angulo: ${REGRA_CURTA_DO_ANGULO}` };
+  const motivos = motivosDoAngulo(["link"], { link: angulo.data }, new Map([["link", titulo]]));
+  if (motivos.length) return { erro: motivos.map((m) => m.replace("angulos.link.", "angulo.")).join("; ") };
+  return { url, titulo: titulo.slice(0, 300), resumo: texto(args.resumo).slice(0, 2000), eixo, pais, atores, formato, cena: texto(args.cena) || titulo, angulo: angulo.data };
 }
 
 /** Pura: o dia com o link como extra. A pauta que já está nos posts do dia não entra duas vezes. */
-export function itensComLink(itens: ItensDoPlano, storyId: string, p: Pick<PedidoDoLink, "formato" | "cena">): ItensDoPlano {
+export function itensComLink(itens: ItensDoPlano, storyId: string, p: Pick<PedidoDoLink, "formato" | "cena" | "angulo">): ItensDoPlano {
   if (postsDoPlano(itens).includes(storyId)) return itens;
   return {
     ...itens,
@@ -51,6 +59,7 @@ export function itensComLink(itens: ItensDoPlano, storyId: string, p: Pick<Pedid
     formatos: { ...(itens.formatos ?? {}), [storyId]: p.formato },
     cenas: { ...itens.cenas, [storyId]: itens.cenas[storyId] ?? { consulta: p.cena, objeto: "" } },
     porque: { ...itens.porque, [storyId]: itens.porque[storyId] ?? "pedido do dono pelo link" },
+    ...(p.angulo ? { angulos: { ...(itens.angulos ?? {}), [storyId]: itens.angulos?.[storyId] ?? p.angulo } } : {}),
   };
 }
 

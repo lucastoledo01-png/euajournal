@@ -182,7 +182,8 @@ describe("a pauta do link, fora do plano", () => {
   it("confere os argumentos", () => {
     expect(lerPedidoDoLink({ url: "ftp://x" })).toHaveProperty("erro");
     expect(lerPedidoDoLink({ url: "https://cnbc.com/a" })).toHaveProperty("erro");
-    const p = lerPedidoDoLink({ url: "https://cnbc.com/a", titulo: "Nvidia bate recorde de valor", eixo: "tecnologia", atores: ["Jensen Huang", 3] });
+    expect(lerPedidoDoLink({ url: "https://cnbc.com/a", titulo: "Nvidia bate recorde de valor" })).toHaveProperty("erro");
+    const p = lerPedidoDoLink({ url: "https://cnbc.com/a", titulo: "Nvidia bate recorde de valor", eixo: "tecnologia", atores: ["Jensen Huang", 3], angulo: QUALQUER_ANGULO.l1 });
     expect(p).toMatchObject({ eixo: "tecnologia", pais: "EUA", formato: "carrossel", atores: ["Jensen Huang"], cena: "Nvidia bate recorde de valor" });
   });
 

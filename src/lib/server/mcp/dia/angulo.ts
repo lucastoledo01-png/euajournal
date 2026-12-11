@@ -49,6 +49,10 @@ export const REGRA_DO_ANGULO =
   "`pergunta`: o contexto que falta para quem nunca ouviu falar do assunto, escrito como PERGUNTA para a apuração (\"que contrato é esse e quanto ele paga?\", \"quem é esse analista?\"), ou \"nenhuma\" quando o fato se explica sozinho. Não escreva a resposta: ela vem da fonte. " +
   "Exemplos do que o dono reprovou em 11/12: \"Larry Ellison defende na Câmara contrato de 27 bilhões\" sem dizer que contrato é nem por que importa; um Reel do Jim Cramer sobre o Fed sem nada que interesse a quem está no Brasil; um Reel em que o repórter pergunta e a pessoa não responde.";
 
+/** A regra em uma linha, para a mensagem de erro das ferramentas. */
+export const REGRA_CURTA_DO_ANGULO =
+  "{ fato: o que aconteceu, com quem e quanto; interessa: por que o brasileiro que sonha com os EUA se interessa, nos termos dele; pergunta: o contexto que falta, como pergunta, ou \"nenhuma\" }";
+
 const GENERICO = /^(isso\s+|a\s+not[ií]cia\s+|o\s+fato\s+|essa\s+pauta\s+)?(é|e)\s+(muito\s+)?(importante|relevante|interessante|not[ií]cia)\b/i;
 
 function palavras(t: string): string[] {

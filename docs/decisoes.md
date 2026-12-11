@@ -3612,3 +3612,14 @@ pediu as correções em código, e o foco nos Reels.
 - **Recorte de vídeo com menos de 360 px** de largura não vai à tela cheia:
   usa o quadrado.
 - **A legenda da narração não quebra data nem número** ("até 19 de março").
+
+## O YouTube que a VPS não baixa vai pelo coletor do computador (11/12/2026)
+
+O YouTube recusa o IP da VPS mesmo com cookies. O dono escolheu dois caminhos,
+e o primeiro já vale: o coletor do computador baixa o vídeo do candidato que
+falhou e o devolve ao worker (`social/reels/youtube-pelo-coletor.ts`, rota
+`/api/admin/acervo-worker/youtube`). O candidato não muda de identidade, para a
+régua de repetição continuar reconhecendo o vídeo. Sem o coletor ligado, o
+Reel do YouTube continua falhando com o motivo, como antes. O segundo caminho,
+o plugin de PO token no worker, é um experimento com regra de parada: um
+deploy, um Reel de teste; se ainda disser "not a bot", fica só o coletor.

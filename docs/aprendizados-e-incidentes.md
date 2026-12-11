@@ -2627,6 +2627,19 @@ chamadas do yt-dlp. O yt-dlp subiu para 2026.12.06.
 worker que não consegue baixar é um dia sem Reel que parece dia sem vídeo bom.
 Antes de um ensaio de produção, contar os candidatos `falhou` por motivo.
 
+**Atualização de 11/12/2026: os cookies não bastam mais.** Com um cookie novo
+no worker e deploy feito, os quatro Reels do YouTube do plano falharam de novo
+com "not a bot". O YouTube recusa o IP da VPS, conta ou não conta. No Mac de
+quem produz o dia o mesmo vídeo baixa sem cookie nenhum. O dia saiu baixando à
+mão no Mac e subindo por `/videos/arquivo`, o que criou candidatos novos e
+perdeu o `origem_id` do vídeo. Corrigido: o coletor do computador lê
+`GET /api/admin/acervo-worker/youtube` (candidato do YouTube `falhou` pelo
+bloqueio, 36 horas), baixa os primeiros 240 s, sobe o MP4 e devolve o endereço
+no POST da mesma rota; o worker prepara o MESMO candidato com
+`metricas.baixado_pelo_coletor`, sem yt-dlp. A legenda automática do YouTube
+é opcional: no teste ela voltou 429 e derrubava o download junto, então é
+pedida à parte e, sem ela, o whisper transcreve.
+
 ### 09/12/2026: todo Reel gravou zero cortes de cena desde novembro
 
 **Sintoma.** No primeiro Reel com a voz (Musk, vídeo da Reuters), o gancho

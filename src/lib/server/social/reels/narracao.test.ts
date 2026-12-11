@@ -143,3 +143,14 @@ describe("a legenda da narração não quebra data nem número (10/12/2026)", ()
     expect(l.every((x) => !x.texto.endsWith("19"))).toBe(true);
   });
 });
+
+describe("dinheiroFalado", () => {
+  it("lê US$ 1 como um dólar, mesmo antes do ponto final (o caso do salário do Huang)", async () => {
+    const { dinheiroFalado } = await import("./narracao");
+    expect(dinheiroFalado("o salário de Jensen Huang para US$ 1. É um gesto")).toBe("o salário de Jensen Huang para um dólar. É um gesto");
+    expect(dinheiroFalado("mais de US$ 100 bilhões em ações")).toBe("mais de 100 bilhões de dólares em ações");
+    expect(dinheiroFalado("custa US$ 1.000 por mês")).toBe("custa 1.000 dólares por mês");
+    expect(dinheiroFalado("US$ 1,5 milhão")).toBe("1,5 milhão de dólares");
+    expect(dinheiroFalado("R$ 5,73")).toBe("R$ 5,73");
+  });
+});

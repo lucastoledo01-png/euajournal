@@ -3700,3 +3700,27 @@ com "not a bot", o experimento para (o provedor fica, sem efeito) e o caminho
 NBC (`r8OQeZSyYu4`, candidato 39a9175c) foi baixado e preparado pelo próprio
 worker, com a fala em inglês, sem `metricas.baixado_pelo_coletor`. O coletor do
 computador continua como reserva para quando o YouTube voltar a recusar.
+
+## O leitor frio, em ensaio (11/12/2026)
+
+Fase 2 da arquitetura por agentes. Depois de pronto, o post e o Reel do motor
+Claude abrem a tarefa `ler_frio`: a peça como o leitor a vê (capa, slides e
+começo da legenda; ou manchete na tela, narração e legenda da fala), sem o
+pacote e sem o briefing, só com a pergunta de contexto do editor-chefe.
+
+- **Julga compreensão, não interesse.** Não entendeu quem, o quê, a pergunta de
+  contexto, a capa sozinha ou o fim da fala: isso volta ao texto (em
+  `enforce`). Entendeu e não se interessou, ou sentiu falta de algo: aviso no
+  painel, nunca reescrita. Pedir interesse ao redator fabrica alcance que a
+  fonte não sustenta (06/10/2026).
+- **Toda resposta é um trecho literal**, e o código o procura na peça
+  (`trechoNaPeca`): quem lê é o mesmo Claude que viu o pacote, e resposta
+  livre seria completada de memória.
+- **Calibrado antes de ligar**, por um subagente sem pacote, sobre as peças
+  reais: Ellison (capa vaga), Cramer (quem é?), Huang chegando (pergunta sem
+  resposta) e Trump e Warsh (Warsh sem cargo) caem; os óculos do Google passam,
+  com "o que os óculos fazem" no aviso, que é a crítica do dono.
+- **Capacidade `leitor_frio`**: `dry_run` lê e grava o veredito em
+  `platform_events` (`leitor_frio`), sem segurar nada. O `enforce` só depois de
+  uns dias de ensaio mostrando que o "não" acerta. A newsletter fica de fora,
+  pelo hash do prompt.

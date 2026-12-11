@@ -3695,3 +3695,8 @@ num contêiner local: o yt-dlp lista `bgutil:http-2.0.2` entre os provedores.
 **Regra de parada:** um deploy e um Reel de teste do YouTube. Se ainda falhar
 com "not a bot", o experimento para (o provedor fica, sem efeito) e o caminho
 é só o coletor do computador.
+
+**Resultado (11/12/2026, 18:58 UTC): funcionou.** Depois do deploy, o vídeo da
+NBC (`r8OQeZSyYu4`, candidato 39a9175c) foi baixado e preparado pelo próprio
+worker, com a fala em inglês, sem `metricas.baixado_pelo_coletor`. O coletor do
+computador continua como reserva para quando o YouTube voltar a recusar.

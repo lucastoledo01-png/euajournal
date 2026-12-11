@@ -29,7 +29,7 @@ import type { ReelParaGravar } from "./gravar";
 import { segmentosAte, segmentosDoVtt, transcreverDoArquivo, transcreverDoYoutube, type Segmento } from "./transcricao";
 import { ehVideoDoSite } from "./videos-do-site";
 import { baixadoPeloColetor } from "./youtube-pelo-coletor";
-import { legendasDaNarracao, misturarVoz, narrar, vozConfigurada, type Narracao } from "./narracao";
+import { legendasDaNarracao, misturarVoz, narracaoLigada, narrar, vozConfigurada, type Narracao } from "./narracao";
 
 export type VideoEmPe = { emPe: boolean; apagar: Corte[] };
 
@@ -218,7 +218,9 @@ export async function prepararCandidato(c: CandidatoDeReel, deps: DepsDoTrabalho
           }
         : {}),
     };
-    const tarefa = await abrirEscritaDoReel(c.projectId, projectToday(projeto), materialDoCandidato(c, preparo), deps.tarefas);
+    const tarefa = await abrirEscritaDoReel(c.projectId, projectToday(projeto), materialDoCandidato(c, preparo), deps.tarefas, process.env, {
+      narracao: narracaoLigada(projeto),
+    });
     await deps.candidatos.preparado(c.id, { ...preparo, tarefaId: tarefa.id });
   } finally {
     rmSync(dir, { recursive: true, force: true });
@@ -255,7 +257,7 @@ export async function renderizarCandidato(c: CandidatoDeReel, deps: DepsDoTrabal
     const env = deps.env ?? process.env;
     let voz: Narracao | null = null;
     let vozFalhou: string | null = null;
-    if (t.narracao && vozConfigurada(env)) {
+    if (t.narracao && vozConfigurada(env) && narracaoLigada(projeto)) {
       try {
         voz = await (deps.narrar ?? narrar)(t.narracao.texto, { env, pronuncias: t.narracao.pronuncia });
       } catch (erro) {

@@ -261,3 +261,33 @@ export async function publicarDeMadrugada(
       : "marcado: depois que o dono aprovar no painel, o post sai no horário dele mesmo de madrugada, sem ir para a manhã",
   };
 }
+
+/**
+ * `narracao_dos_reels` (11/12/2026, pedido do dono: "Claude, vamos desligar a
+ * narração"). Liga ou desliga a voz dos Reels do projeto em
+ * `settings.reels.narracao`, mexendo só nessa chave. Vale para o próximo Reel
+ * que abrir a tarefa de texto e para todo render a partir de agora.
+ */
+export async function narracaoDosReels(
+  acesso: AcessoDoMcp,
+  args: { ligada?: unknown },
+  client: SupabaseClient = getSupabaseAdminClient(),
+): Promise<Resposta> {
+  if (typeof args.ligada !== "boolean") return recusa(400, "informe ligada: true para ligar a narração, false para desligar");
+  const { data, error } = await client.from("projects").select("settings").eq("id", acesso.projeto.id).maybeSingle();
+  if (error || !data) return recusa(500, `o projeto não foi lido: ${error?.message ?? "não existe"}`);
+  const settings = (data.settings ?? {}) as Record<string, unknown>;
+  const reels = (settings.reels ?? {}) as Record<string, unknown>;
+  const { error: erro } = await client
+    .from("projects")
+    .update({ settings: { ...settings, reels: { ...reels, narracao: args.ligada } }, updated_at: new Date().toISOString() })
+    .eq("id", acesso.projeto.id);
+  if (erro) return recusa(500, `a chave não foi gravada: ${erro.message}`);
+  return {
+    ok: true,
+    narracao: args.ligada ? "ligada" : "desligada",
+    efeito: args.ligada
+      ? "os próximos Reels voltam a oferecer a narração (gancho ou narrado), quando o vídeo pedir"
+      : "os próximos Reels saem sem voz: a manchete na tela segura o Reel sozinha. Reel que já tem texto com narração sai sem a voz.",
+  };
+}

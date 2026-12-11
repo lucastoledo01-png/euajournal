@@ -110,6 +110,8 @@ export type MaterialDoReel = {
   reprovacao?: string;
   /** A voz do eua.journal está ligada no worker (09/12/2026): a tarefa oferece gancho e narração. */
   vozDisponivel?: boolean;
+  /** O dono desligou a narração no projeto (11/12/2026): a manchete segura o Reel sozinha. */
+  narracaoDesligada?: boolean;
 };
 
 export type DepsDaEscritaDoReel = {
@@ -209,6 +211,9 @@ function userDoReel(m: MaterialDoReel): string {
     m.transcricao?.length
       ? `TRANSCRIÇÃO (${m.idioma === "en" ? "inglês" : "português"}, transcrição automática, [início-fim] em segundos do vídeo):\n${transcricaoDoPrompt(m.transcricao)}`
       : "",
+    m.narracaoDesligada
+      ? "NARRAÇÃO DESLIGADA PELO DONO: não há voz. A manchete na tela segura o Reel sozinha: diga quem é (cargo ou empresa), o que fez e o fato, sem depender da fala para fazer sentido."
+      : "",
     m.reprovacao ? `\nO DONO REPROVOU A VERSÃO ANTERIOR NO PAINEL. Corrija isto: ${m.reprovacao}` : "",
   ]
     .filter(Boolean)
@@ -266,8 +271,10 @@ export async function abrirEscritaDoReel(
   material: MaterialDoReel,
   tarefas: TarefasStore,
   env: Record<string, string | undefined> = process.env,
+  opcoes: { narracao?: boolean } = {},
 ): Promise<Tarefa> {
-  material = { ...material, vozDisponivel: vozConfigurada(env) };
+  const desligada = opcoes.narracao === false;
+  material = { ...material, vozDisponivel: vozConfigurada(env) && !desligada, ...(desligada ? { narracaoDesligada: true } : {}) };
   return tarefas.abrir({
     projectId,
     editionDate: data,
@@ -534,7 +541,14 @@ export async function reabrirEscritaDoReel(
   const tarefaId = candidato.texto?.tarefaId;
   const tarefa = tarefaId ? await deps.tarefas.porId(tarefaId) : null;
   if (!tarefa || !candidato.preparo) return null;
-  const material: MaterialDoReel = { ...materialDoCandidato(candidato, candidato.preparo), reprovacao: motivo, vozDisponivel: vozConfigurada() };
+  // A chave da narração da tarefa original vale na refação (11/12/2026).
+  const desligada = Boolean((tarefa.material as { narracaoDesligada?: unknown }).narracaoDesligada);
+  const material: MaterialDoReel = {
+    ...materialDoCandidato(candidato, candidato.preparo),
+    reprovacao: motivo,
+    vozDisponivel: vozConfigurada() && !desligada,
+    ...(desligada ? { narracaoDesligada: true } : {}),
+  };
   await deps.candidatos.reabrir(candidato.id, `reprovado no painel: ${motivo}`);
   return deps.tarefas.pedirReparo(tarefa.id, tarefa.resultado, [`[PAINEL] ${motivo}`], "painel", {
     system: systemDoMaterial(material),

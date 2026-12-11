@@ -48,6 +48,7 @@ export const NOMES_DAS_FERRAMENTAS = [
   "imagens_da_pagina",
   "trocar_imagem",
   "publicar_de_madrugada",
+  "narracao_dos_reels",
 ] as const;
 
 export type NomeDaFerramenta = (typeof NOMES_DAS_FERRAMENTAS)[number];
@@ -541,6 +542,18 @@ export function criarServidorMcp(backend: Backend, versao = "0.4.0"): McpServer 
       inputSchema: { aprovacao_id: z.string().min(1).describe("O id da peça, como ver_fila devolve.") },
     },
     (args) => chamar("publicar_de_madrugada", args as Record<string, unknown>),
+  );
+
+  servidor.registerTool(
+    "narracao_dos_reels",
+    {
+      title: "Ligar ou desligar a narração dos Reels",
+      description:
+        "Use SÓ quando o dono pedir no chat para ligar ou desligar a voz dos Reels (\"vamos desligar a narração\"). " +
+        "Desligada, os Reels saem sem voz e a manchete na tela segura o vídeo sozinha; ligada, a narração volta a ser oferecida quando o vídeo pedir.",
+      inputSchema: { ligada: z.boolean().describe("true liga a narração; false desliga.") },
+    },
+    (args) => chamar("narracao_dos_reels", args as Record<string, unknown>),
   );
 
   return servidor;

@@ -1,3 +1,4 @@
+import type { Angulo } from "./angulo";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 /**
@@ -27,6 +28,8 @@ export type ItensDoPlano = {
    * disso não tem o campo e sai estático.
    */
   formatos?: Record<string, FormatoDoPostDoClaude>;
+  /** O briefing de ângulo de cada peça (11/12/2026): fato, por que o brasileiro se interessa, pergunta de contexto. Plano antigo não tem. */
+  angulos?: Record<string, Angulo>;
   /**
    * As pautas que entraram FORA do plano proposto (10/11/2026): o complemento
    * do dia, pedido quando a aprovação deixou menos posts que o alvo, e o link

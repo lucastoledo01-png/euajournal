@@ -176,7 +176,17 @@ export async function entregarDoDia(
       },
     });
   } else if (tarefa.tipo === TIPO_DO_COMPLEMENTO) {
-    desfecho = await entregarComplemento(tarefa, resultado, quem, { tarefas, planos: planosSupabase(client) });
+    const doComplemento = await entregarComplemento(tarefa, resultado, quem, { tarefas, planos: planosSupabase(client) });
+    desfecho = doComplemento;
+    // O briefing dos Reels do complemento vai para o candidato (11/12/2026).
+    if (doComplemento.desfecho === "complemento_no_dia" && doComplemento.reels.length) {
+      const angulos = ((resultado as { angulos?: Record<string, unknown> } | null)?.angulos ?? {}) as Record<string, unknown>;
+      for (const id of doComplemento.reels) {
+        if (!angulos[id]) continue;
+        const { data: linha } = await client.from("reels_candidatos").select("metricas").eq("id", id).maybeSingle();
+        if (linha) await client.from("reels_candidatos").update({ metricas: { ...((linha.metricas ?? {}) as Record<string, unknown>), angulo: angulos[id] } }).eq("id", id);
+      }
+    }
   } else if (tarefa.tipo === TIPO_DO_PACOTE) {
     desfecho = await entregarPacote(tarefa, resultado, quem, {
       tarefas,

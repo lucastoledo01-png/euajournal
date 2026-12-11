@@ -54,6 +54,12 @@ function deps(over: Partial<DepsDoDiretor> = {}) {
   return { d, tarefas, planos, agendados };
 }
 
+/** Um briefing válido para qualquer id: estes testes não são sobre o briefing (11/12/2026). */
+const QUALQUER_ANGULO = new Proxy({} as Record<string, { fato: string; interessa: string; pergunta: string }>, {
+  get: () => ({ fato: "A empresa anunciou um corte de 10% nos preços hoje", interessa: "o brasileiro que trabalha lá paga menos no mercado e no aluguel", pergunta: "nenhuma" }),
+  has: () => true,
+});
+
 describe("todo post do MCP vira matéria e entra na newsletter", () => {
   const itens = { ...PLANO_VAZIO, newsletter: ["n1", "n2"], artigos: ["a1"], posts: ["p1", "p2", "p3"], extras: ["e1"] };
 
@@ -93,18 +99,18 @@ describe("o complemento do dia", () => {
     noDia: ["d1"],
     jaUsadasNoInstagram: ["s3"],
   };
-  const bom = { posts: ["s1"], reels: ["r1"], formatos: { s1: "reel" as const }, cenas: { s1: { consulta: "court building", objeto: "" } }, porque: { s1: "quente", r1: "fala do CEO" } };
+  const bom = { posts: ["s1"], reels: ["r1"], formatos: { s1: "reel" as const }, cenas: { s1: { consulta: "court building", objeto: "" } }, porque: { s1: "quente", r1: "fala do CEO" }, angulos: { s1: QUALQUER_ANGULO.s1, r1: QUALQUER_ANGULO.r1 } };
 
   it("o teto de carrossel não recusa o complemento vazio nem o só de Reel (10/12/2026)", () => {
     const cheio = { ...material, noDia: Array.from({ length: 12 }, (_, i) => `d${i}`), tetoDeCarrosseis: 4 };
-    expect(conferirComplemento({ posts: [], reels: [], formatos: {}, cenas: {}, porque: {} }, cheio)).toEqual([]);
-    expect(conferirComplemento({ posts: [], reels: ["r1"], formatos: {}, cenas: {}, porque: { r1: "fala do CEO" } }, cheio)).toEqual([]);
+    expect(conferirComplemento({ posts: [], reels: [], formatos: {}, cenas: {}, porque: {}, angulos: {} }, cheio)).toEqual([]);
+    expect(conferirComplemento({ posts: [], reels: ["r1"], formatos: {}, cenas: {}, porque: { r1: "fala do CEO" }, angulos: QUALQUER_ANGULO }, cheio)).toEqual([]);
     expect(conferirComplemento(bom, cheio).some((m) => m.includes("aceita 4"))).toBe(true);
   });
 
   it("aceita o complemento dentro das regras, e o vazio também", () => {
     expect(conferirComplemento(bom, material)).toEqual([]);
-    expect(conferirComplemento({ posts: [], reels: [], formatos: {}, cenas: {}, porque: {} }, material)).toEqual([]);
+    expect(conferirComplemento({ posts: [], reels: [], formatos: {}, cenas: {}, porque: {}, angulos: {} }, material)).toEqual([]);
   });
 
   it("recusa passar do que falta, pauta fora do pool, já usada, sem formato e sem cena", () => {

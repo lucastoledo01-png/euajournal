@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { AnguloSchema, motivosDoAngulo, REGRA_DO_ANGULO } from "./angulo";
 import type { Project } from "@/lib/server/projects";
 import type { Tarefa, TarefasStore } from "../tarefas-store";
 import { blocoDoPerfil, motivosDaPautaFria, motivosDeFormato, linhaDoReel, marcasDaPauta, REGRA_DA_PAUTA_FRIA, REGRA_DA_RELEVANCIA, REGRA_DO_ASSUNTO_ANTIGO, type MaterialDoPlano, type PautaDoPlano } from "./plano";
@@ -30,6 +31,7 @@ export const ComplementoSchema = z.object({
   formatos: z.record(z.string(), z.enum(FORMATOS_DO_POST)).default({}),
   cenas: z.record(z.string(), z.object({ consulta: z.string().min(2), objeto: z.string().default("") })).default({}),
   porque: z.record(z.string(), z.string()).default({}),
+  angulos: z.record(z.string(), AnguloSchema).default({}),
 });
 
 export type Complemento = z.infer<typeof ComplementoSchema>;
@@ -81,6 +83,12 @@ export function conferirComplemento(c: Complemento, m: MaterialDoComplemento): s
   for (const id of c.posts) if (!c.cenas[id]?.consulta) motivos.push(`cenas: falta a busca da foto de contexto de ${id}`);
   for (const id of [...c.posts, ...c.reels]) if (!c.porque[id]) motivos.push(`porque: falta a frase de ${id}`);
   motivos.push(...motivosDaPautaFria(c.posts, m.pautas, c.porque, "posts"));
+  // O briefing de ângulo vale aqui também (11/12/2026): o Reel do Cramer entrou pelo complemento.
+  const titulosDoBriefing = new Map<string, string>([
+    ...m.pautas.map((p) => [p.storyId, p.titulo] as [string, string]),
+    ...m.reels.map((r) => [r.id, r.titulo ?? ""] as [string, string]),
+  ]);
+  motivos.push(...motivosDoAngulo([...c.posts, ...c.reels], c.angulos, titulosDoBriefing));
   // O complemento sozinho pôs 6 carrosséis em 10/12/2026: o teto do dia vale aqui também.
   // Só quando o complemento traz carrossel: vazio ou só Reel sempre passa, mesmo com o dia acima do teto.
   if (m.tetoDeCarrosseis !== undefined && c.posts.length > 0 && m.noDia.length + c.posts.length > m.tetoDeCarrosseis) {
@@ -101,6 +109,7 @@ export function itensComComplemento(itens: ItensDoPlano, c: Complemento): ItensD
     formatos: { ...(itens.formatos ?? {}), ...Object.fromEntries(posts.map((id) => [id, c.formatos[id]])) },
     cenas: { ...itens.cenas, ...Object.fromEntries(posts.map((id) => [id, c.cenas[id]])) },
     porque: { ...itens.porque, ...c.porque },
+    angulos: { ...(itens.angulos ?? {}), ...(c.angulos ?? {}) },
   };
 }
 
@@ -114,6 +123,7 @@ const SYSTEM = [
   "Formato de cada post em `formatos`: \"carrossel\" (a notícia em slides, publicada como carrossel). O Reel é só o vídeo de terceiros, em `reels`.",
   REGRA_DA_RELEVANCIA,
   REGRA_DA_PAUTA_FRIA,
+  REGRA_DO_ANGULO,
   REGRA_DO_ASSUNTO_ANTIGO,
   "Se nenhuma pauta da lista vale um post, devolva as listas vazias: é melhor que encher o dia.",
 ].join("\n");

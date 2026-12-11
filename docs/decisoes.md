@@ -3623,3 +3623,36 @@ régua de repetição continuar reconhecendo o vídeo. Sem o coletor ligado, o
 Reel do YouTube continua falhando com o motivo, como antes. O segundo caminho,
 o plugin de PO token no worker, é um experimento com regra de parada: um
 deploy, um Reel de teste; se ainda disser "not a bot", fica só o coletor.
+
+## O plano escreve o briefing de ângulo de cada peça (11/12/2026)
+
+O dono reprovou num dia cinco peças verdadeiras e ruins: o contrato de 27
+bilhões do Larry Ellison sem dizer que contrato era, o Reel do Jim Cramer sem
+nada que importe a quem está no Brasil, o Reel do Jensen Huang com a pergunta
+do repórter e sem a resposta. Todas as guardas conferem VERDADE; nenhuma
+conferia INTERESSE. "A gente tá dando volta e ficando no mesmo lugar."
+
+Fase 1 da arquitetura por agentes (artefato
+https://claude.ai/artifact/V4AgHU2VW3ivCsdcUmoU1D): o editor-chefe (o plano e
+o complemento do motor Claude) escreve, para cada peça, em `itens.angulos`:
+
+- `fato`: o que aconteceu, com quem e quanto;
+- `interessa`: por que o brasileiro que sonha com os EUA se interessa, nos
+  termos dele; "é importante" e a manchete repetida (contenção de 60%) são
+  recusados, e sem essa linha a pauta não entra;
+- `pergunta`: o contexto que falta, como PERGUNTA, ou "nenhuma".
+
+**A pergunta é pergunta de propósito.** O plano é escrito antes do pacote de
+fatos: contexto escrito de memória pelo editor cairia na ancoragem
+(SEM_LASTRO). A pergunta vai para o extrator de fatos, e quem escreve só usa a
+resposta que estiver no pacote. O briefing nunca entra no texto de origem da
+ancoragem.
+
+**Quem recebe:** o extrator de fatos (a pergunta), o post e o carrossel, a
+matéria, a newsletter (um briefing por nota) e o Reel de vídeo (gravado em
+`reels_candidatos.metricas.angulo`). Plano antigo, sem `angulos`, sai como
+antes. Ainda sem briefing: `pauta_do_link` e `produzir_reel` com link, que
+são pedidos do dono no chat.
+
+Código em `src/lib/server/mcp/dia/angulo.ts`; os testes usam os casos reais
+do Ellison e do Cramer.

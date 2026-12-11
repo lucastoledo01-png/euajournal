@@ -35,6 +35,19 @@ export const PRONUNCIAS_PADRAO: Pronuncia[] = [{ escrita: "Powell", falada: "Pá
 const palavrasDe = (t: string) => t.split(/\s+/).filter(Boolean);
 const semPontuacao = (w: string) => w.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, "");
 
+/*
+ * Dinheiro por extenso para a voz (11/12/2026). A narração "cortou o salário
+ * de Jensen Huang para US$ 1. É um gesto..." saiu falada "mil dólares": a voz
+ * leu "1." como milhar. A legenda e o registro continuam com "US$".
+ */
+const ESCALAS = "mil|milhão|milhões|bilhão|bilhões|trilhão|trilhões";
+export function dinheiroFalado(texto: string): string {
+  return texto
+    .replace(new RegExp(`US\\$\\s?(\\d+(?:[.,]\\d+)*)\\s+(${ESCALAS})\\b`, "gu"), "$1 $2 de dólares")
+    .replace(/US\$\s?1(?![\d.,]*\d)/gu, "um dólar")
+    .replace(/US\$\s?(\d+(?:[.,]\d+)*)/gu, "$1 dólares");
+}
+
 /**
  * Pura: o texto que vai para a voz, com cada nome trocado pela grafia falada.
  * Só troca quando a falada tem o mesmo número de palavras da escrita, para a
@@ -250,7 +263,7 @@ export async function narrar(
   const modelo = env.ELEVENLABS_MODEL?.trim() || MODELO_DA_VOZ;
   const fetcher = opcoes.fetcher ?? fetch;
   const corpo = JSON.stringify({
-    text: textoParaAVoz(textoFalado(texto, [...(opcoes.pronuncias ?? []), ...PRONUNCIAS_PADRAO]), env.ELEVENLABS_TOM ?? TOM_PADRAO),
+    text: textoParaAVoz(textoFalado(dinheiroFalado(texto), [...(opcoes.pronuncias ?? []), ...PRONUNCIAS_PADRAO]), env.ELEVENLABS_TOM ?? TOM_PADRAO),
     model_id: modelo,
     voice_settings: { stability: 0.5, similarity_boost: 0.8 },
   });

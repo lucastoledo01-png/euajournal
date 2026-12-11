@@ -20,9 +20,28 @@ RUN git clone --depth 1 --branch "${WHISPER_CPP_VERSION}" https://github.com/ggm
   && mkdir -p /opt/whisper \
   && curl -fsSL -o /opt/whisper/ggml-base.bin https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-base.bin
 
+# O PO token do YouTube (11/12/2026, experimento com regra de parada): o
+# YouTube recusa o IP da VPS ("not a bot") mesmo com cookies. O provedor
+# bgutil gera o token num servidor local (porta 4416) e o plugin do yt-dlp o
+# usa sozinho. Versão fixada. Se um Reel de teste ainda falhar com "not a bot",
+# o experimento para e fica só o coletor do computador.
+FROM node:22-bookworm-slim AS bgutil
+ARG BGUTIL_VERSION=2.0.2
+RUN apt-get update \
+  && apt-get install -y --no-install-recommends git ca-certificates curl \
+  && rm -rf /var/lib/apt/lists/*
+RUN git clone --depth 1 --branch "${BGUTIL_VERSION}" https://github.com/Brainicism/bgutil-ytdlp-pot-provider /opt/bgutil \
+  && cd /opt/bgutil/server && npm ci && npx tsc \
+  && mkdir -p /opt/yt-dlp-plugins \
+  && curl -fsSL -o /opt/yt-dlp-plugins/bgutil-ytdlp-pot-provider.zip \
+       "https://github.com/Brainicism/bgutil-ytdlp-pot-provider/releases/download/${BGUTIL_VERSION}/bgutil-ytdlp-pot-provider.zip"
+
 FROM node:22-bookworm-slim
 
 WORKDIR /app
+
+COPY --from=bgutil /opt/bgutil/server /opt/bgutil/server
+COPY --from=bgutil /opt/yt-dlp-plugins /etc/yt-dlp-plugins
 
 COPY --from=whisper /src/whisper/build/bin/whisper-cli /usr/local/bin/whisper-cli
 COPY --from=whisper /opt/whisper /opt/whisper
@@ -58,4 +77,6 @@ ENV NODE_ENV=production
 # Sem intervalo o script faz uma passada e encerra; com intervalo ele repete.
 ENV WORKER_INTERVAL_SECONDS=900
 
-CMD ["npx", "tsx", "src/scripts/instagram-worker.ts"]
+# O provedor do PO token roda ao lado do worker, só em 127.0.0.1:4416. Se ele
+# cair, o yt-dlp segue sem token, como antes.
+CMD ["sh", "-c", "node /opt/bgutil/server/build/main.js > /tmp/bgutil.log 2>&1 & exec npx tsx src/scripts/instagram-worker.ts"]

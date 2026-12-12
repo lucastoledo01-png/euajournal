@@ -12,7 +12,7 @@ export function comPlano(ganchos: GanchosDeRefazer, client: () => SupabaseClient
     ...ganchos,
     plano: {
       selecao: async (ctx) => {
-        const [{ planosSupabase }, { tarefasSupabase }, { reabrirPlano, reelsDoPlano }, { candidatosSupabase }, { manchetesDoPerfil, DIAS_DO_PERFIL_NO_PLANO }] =
+        const [{ planosSupabase }, { tarefasSupabase }, { reabrirPlano, reelsDoPlano, REELS_LIDOS_PARA_O_PLANO }, { candidatosSupabase }, { manchetesDoPerfil, DIAS_DO_PERFIL_NO_PLANO }] =
           await Promise.all([
             import("./plano-store"),
             import("../tarefas-store"),
@@ -24,8 +24,8 @@ export function comPlano(ganchos: GanchosDeRefazer, client: () => SupabaseClient
         const plano = await planos.porId(ctx.aprovacao.pecaId);
         if (!plano) return { ok: false, motivo: "o plano não existe mais" };
         // Os vídeos e o feed de agora, não os de quando o plano foi proposto (10/11/2026).
-        const renovar = async () => ({
-          reels: reelsDoPlano(await candidatosSupabase(client()).sugeridos(plano.projectId, 10)),
+        const renovar = async (pautas: Array<{ storyId: string; titulo: string }>) => ({
+          reels: reelsDoPlano(await candidatosSupabase(client()).sugeridos(plano.projectId, REELS_LIDOS_PARA_O_PLANO), pautas),
           noPerfil: await manchetesDoPerfil(
             client(),
             plano.projectId,

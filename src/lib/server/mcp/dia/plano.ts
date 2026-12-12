@@ -754,11 +754,14 @@ export async function entregarPlano(
 export async function reabrirPlano(
   plano: PlanoDoDia,
   motivo: string,
-  deps: Pick<DepsDoPlano, "tarefas" | "planos"> & { renovar?: () => Promise<Pick<MaterialDoPlano, "reels" | "noPerfil">> },
+  deps: Pick<DepsDoPlano, "tarefas" | "planos"> & {
+    renovar?: (pautas: MaterialDoPlano["pautas"]) => Promise<Pick<MaterialDoPlano, "reels" | "noPerfil">>;
+  },
 ): Promise<Tarefa | null> {
   const tarefa = plano.tarefaId ? await deps.tarefas.porId(plano.tarefaId) : null;
   if (!tarefa) return null;
-  const novos = deps.renovar ? await deps.renovar() : {};
+  // As pautas do plano vão junto (12/12/2026): é com elas que o vídeo da pauta é ligado pelo título.
+  const novos = deps.renovar ? await deps.renovar((tarefa.material as unknown as MaterialDoPlano).pautas ?? []) : {};
   const material = { ...(tarefa.material as unknown as MaterialDoPlano), ...novos, reprovacao: motivo };
   await deps.planos.atualizar(plano.id, { estado: "reprovado", etapa: "plano", motivo });
   return deps.tarefas.pedirReparo(

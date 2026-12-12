@@ -136,7 +136,7 @@ describe("o molde do vídeo vertical", () => {
       corte: { a: { x: 0, y: 300, largura: 720, altura: 720 }, b: PREPARO.corte.b },
     };
     const material = materialDoCandidato(candidato(), vertical);
-    const r = conferirTextoDoReel(BOM, material);
+    const r = conferirTextoDoReel({ ...BOM, rosto: null }, material);
     expect(r.ok).toBe(true);
     if (!r.ok) return;
     expect(r.texto.molde).toBe("b");
@@ -147,10 +147,66 @@ describe("o molde do vídeo vertical", () => {
     // O Reel da ABC no X (480x852): o corte começava em y 130, abaixo do logotipo, e cortou a cabeça do Trump.
     const abc = { ...PREPARO, original: { largura: 480, altura: 852, segundos: 60 }, corte: { a: null, b: null } };
     const material = materialDoCandidato(candidato(), abc);
-    const r = conferirTextoDoReel({ ...BOM, molde: "b", corte: { x: 37, y: 130, largura: 406, altura: 722 } }, material);
+    const r = conferirTextoDoReel({ ...BOM, molde: "b", rosto: null, corte: { x: 37, y: 130, largura: 406, altura: 722 } }, material);
     expect(r.ok).toBe(true);
     if (!r.ok) return;
     expect(r.texto.corte).toBeNull();
+  });
+
+  /*
+   * O Reel do Trump de 11/12/2026 (Reuters, 608x1080), com as medidas lidas no
+   * quadro de 1 s do vídeo de verdade: a cabeça de y 60 a 470, a data da
+   * Reuters em y 150, a faixa de manchete de y 615 a 755 e a legenda gravada em
+   * inglês a partir de y 770.
+   */
+  const TRUMP = { ...PREPARO, original: { largura: 608, altura: 1080, segundos: 36 }, corte: { a: null, b: null } };
+  const ROSTO = { x: 150, y: 60, largura: 370, altura: 410 };
+
+  it("em pé, o corte sai do rosto: a cabeça fica no meio da largura e perto de 38% da altura (12/12/2026)", () => {
+    const r = conferirTextoDoReel({ ...BOM, molde: "b", rosto: ROSTO }, materialDoCandidato(candidato(), TRUMP));
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    const c = r.texto.corte!;
+    expect(c.largura / c.altura).toBeCloseTo(9 / 16, 1);
+    expect(c.largura).toBeGreaterThanOrEqual(360);
+    // A cabeça inteira dentro, com folga acima do cabelo e o queixo antes do fim.
+    expect(c.y).toBeLessThanOrEqual(ROSTO.y);
+    expect(c.y + c.altura).toBeGreaterThan(ROSTO.y + ROSTO.altura);
+    const centroY = (ROSTO.y + ROSTO.altura / 2 - c.y) / c.altura;
+    const centroX = (ROSTO.x + ROSTO.largura / 2 - c.x) / c.largura;
+    // No vídeo inteiro o centro da cabeça ficava em 25% da altura.
+    expect(centroY).toBeGreaterThan(0.3);
+    expect(Math.abs(centroX - 0.5)).toBeLessThan(0.05);
+    // A legenda gravada em inglês (de y 770) fica fora do corte.
+    expect(c.y + c.altura).toBeLessThanOrEqual(790);
+    expect(r.texto.rosto).toEqual(ROSTO);
+  });
+
+  it("em pé, sem dizer onde está o rosto, volta para reparo", () => {
+    const r = conferirTextoDoReel({ ...BOM, molde: "b" }, materialDoCandidato(candidato(), TRUMP));
+    expect(r.ok).toBe(false);
+    if (r.ok) return;
+    expect(r.motivos.join(" ")).toContain("[ROSTO]");
+  });
+
+  it("borrar leva a manchete e a data da Reuters, com horário; caixa no rosto ou grande demais volta", () => {
+    const material = materialDoCandidato(candidato(), TRUMP);
+    const manchete = { x: 60, y: 615, largura: 420, altura: 140, inicio: 0, fim: 6 };
+    const ok = conferirTextoDoReel({ ...BOM, molde: "b", rosto: ROSTO, borrar: [manchete] }, material);
+    expect(ok.ok).toBe(true);
+    if (!ok.ok) return;
+    expect(ok.texto.borrar).toHaveLength(1);
+    expect(ok.texto.borrar![0]).toMatchObject({ inicio: 0, fim: 6 });
+    // A folga de 2% (12 px) entra em volta da marcação.
+    expect(ok.texto.borrar![0].x).toBeLessThan(60);
+
+    const naCabeca = conferirTextoDoReel({ ...BOM, molde: "b", rosto: ROSTO, borrar: [{ x: 300, y: 200, largura: 100, altura: 40 }] }, material);
+    expect(naCabeca.ok).toBe(false);
+    if (!naCabeca.ok) expect(naCabeca.motivos.join(" ")).toContain("encosta no rosto");
+
+    const enorme = conferirTextoDoReel({ ...BOM, molde: "b", rosto: ROSTO, borrar: [{ x: 0, y: 500, largura: 608, altura: 580 }] }, material);
+    expect(enorme.ok).toBe(false);
+    if (!enorme.ok) expect(enorme.motivos.join(" ")).toContain("um terço");
   });
 
   it("o vídeo deitado continua com o corte que o Claude escolheu", () => {

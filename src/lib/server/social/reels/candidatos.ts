@@ -57,6 +57,10 @@ export type TextoDoReel = {
   legendas?: Array<{ inicio: number; fim: number; texto: string }>;
   /** "quadrado": o vídeo 1:1 no meio, sobre ele mesmo desfocado; "cheio" (o padrão): tela cheia. */
   enquadramento?: "cheio" | "quadrado";
+  /** A cabeça de quem fala, em pixels do original (12/12/2026): no vídeo em pé, o corte sai dela. */
+  rosto?: Corte;
+  /** Texto e marca de terceiro desfocados, em pixels e segundos do original (12/12/2026). */
+  borrar?: Array<Corte & { inicio?: number; fim?: number }>;
   /** A voz do eua.journal (09/12/2026): o gancho antes da fala, ou o vídeo de cena narrado inteiro. */
   narracao?: { modo: "gancho" | "narrado"; texto: string; pronuncia?: Array<{ escrita: string; falada: string }> };
 };

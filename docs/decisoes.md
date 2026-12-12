@@ -3734,3 +3734,14 @@ não oferece narração e diz que a manchete na tela segura o Reel sozinha (quem
 é, o que fez, o fato), e o render não chama o ElevenLabs, nem para texto que
 já tinha narração. O Claude liga e desliga pela ferramenta
 `narracao_dos_reels`, só quando o dono pedir no chat.
+
+## O vídeo em pé volta a ter corte, pelo rosto (12/12/2026)
+
+A regra de 10/11 ("vídeo em pé entra inteiro") existia porque o corte que
+fugia do logotipo tirava a cabeça. O dono pediu o rosto no meio e o texto de
+terceiro desfocado, e a regra virou: o corte do vídeo em pé sai da caixa do
+rosto que o Claude marca, nunca de um corte livre, e a marca de terceiro é
+apagada ou desfocada no quadro, nunca evitada pelo corte. **Não volte a aceitar
+corte livre no vídeo em pé**: é o incidente da cabeça cortada outra vez. Detalhe
+em "O rosto no meio e o texto de terceiro desfocado", em `docs/reels.md`.
+

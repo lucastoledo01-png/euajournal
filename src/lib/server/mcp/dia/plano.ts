@@ -771,24 +771,90 @@ export async function reabrirPlano(
   );
 }
 
-export function reelsDoPlano(lista: CandidatoDeReel[]): MaterialDoPlano["reels"] {
+/*
+ * Quantos vídeos o plano lê e quantos mostra (12/12/2026). A lista cortava os
+ * 12 de nota maior direto no banco, e a nota não mede notícia: Reel de
+ * curiosidade de perfil de jornal entra com 60, e o vídeo da Bloomberg com o
+ * mesmo título de uma pauta do plano entrava com 37 e nunca chegava ao
+ * editor. O dia 13/12 saiu sem Reel com bons vídeos no banco. Agora o plano
+ * lê muitos, liga cada um à pauta pelo título e ordena pelo que interessa.
+ */
+export const REELS_LIDOS_PARA_O_PLANO = 80;
+export const REELS_NO_PLANO = 20;
+
+const PALAVRA_VAZIA = new Set(["with", "from", "that", "this", "what", "will", "have", "about", "after", "says", "said", "para", "como", "pelo", "pela", "sobre", "mais", "news", "live", "video", "full", "episode"]);
+
+function palavrasDoTitulo(t: string): Set<string> {
+  return new Set(
+    semAcento(t.toLowerCase())
+      .replace(/[’'`]/g, "")
+      .split(/[^a-z0-9$%]+/)
+      .filter((w) => w.length >= 4 && !PALAVRA_VAZIA.has(w)),
+  );
+}
+
+/**
+ * Pura: a pauta do dia que o vídeo conta, pelo título (12/12/2026). Vale o
+ * título igual, ou três palavras ou mais em comum cobrindo 70% do título mais
+ * curto. A régua é estreita de propósito: vídeo ligado à pauta errada ganha a
+ * marca VÍDEO DA PAUTA e passa na frente.
+ */
+export function pautaDoVideo(titulo: string | null, pautas: Array<{ storyId: string; titulo: string }>): string | undefined {
+  if (!titulo) return undefined;
+  const v = palavrasDoTitulo(titulo);
+  if (v.size === 0) return undefined;
+  let melhor: { storyId: string; cobertura: number } | undefined;
+  for (const p of pautas) {
+    const q = palavrasDoTitulo(p.titulo);
+    if (q.size === 0) continue;
+    const comuns = [...v].filter((w) => q.has(w)).length;
+    const cobertura = comuns / Math.min(v.size, q.size);
+    if (comuns >= 3 && cobertura >= 0.7 && (!melhor || cobertura > melhor.cobertura)) melhor = { storyId: p.storyId, cobertura };
+  }
+  return melhor?.storyId;
+}
+
+// Programa inteiro e compilação não são um fato: o Reel é uma fala de 15 a 45 s.
+const PROGRAMA_INTEIRO = /\b(full episode|full show|roundup|closing bell|reuters world news|live:|livestream|ao vivo)/i;
+
+/** Pura: quanto o vídeo vale para o plano, além da nota (12/12/2026). */
+export function pesoDoVideo(r: { fonte: string; titulo: string | null; nota: number; pauta?: string; prioritario?: boolean }): number {
+  const titulo = r.titulo ?? "";
+  const texto = semAcento(titulo.toLowerCase());
+  let peso = Number(r.nota) / 10;
+  if (r.pauta) peso += 100;
+  if (r.prioritario) peso += 30;
+  if (grandeAssunto(titulo)) peso += 20;
+  if (interesseDoPublico(titulo).famoso) peso += 15;
+  if (PROVA_DA_PONTE.brasil.test(texto) || PROVA_DA_PONTE.carreira.test(texto) || PROVA_DA_PONTE.custo_de_vida.test(texto)) peso += 10;
+  if (r.fonte === "instagram") peso -= 40;
+  if (PROGRAMA_INTEIRO.test(titulo)) peso -= 30;
+  return peso;
+}
+
+export function reelsDoPlano(
+  lista: CandidatoDeReel[],
+  pautas: Array<{ storyId: string; titulo: string }> = [],
+  limite = REELS_NO_PLANO,
+): MaterialDoPlano["reels"] {
   /*
-   * O vídeo cru de canal vem antes do Reel pronto de perfil de jornal
-   * (04/12/2026): o do Instagram chega com o logotipo e a legenda do veículo
-   * gravados, e a nossa legenda entra por cima. A ordem é estável dentro de
-   * cada grupo, a da nota.
+   * O vídeo da pauta primeiro, depois Bloomberg e Reuters (09/12/2026), depois
+   * o grande assunto e a gente conhecida; o Reel pronto de perfil de jornal,
+   * com o logotipo e a legenda do veículo gravados (04/12/2026), por último.
    */
-  // Bloomberg e Reuters na frente (09/12/2026), depois o vídeo cru, depois o Reel pronto de perfil.
   const prioritario = (r: CandidatoDeReel) => canalDoCandidato(r.metricas)?.prioritario === true;
-  const peso = (r: CandidatoDeReel) => (prioritario(r) ? -1 : r.fonte === "instagram" ? 1 : 0);
-  return [...lista]
-    .sort((a, b) => peso(a) - peso(b))
-    .map((r) => {
-      const pauta = typeof r.metricas?.pauta === "string" ? r.metricas.pauta : undefined;
-      return {
+  return lista
+    .map((r, i) => {
+      const gravada = typeof r.metricas?.pauta === "string" ? r.metricas.pauta : undefined;
+      const pauta = gravada ?? (r.fonte === "instagram" ? undefined : pautaDoVideo(r.titulo, pautas));
+      const item = {
         id: r.id, fonte: r.fonte, autor: r.autor, titulo: r.titulo, nota: r.nota, link: r.permalink, publicado: r.publicadoEm,
         ...(pauta ? { pauta } : {}),
         ...(prioritario(r) ? { prioritario: true } : {}),
       };
-    });
+      return { item, peso: pesoDoVideo(item), i };
+    })
+    .sort((a, b) => b.peso - a.peso || a.i - b.i)
+    .slice(0, limite)
+    .map((x) => x.item);
 }

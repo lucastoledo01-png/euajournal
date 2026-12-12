@@ -27,7 +27,7 @@ import { coletorAindaBuscando, niveisDoWorker, textoDosNiveis, workerConfigurado
 import { abrirPacote } from "./pacotes";
 import { textoGuardadoPeloColetor } from "../../acervo-externo/noticias-do-coletor";
 import { abrirComplemento as abrirTarefaDoComplemento, type MaterialDoComplemento } from "./complemento";
-import { abrirPlano, interesseDoPublico, ordemDasPautas, pautaDoPlano, pesoDaPauta, reelsDoPlano, tetoDeCarrosseisDoDia, veiculosLexicos, volumesDoProjeto, type MaterialDoPlano } from "./plano";
+import { abrirPlano, interesseDoPublico, ordemDasPautas, pautaDoPlano, pesoDaPauta, reelsDoPlano, REELS_LIDOS_PARA_O_PLANO, tetoDeCarrosseisDoDia, veiculosLexicos, volumesDoProjeto, type MaterialDoPlano } from "./plano";
 import { artigosDoPlano, formatoDoPost, newsletterDoPlano, planosSupabase, postEscritoEmSlides, postsDoPlano, type PlanoDoDia } from "./plano-store";
 import { abrirTriagem, preFiltrar, type Coletada } from "./triagem";
 import { fontesPrioritarias, pesoDaFontePrioritaria } from "./fontes-prioritarias";
@@ -303,15 +303,16 @@ export function depsDoDiretor(client: SupabaseClient): DepsDoDiretor {
       const desde = new Date(agora - 30 * 86_400_000).toISOString().slice(0, 10);
       const aprovados = (await planos.aprovadosDesde(projeto.id, desde)).filter((p) => p.id !== plano.id);
       // As mais quentes primeiro (09/11/2026), e entre as de calor parecido a de nota maior.
+      const pautasDoPlano = janela
+        .map((c) => pautaDoPlano(c, doDia, null, pesoDaFontePrioritaria(c.sourceDomain, prioritarias), historico, new Date(agora)))
+        .sort(ordemDasPautas)
+        .slice(0, 40);
       const material: MaterialDoPlano = {
         data: plano.data,
         // A fundação aprovada em 11/12/2026: os antiexemplos do perfil, fixos e marcados no painel.
         antiexemplos: blocoDosAntiexemplos(await lerAntiexemplos(client, projeto.id)),
         volumes: volumesDoProjeto(projeto),
-        pautas: janela
-          .map((c) => pautaDoPlano(c, doDia, null, pesoDaFontePrioritaria(c.sourceDomain, prioritarias), historico, new Date(agora)))
-          .sort(ordemDasPautas)
-          .slice(0, 40),
+        pautas: pautasDoPlano,
         reels: await (async () => {
           const fortes = janela
             .map((c) => ({ c, p: pautaDoPlano(c, doDia, null, pesoDaFontePrioritaria(c.sourceDomain, prioritarias)) }))
@@ -319,7 +320,8 @@ export function depsDoDiretor(client: SupabaseClient): DepsDoDiretor {
             .slice(0, PAUTAS_COM_BUSCA_DE_VIDEO)
             .map(({ c }) => ({ storyId: c.storyId, titulo: c.title, protagonista: String(c.classificacao?.atores?.[0] ?? "") }));
           await buscarVideosDasPautas(client, projeto, fortes);
-          return reelsDoPlano(await reels.sugeridos(projeto.id, 12));
+          // Lê muitos e ordena pelo que interessa (12/12/2026): a nota sozinha deixava de fora o vídeo da pauta.
+          return reelsDoPlano(await reels.sugeridos(projeto.id, REELS_LIDOS_PARA_O_PLANO), pautasDoPlano);
         })(),
         noPerfil: await manchetesDoPerfil(client, projeto.id, new Date(agora - DIAS_DO_PERFIL_NO_PLANO * 86_400_000).toISOString().slice(0, 10)),
         jaUsadas: {
@@ -358,7 +360,10 @@ export function depsDoDiretor(client: SupabaseClient): DepsDoDiretor {
           protagonista: String(janela.find((c) => c.storyId === p.storyId)?.classificacao?.atores?.[0] ?? ""),
         })),
       );
-      const sugeridos = reelsDoPlano(await reels.sugeridos(projeto.id, 12)).filter((r) => !plano.itens.reels.includes(r.id));
+      const sugeridos = reelsDoPlano(
+        (await reels.sugeridos(projeto.id, REELS_LIDOS_PARA_O_PLANO)).filter((r) => !plano.itens.reels.includes(r.id)),
+        pautas,
+      );
       if (pautas.length === 0 && sugeridos.length === 0) return null;
       const titulos = await candidatos.buscarPorStoryIds(projeto.id, noDia);
       const material: MaterialDoComplemento = {

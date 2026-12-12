@@ -351,3 +351,15 @@ describe("o vídeo de canal em inglês, com a fala legendada", () => {
     expect(candidatos.todos[0].texto?.legendas?.[0].texto).toBe("Não vamos cortar os juros este ano,");
   });
 });
+
+describe("a escala da folha (12/12/2026)", () => {
+  it("diz o fator, a célula da grade e o segundo de cada quadro, no vídeo do Trump", async () => {
+    const { escalaDaFolha } = await import("./tarefa");
+    const t = escalaDaFolha({ largura: 608, altura: 1080, segundos: 36 });
+    // A folha mostra 360 px: medir nela e mandar sem multiplicar dava o rosto 1,7 vez menor.
+    expect(t).toContain("Multiplique o que medir na folha por 1.69");
+    expect(t).toContain("cada célula tem 61 px de largura e 108 px de altura");
+    expect(t).toContain("1≈0s, 2≈6s, 3≈12s, 4≈18s, 5≈24s, 6≈30s");
+  });
+
+});

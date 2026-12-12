@@ -55,6 +55,15 @@ async function abrir(projeto: Project, data: string, chave: string, material: Ma
   });
 }
 
+/** A leitura que não abriu fica no banco (12/12/2026): log de contêiner ninguém lê. */
+async function registrarFalha(client: SupabaseClient, projeto: Project, payload: Record<string, unknown>): Promise<void> {
+  try {
+    await client.from("platform_events").insert({ project_id: projeto.id, event_type: "leitor_frio_falhou", payload });
+  } catch {
+    // Sem banco, sobra o log.
+  }
+}
+
 /** Depois de o post ficar pronto: a leitura fria da versão pronta. Falha nunca segura o post. */
 export async function abrirLeituraDoPost(projeto: Project, data: string, storyId: string, client: SupabaseClient, tarefas: TarefasStore): Promise<void> {
   if (modoDoLeitorFrio(projeto) === "off") return;
@@ -71,7 +80,9 @@ export async function abrirLeituraDoPost(projeto: Project, data: string, storyId
     };
     await abrir(projeto, data, `${storyId}#leitor#${escrita.tentativas}`, material, tarefas);
   } catch (e) {
-    console.warn(`[LEITOR FRIO] post ${storyId}: a leitura não abriu (${e instanceof Error ? e.message : String(e)})`);
+    const motivo = e instanceof Error ? e.message : String(e);
+    console.warn(`[LEITOR FRIO] post ${storyId}: a leitura não abriu (${motivo})`);
+    await registrarFalha(client, projeto, { storyId, motivo });
   }
 }
 
@@ -96,7 +107,9 @@ export async function abrirLeituraDoReel(
     };
     await abrir(projeto, data, `${candidatoId}#leitor#${texto.tarefaId ?? "1"}`, material, tarefas);
   } catch (e) {
-    console.warn(`[LEITOR FRIO] Reel ${candidatoId}: a leitura não abriu (${e instanceof Error ? e.message : String(e)})`);
+    const motivo = e instanceof Error ? e.message : String(e);
+    console.warn(`[LEITOR FRIO] Reel ${candidatoId}: a leitura não abriu (${motivo})`);
+    await registrarFalha(client, projeto, { candidatoId, motivo });
   }
 }
 

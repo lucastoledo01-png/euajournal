@@ -3757,3 +3757,25 @@ legenda se leem limpas (`mcp/reels/revisor.ts`). A capacidade é
 (`revisor_de_video`) e nada é segurado, como o leitor frio. O `enforce`
 (devolver a escrita com o que o revisor viu) só entra depois de o ensaio mostrar
 que o "não" acerta.
+
+## A porta da relevância: a ponte com prova (12/12/2026)
+
+O dono, sobre o Reel de Trump e Warsh: o enquadramento ficou bom, e a pauta não
+interessa a quem é brasileiro. O briefing de ângulo conferia só a FORMA do
+`interessa`, e "mexe com o dólar e o bolso do brasileiro" passa em qualquer
+pauta do Fed.
+
+- **No plano e no complemento**, cada briefing traz `ponte` (brasil,
+  empresa_ou_produto, carreira ou custo_de_vida) e `prova`: um trecho COPIADO do
+  título ou do resumo da pauta (no Reel, do título do vídeo ou da pauta ligada)
+  que mostra a ponte. O código procura a prova no texto e confere que ela é da
+  ponte declarada (`motivosDaPonte`, em `mcp/dia/plano.ts`).
+- **Fama não é ponte, nem o calor**: eles medem alcance. Cadeia de
+  consequência escrita pelo editor (Fed, juros, dólar, seu bolso) também não: a
+  ligação tem de estar no fato.
+- **O reparo manda trocar ou retirar a pauta**, nunca reescrever o `interessa`.
+  Reel recusado pode baixar o mínimo de vídeo, com o motivo em `porque.reels`.
+- **Não vale para o que o dono pede** (`pauta_do_link`, `produzir_reel` com
+  link): ali a decisão é dele. Os campos são opcionais no esquema para os
+  briefings gravados antes desta data.
+- **O cartão do plano no painel** mostra o "interessa" e a ponte com a prova.

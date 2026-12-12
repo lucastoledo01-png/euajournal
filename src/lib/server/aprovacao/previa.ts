@@ -67,7 +67,7 @@ export type PreviaDoPlano = {
   ramo: "plano";
   data: string;
   itens: Record<string, unknown>;
-  canais: Array<{ canal: "newsletter" | "artigos" | "posts" | "reels"; itens: Array<{ id: string; titulo: string; porque: string; link: string | null }> }>;
+  canais: Array<{ canal: "newsletter" | "artigos" | "posts" | "reels"; itens: Array<{ id: string; titulo: string; porque: string; link: string | null; interessa?: string; ponte?: string }> }>;
   noAr: false;
   hashConfere: boolean;
 };
@@ -238,6 +238,15 @@ export async function previaDoPlano(
   const itens = (linha.itens ?? {}) as Record<string, unknown>;
   const lista = (c: string) => (Array.isArray(itens[c]) ? (itens[c] as unknown[]).map(String) : []);
   const porque = (itens.porque ?? {}) as Record<string, string>;
+  // O briefing de ângulo e a ponte (12/12/2026): o dono vê por que o brasileiro se interessa, e a prova.
+  const angulos = (itens.angulos ?? {}) as Record<string, { interessa?: unknown; ponte?: unknown; prova?: unknown }>;
+  const briefing = (id: string) => {
+    const a = angulos[id];
+    if (!a) return {};
+    const interessa = typeof a.interessa === "string" ? a.interessa : "";
+    const ponte = typeof a.ponte === "string" ? `${a.ponte.replace(/_/g, " ")}${typeof a.prova === "string" && a.prova ? `: "${a.prova}"` : ""}` : "";
+    return { ...(interessa ? { interessa } : {}), ...(ponte ? { ponte } : {}) };
+  };
   const pautas = [...new Set(["newsletter", "artigos", "posts"].flatMap(lista))];
   const reels = lista("reels");
   const [p, r] = await Promise.all([
@@ -255,7 +264,7 @@ export async function previaDoPlano(
     itens,
     canais: CANAIS_DO_PLANO.map((canal) => ({
       canal,
-      itens: lista(canal).map((id) => ({ id, titulo: titulos.get(id)?.titulo || id, porque: porque[id] ?? "", link: titulos.get(id)?.link ?? null })),
+      itens: lista(canal).map((id) => ({ id, titulo: titulos.get(id)?.titulo || id, porque: porque[id] ?? "", link: titulos.get(id)?.link ?? null, ...briefing(id) })),
     })),
     noAr: false,
     hashConfere: hashDoPlano(linha.itens) === a.hashArtefato,

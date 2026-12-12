@@ -118,6 +118,8 @@ export async function abrirRevisaoDoReel(
   data: string,
   material: MaterialDaRevisaoDoReel,
   tarefas: TarefasStore,
+  /** Onde a falha fica registrada (o worker grava em `platform_events`): log de contêiner ninguém lê. */
+  aoFalhar?: (motivo: string) => Promise<void>,
 ): Promise<Tarefa | null> {
   if (modoDoRevisorDeVideo(projeto) === "off") return null;
   try {
@@ -131,7 +133,9 @@ export async function abrirRevisaoDoReel(
       esquema: ESQUEMA_DA_REVISAO_DO_REEL,
     });
   } catch (e) {
-    console.warn(`[REVISOR DE VIDEO] Reel ${material.candidatoId}: a revisão não abriu (${e instanceof Error ? e.message : String(e)})`);
+    const motivo = e instanceof Error ? e.message : String(e);
+    console.warn(`[REVISOR DE VIDEO] Reel ${material.candidatoId}: a revisão não abriu (${motivo})`);
+    await aoFalhar?.(motivo).catch(() => undefined);
     return null;
   }
 }

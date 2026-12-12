@@ -17,6 +17,7 @@ import {
   caixasSeTocam,
   corteNoRosto,
   rostoValido,
+  segundosDaFolha,
   videoEmPe,
 } from "@/lib/server/social/reels/corte";
 import type { Tarefa, TarefasStore } from "../tarefas-store";
@@ -231,6 +232,7 @@ function userDoReel(m: MaterialDoReel): string {
     "BORRAR, regra do dono (12/12/2026): texto de terceiro que muda durante o vídeo (legenda gravada em inglês, faixa de manchete do veículo, data, nome do programa) disputa com a nossa manchete e a nossa legenda. Olhe a folha de quadros e mande em borrar uma caixa para cada um que ficar dentro do corte, com inicio e fim quando ele só aparece num pedaço. Nunca sobre o rosto.",
     m.corteProposto.q ? `CORTE QUADRADO PROPOSTO (enquadramento "quadrado"): ${JSON.stringify(m.corteProposto.q)}.` : "",
     m.folhaUrl ? `A folha de quadros com o corte desenhado em amarelo está em ver_reel(${m.candidatoId}).` : "",
+    m.folhaUrl ? escalaDaFolha(m.original) : "",
     m.credito ? `CANAL: ${m.credito} (o crédito "Vídeo: ${m.credito}" entra sozinho na legenda do post).` : "",
     m.cenas?.length ? `CORTES DE CENA (segundos do vídeo): ${m.cenas.map((c) => c.toFixed(2)).join(", ")}.` : "",
     m.transcricao?.length
@@ -243,6 +245,21 @@ function userDoReel(m: MaterialDoReel): string {
   ]
     .filter(Boolean)
     .join("\n\n");
+}
+
+/**
+ * Pura: como ler a folha em pixels do original (12/12/2026). A folha mostra
+ * cada quadro com 360 px de largura; rosto, borrar e corte são em pixels do
+ * vídeo original. Sem a escala, a marcação sai do tamanho da miniatura.
+ */
+export function escalaDaFolha(o: { largura: number; altura: number; segundos: number }): string {
+  const fator = Math.round((o.largura / 360) * 100) / 100;
+  const t = segundosDaFolha(o.segundos);
+  return [
+    `COMO LER A FOLHA: são seis quadros, da esquerda para a direita e de cima para baixo, nos segundos ${t.map((s, i) => `${i + 1}≈${s}s`).join(", ")} do vídeo original.`,
+    `Cada quadro aparece com 360 px de largura; o original tem ${o.largura}x${o.altura}. Multiplique o que medir na folha por ${fator}.`,
+    `A grade branca divide cada quadro em 10x10: cada célula tem ${Math.round(o.largura / 10)} px de largura e ${Math.round(o.altura / 10)} px de altura no original. Conte as células para dar rosto e borrar.`,
+  ].join(" ");
 }
 
 /** Pura: o briefing gravado no candidato pelo plano, se houver e se estiver bem formado. */

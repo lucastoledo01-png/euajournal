@@ -304,16 +304,24 @@ export function medirCorteDoCanal(arquivo: string, aspecto: number): Corte | nul
  * É o que o Claude vê no chat (o chat não toca vídeo) e o painel mostra ao lado
  * do vídeo.
  */
-export function folhaDeQuadros(arquivo: string, saida: string, corte: Corte | null): string {
+export function folhaDeQuadros(arquivo: string, saida: string, corte: Corte | null, opcoes: { grade?: boolean } = {}): string {
   const m = medidasDoVideo(arquivo);
   const fps = 6 / Math.max(1, m.segundos);
   const caixa = corte ? `drawbox=x=${corte.x}:y=${corte.y}:w=${corte.largura}:h=${corte.altura}:color=yellow@0.9:t=8,` : "";
+  // A grade de 10x10 (12/12/2026): quem marca o rosto e as caixas na folha reduzida conta as células, não adivinha a escala.
+  const grade = opcoes.grade ? "drawgrid=w=iw/10:h=ih/10:t=2:c=white@0.45," : "";
   execFileSync("ffmpeg", [
     "-v", "error", "-y", "-i", arquivo,
-    "-vf", `fps=${fps.toFixed(4)},${caixa}scale=360:-2,tile=3x2:padding=6:color=white`,
+    "-vf", `fps=${fps.toFixed(4)},${grade}${caixa}scale=360:-2,tile=3x2:padding=6:color=white`,
     "-frames:v", "1", "-q:v", "4", saida,
   ]);
   return saida;
+}
+
+/** Pura: o segundo (aproximado) de cada um dos seis quadros da folha, na ordem da folha. */
+export function segundosDaFolha(segundos: number): number[] {
+  const s = Math.max(1, segundos);
+  return Array.from({ length: 6 }, (_, k) => Math.round(((k * s) / 6) * 10) / 10);
 }
 
 /*

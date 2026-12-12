@@ -84,6 +84,8 @@ export type DepsDoTrabalho = {
     tetoDeBytes?: number;
     segundosDaManchete?: number;
   }) => Promise<string>;
+  /** Grava um evento em `platform_events` (12/12/2026): a falha que o log do contêiner esconderia. */
+  registrarEvento?: (projectId: string, tipo: string, payload: Record<string, unknown>) => Promise<void>;
   /** A voz do eua.journal (09/12/2026); o teste injeta. */
   narrar?: typeof narrar;
   misturar?: typeof misturarVoz;
@@ -201,7 +203,7 @@ export async function prepararCandidato(c: CandidatoDeReel, deps: DepsDoTrabalho
       ...(canal ? { q: medir(ASPECTO_DO_MOLDE.q) } : {}),
     };
     const molde = canal || comFala || video.largura < video.altura ? "b" : "a";
-    const folha = folhaDeQuadros(video.arquivo, path.join(dir, "folha.jpg"), corte[molde]);
+    const folha = folhaDeQuadros(video.arquivo, path.join(dir, "folha.jpg"), corte[molde], { grade: true });
     const base = `${projeto.slug}/${c.id}`;
     const videoUrl = await subirArquivo(deps, video.arquivo, `${base}/origem.mp4`, "video/mp4");
     const folhaUrl = await subirArquivo(deps, folha, `${base}/folha-origem.jpg`, "image/jpeg");
@@ -507,9 +509,13 @@ export async function giroDosReels(deps: DepsDoTrabalho): Promise<{ preparados: 
     if (!(await deps.candidatos.reivindicar(c.id))) continue;
     try {
       const { postId, folhaUrl } = await renderizarCandidato(c, deps);
-      await deps.candidatos.pronta(c.id, postId, { ...c.preparo!, folhaFinalUrl: folhaUrl });
-      saida.renderizados += 1;
-      // O revisor olha o Reel montado (12/12/2026); em ensaio, nada é segurado, e a falha não derruba o giro.
+      /*
+       * O revisor olha o Reel montado (12/12/2026). A tarefa abre ANTES de o
+       * Reel virar "pronta": o diretor espera enquanto há Reel com o worker, e
+       * na ordem inversa o dia podia responder "pronto" no intervalo, deixando
+       * a revisão sem ninguém para fazer. Em ensaio nada é segurado, e a falha
+       * não derruba o giro.
+       */
       const projeto = await deps.projeto(c.projectId).catch(() => null);
       if (projeto && c.texto) {
         await abrirRevisaoDoReel(
@@ -525,8 +531,11 @@ export async function giroDosReels(deps: DepsDoTrabalho): Promise<{ preparados: 
             narrado: c.texto.narracao?.modo === "narrado",
           },
           deps.tarefas,
+          async (motivo) => deps.registrarEvento?.(c.projectId, "revisor_de_video_falhou", { candidatoId: c.id, postId, motivo }),
         );
       }
+      await deps.candidatos.pronta(c.id, postId, { ...c.preparo!, folhaFinalUrl: folhaUrl });
+      saida.renderizados += 1;
     } catch (e) {
       const motivo = `render: ${e instanceof Error ? e.message : String(e)}`;
       saida.falhas.push(motivo);

@@ -3,7 +3,7 @@ import { AnguloSchema, motivosDoAngulo, REGRA_DO_ANGULO } from "./angulo";
 import { blocoDaFundacao } from "@/lib/server/editorial/fundacao";
 import type { Project } from "@/lib/server/projects";
 import type { Tarefa, TarefasStore } from "../tarefas-store";
-import { blocoDoPerfil, motivosDaPautaFria, motivosDeFormato, linhaDoReel, marcasDaPauta, REGRA_DA_PAUTA_FRIA, REGRA_DA_RELEVANCIA, REGRA_DO_ASSUNTO_ANTIGO, type MaterialDoPlano, type PautaDoPlano } from "./plano";
+import { blocoDoPerfil, motivosDaPonte, REGRA_DA_PONTE, motivosDaPautaFria, motivosDeFormato, linhaDoReel, marcasDaPauta, REGRA_DA_PAUTA_FRIA, REGRA_DA_RELEVANCIA, REGRA_DO_ASSUNTO_ANTIGO, type MaterialDoPlano, type PautaDoPlano } from "./plano";
 import { FORMATOS_DO_POST, postsDoPlano, type ItensDoPlano, type PlanoDoDia, type PlanosStore } from "./plano-store";
 
 /**
@@ -92,6 +92,13 @@ export function conferirComplemento(c: Complemento, m: MaterialDoComplemento): s
     ...m.reels.map((r) => [r.id, r.titulo ?? ""] as [string, string]),
   ]);
   motivos.push(...motivosDoAngulo([...c.posts, ...c.reels], c.angulos, titulosDoBriefing));
+  // O Reel prova pelo título do vídeo, e pela pauta a que ele está ligado (`pauta` é o storyId).
+  const textoDe = new Map(m.pautas.map((p) => [p.storyId, `${p.titulo} ${p.resumo}`] as [string, string]));
+  const textosDaPauta = new Map<string, string>([
+    ...textoDe,
+    ...m.reels.map((r) => [r.id, `${r.titulo ?? ""} ${r.pauta ? (textoDe.get(r.pauta) ?? "") : ""}`] as [string, string]),
+  ]);
+  motivos.push(...motivosDaPonte([...c.posts, ...c.reels], c.angulos, textosDaPauta));
   // O complemento sozinho pôs 6 carrosséis em 10/12/2026: o teto do dia vale aqui também.
   // Só quando o complemento traz carrossel: vazio ou só Reel sempre passa, mesmo com o dia acima do teto.
   if (m.tetoDeCarrosseis !== undefined && c.posts.length > 0 && m.noDia.length + c.posts.length > m.tetoDeCarrosseis) {
@@ -127,6 +134,7 @@ const SYSTEM = [
   REGRA_DA_RELEVANCIA,
   REGRA_DA_PAUTA_FRIA,
   REGRA_DO_ANGULO,
+  REGRA_DA_PONTE,
   blocoDaFundacao(),
   REGRA_DO_ASSUNTO_ANTIGO,
   "Se nenhuma pauta da lista vale um post, devolva as listas vazias: é melhor que encher o dia.",

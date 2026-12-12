@@ -54,9 +54,9 @@ function deps(over: Partial<DepsDoDiretor> = {}) {
   return { d, tarefas, planos, agendados };
 }
 
-/** Um briefing válido para qualquer id: estes testes não são sobre o briefing (11/12/2026). */
-const QUALQUER_ANGULO = new Proxy({} as Record<string, { fato: string; interessa: string; pergunta: string }>, {
-  get: () => ({ fato: "A empresa anunciou um corte de 10% nos preços hoje", interessa: "o brasileiro que trabalha lá paga menos no mercado e no aluguel", pergunta: "nenhuma" }),
+/** Um briefing válido para qualquer id: estes testes não são sobre o briefing (11/12/2026) nem sobre a ponte (12/12/2026, a prova está no resumo e no título dos vídeos da fixture). */
+const QUALQUER_ANGULO = new Proxy({} as Record<string, { fato: string; interessa: string; pergunta: string; ponte: "custo_de_vida"; prova: string }>, {
+  get: () => ({ fato: "A empresa anunciou um corte de 10% nos preços hoje", interessa: "o brasileiro que trabalha lá paga menos no mercado e no aluguel", pergunta: "nenhuma", ponte: "custo_de_vida" as const, prova: "preços" }),
   has: () => true,
 });
 
@@ -91,11 +91,11 @@ describe("o complemento do dia", () => {
     rodada: 1,
     faltam: 2,
     pautas: [
-      { storyId: "s1", titulo: "Musk processa a OpenAI", fonte: "a.com", publicadoEm: null, eixo: "tecnologia", pais: "EUA", relevancia: 8, veiculos: 4, resumo: "" },
-      { storyId: "s2", titulo: "Fed mantém os juros", fonte: "b.com", publicadoEm: null, eixo: "economia", pais: "EUA", relevancia: 7, veiculos: 2, resumo: "" },
-      { storyId: "s3", titulo: "Pauta usada", fonte: "c.com", publicadoEm: null, eixo: "economia", pais: "EUA", relevancia: 7, veiculos: 1, resumo: "" },
+      { storyId: "s1", titulo: "Musk processa a OpenAI", fonte: "a.com", publicadoEm: null, eixo: "tecnologia", pais: "EUA", relevancia: 8, veiculos: 4, resumo: "preços" },
+      { storyId: "s2", titulo: "Fed mantém os juros", fonte: "b.com", publicadoEm: null, eixo: "economia", pais: "EUA", relevancia: 7, veiculos: 2, resumo: "preços" },
+      { storyId: "s3", titulo: "Pauta usada", fonte: "c.com", publicadoEm: null, eixo: "economia", pais: "EUA", relevancia: 7, veiculos: 1, resumo: "preços" },
     ],
-    reels: [{ id: "r1", fonte: "youtube", autor: "CNBC", titulo: "x", nota: 80, link: null }],
+    reels: [{ id: "r1", fonte: "youtube", autor: "CNBC", titulo: "x preços", nota: 80, link: null }],
     noDia: ["d1"],
     jaUsadasNoInstagram: ["s3"],
   };

@@ -20,9 +20,9 @@ function coletada(extra: Partial<Coletada>): Coletada {
   return { storyId: "s", url: "https://a.com/1", title: "Trump anuncia tarifa sobre o aço", summary: "", sourceDomain: "a.com", status: "collected", publishedAt: "2026-10-29T12:00:00Z", ...extra };
 }
 
-/** Um briefing válido para qualquer id: estes testes não são sobre o briefing (11/12/2026). */
-const QUALQUER_ANGULO = new Proxy({} as Record<string, { fato: string; interessa: string; pergunta: string }>, {
-  get: () => ({ fato: "A empresa anunciou um corte de 10% nos preços hoje", interessa: "o brasileiro que trabalha lá paga menos no mercado e no aluguel", pergunta: "nenhuma" }),
+/** Um briefing válido para qualquer id: estes testes não são sobre o briefing (11/12/2026) nem sobre a ponte (12/12/2026, a prova está no resumo e no título dos vídeos da fixture). */
+const QUALQUER_ANGULO = new Proxy({} as Record<string, { fato: string; interessa: string; pergunta: string; ponte: "custo_de_vida"; prova: string }>, {
+  get: () => ({ fato: "A empresa anunciou um corte de 10% nos preços hoje", interessa: "o brasileiro que trabalha lá paga menos no mercado e no aluguel", pergunta: "nenhuma", ponte: "custo_de_vida" as const, prova: "preços" }),
   has: () => true,
 });
 
@@ -116,8 +116,8 @@ describe("o plano", () => {
   const material: MaterialDoPlano = {
     data: "2026-10-29",
     volumes: { newsletter: { minimo: 2, maximo: 4 }, artigos: 3, instagram: 10 },
-    pautas: ["p1", "p2", "p3"].map((storyId) => ({ storyId, titulo: storyId, fonte: null, publicadoEm: null, eixo: null, pais: null, relevancia: 8, veiculos: 1, resumo: "", famoso: true })),
-    reels: [{ id: "r1", fonte: "instagram", autor: "x", titulo: "t", nota: 50, link: null }],
+    pautas: ["p1", "p2", "p3"].map((storyId) => ({ storyId, titulo: storyId, fonte: null, publicadoEm: null, eixo: null, pais: null, relevancia: 8, veiculos: 1, resumo: "corte nos preços", famoso: true })),
+    reels: [{ id: "r1", fonte: "instagram", autor: "x", titulo: "t preços", nota: 50, link: null }],
     jaUsadas: { newsletter: [], artigos: [], instagram: ["p3"] },
   };
   const bom = {

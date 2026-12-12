@@ -327,6 +327,8 @@ export function CorpoDoPlano({ previa, edicao }: { previa: PreviaDoPlano; edicao
                       )}
                     </p>
                     {i.porque ? <p className="mt-0.5 text-[13px] text-slate-600">{i.porque}</p> : null}
+                    {i.interessa ? <p className="mt-0.5 text-[13px] text-slate-600">Interessa ao brasileiro: {i.interessa}</p> : null}
+                    {i.ponte ? <p className="mt-0.5 text-[12px] text-slate-500">Ponte: {i.ponte}</p> : null}
                   </div>
                   {edicao.pode ? (
                     <button

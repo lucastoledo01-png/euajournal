@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { AnguloSchema, motivosDoAngulo, REGRA_DO_ANGULO } from "./angulo";
+import { AnguloSchema, motivosDoAngulo, PONTES, REGRA_DO_ANGULO, type Angulo, type Ponte } from "./angulo";
 import { blocoDaFundacao } from "@/lib/server/editorial/fundacao";
 import type { Project } from "@/lib/server/projects";
 import { cadenciaDoProjeto } from "@/lib/server/cadencia";
@@ -243,6 +243,50 @@ const SOBRENOME_FAMOSO =
  */
 const GRANDE_ASSUNTO =
   /\b(inteligencia artificial|artificial intelligence|chatgpt|robos?|robots?|robotaxis?|humanoides?|humanoids?|nvidia|openai|anthropic|claude|gemini|apple|iphone|google|microsoft|amazon|tesla|spacex|starlink|nasa|wall street|nasdaq|dow jones|s&p 500|dolar|dollar|bitcoin|criptomoedas?|cripto|crypto|ataques? hackers?|hackers?|ciberataques?|cyberattacks?|ransomware|vazamento de dados|data breach|marvel|vingadores|avengers|homem-aranha|spider-man|bilheteria|box office|gta|rockstar|take-two|netflix|disney)\b/;
+
+const PROVA_DA_PONTE: Record<Ponte, RegExp> = {
+  brasil:
+    /\b(brasil|brazil|brasileir\w*|brazilian\w*|reais|real brasileiro|r\$|dolar|dollar|cambio|embraer|petrobras|vale s\.?a|itau|nubank|jbs|ambev|weg|gol|azul|latam|marfrig|suzano|natura|btg|xp inc)\b/,
+  empresa_ou_produto: GRANDE_ASSUNTO,
+  carreira:
+    /\b(salari\w*|salary|salaries|wages?|empregos?|empregad\w*|jobs?|vagas? de emprego|demiss\w*|demit\w*|layoffs?|lays? off|contrata\w*|hiring|hires?|profiss\w*|carreira|careers?|trabalhador\w*|workers?|workforce|desemprego|unemployment|h-1b|visto de trabalho)\b/,
+  custo_de_vida:
+    /\b(precos?|prices?|aluguel|alugueis|rents?|inflacao|inflation|gasolina|gas prices?|custo de vida|cost of living|tarifas?|tariffs?|impostos?|tax|taxes|hipotecas?|mortgages?|seguros?|insurance|plano de saude|passagens?|airfares?|ingressos?|mensalidades?|tuition|aposentadoria|retirement)\b/,
+};
+
+export const REGRA_DA_PONTE =
+  "PORTA DA RELEVÂNCIA (12/12/2026, regra do dono, depois do Reel de Trump e Warsh: bem feito, e a pauta não interessa ao brasileiro): em cada briefing de `angulos` do plano, diga a `ponte` e a `prova`. " +
+  "`ponte`: brasil (o Brasil, o real, o dólar, empresa brasileira), empresa_ou_produto (big tech, marca ou assunto de massa que o brasileiro usa ou conhece), carreira (emprego, salário, demissão, contratação) ou custo_de_vida (preço, aluguel, imposto, tarifa). " +
+  "Fama NÃO é ponte: Trump falando do Fed não chega ao brasileiro só por ser Trump. Cadeia de consequência também não (\"o Fed mexe nos juros, que mexem no dólar, que mexe no seu bolso\"): a ligação tem de estar no próprio fato. " +
+  "`prova`: um trecho COPIADO do título ou do resumo da pauta (do título do vídeo, no Reel) que mostra a ponte. Se você não acha esse trecho, a pauta não tem ponte: troque por outra ou deixe de fora. Não force.";
+
+/**
+ * Pura: a porta da relevância (12/12/2026). Recusa a peça do plano cuja ponte
+ * não tem prova literal no texto da própria pauta. Só o plano e o complemento
+ * chamam: o link e o vídeo que o dono manda são decisão dele.
+ */
+export function motivosDaPonte(ids: string[], angulos: Record<string, Angulo> | undefined, textos: Map<string, string>): string[] {
+  const motivos: string[] = [];
+  for (const id of new Set(ids)) {
+    const a = angulos?.[id];
+    if (!a) continue; // a falta do briefing já é motivo em motivosDoAngulo
+    const troque = "troque a pauta ou retire-a do plano; NÃO reescreva o interessa para caber";
+    if (!a.ponte || !PONTES.includes(a.ponte)) {
+      motivos.push(`angulos.${id}.ponte: diga por onde o fato chega ao brasileiro (${PONTES.join(", ")}). Sem ponte, ${troque}`);
+      continue;
+    }
+    const prova = semAcento((a.prova ?? "").replace(/\s+/g, " ").trim()).replace(/^["'“”]+|["'“”.]+$/g, "");
+    const texto = semAcento((textos.get(id) ?? "").replace(/\s+/g, " "));
+    if (prova.length < 3 || !texto.includes(prova)) {
+      motivos.push(`angulos.${id}.prova: copie do título ou do resumo o trecho que mostra a ponte "${a.ponte}"; "${a.prova ?? ""}" não está no texto da pauta. Se o trecho não existe, ${troque}`);
+      continue;
+    }
+    if (!PROVA_DA_PONTE[a.ponte].test(prova) && !(a.ponte === "empresa_ou_produto" && /\bAI\b/.test(a.prova ?? ""))) {
+      motivos.push(`angulos.${id}.prova: "${a.prova}" não mostra a ponte "${a.ponte}". Fama e cadeia de consequência não contam: ${troque}`);
+    }
+  }
+  return motivos;
+}
 
 /** Pura: o fato é de um grande assunto de massa. Ver `GRANDE_ASSUNTO`. */
 export function grandeAssunto(titulo: string, resumo = ""): boolean {
@@ -569,6 +613,13 @@ export function conferirPlano(itens: ItensDoPlano, material: MaterialDoPlano): s
     ...material.reels.map((r) => [r.id, r.titulo ?? ""] as [string, string]),
   ]);
   motivos.push(...motivosDoAngulo([...itens.newsletter, ...itens.artigos, ...itens.posts, ...itens.reels], itens.angulos, titulos));
+  // O Reel prova pelo título do vídeo, e pela pauta a que ele está ligado (`pauta` é o storyId).
+  const textoDe = new Map(material.pautas.map((p) => [p.storyId, `${p.titulo} ${p.resumo}`] as [string, string]));
+  const textosDaPauta = new Map<string, string>([
+    ...textoDe,
+    ...material.reels.map((r) => [r.id, `${r.titulo ?? ""} ${r.pauta ? (textoDe.get(r.pauta) ?? "") : ""}`] as [string, string]),
+  ]);
+  motivos.push(...motivosDaPonte([...itens.newsletter, ...itens.artigos, ...itens.posts, ...itens.reels], itens.angulos, textosDaPauta));
 
   if (comFoto.size === 0 && itens.reels.length === 0) motivos.push("o plano está vazio");
   return motivos;
@@ -584,6 +635,7 @@ const SYSTEM = [
   REGRA_DA_PAUTA_FRIA,
   REGRA_DO_ASSUNTO_ANTIGO,
   REGRA_DO_ANGULO,
+  REGRA_DA_PONTE,
   blocoDaFundacao(),
   "Prefira NARRATIVAS: a história que está andando e rende capítulo (personagem conhecido, conflito, virada, número que surpreende, decisão com consequência), e não o comunicado frio ou a matéria de serviço. Pauta fria só completa o dia.",
   "NEWSLETTER E PORTAL NÃO DEPENDEM DO INSTAGRAM (10/12/2026): com o Instagram 80% vídeo, o dia tem poucos posts, então escolha sempre as pautas da newsletter em `newsletter` e as do portal em `artigos`, inclusive as que não viram post.",

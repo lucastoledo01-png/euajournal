@@ -30,6 +30,18 @@ import { z } from "zod";
  * charlie947/social-media-skills (licença MIT).
  */
 
+/**
+ * A ponte (12/12/2026, porta da relevância). O dono, sobre o Reel de Trump e
+ * Warsh: bem enquadrado, e a pauta não interessa ao brasileiro. O `interessa`
+ * só era conferido na forma, e "mexe com o dólar e o bolso do brasileiro" passa
+ * em qualquer pauta do Fed. A ponte é dos pilares da fundação, menos a fama e o
+ * calor, que medem alcance e não interesse; e a `prova` é um trecho literal do
+ * título ou do resumo da própria pauta. A ligação tem de estar no fato, não numa
+ * cadeia de consequências escrita pelo editor.
+ */
+export const PONTES = ["brasil", "empresa_ou_produto", "carreira", "custo_de_vida"] as const;
+export type Ponte = (typeof PONTES)[number];
+
 export const AnguloSchema = z.object({
   fato: z.string().describe("O que aconteceu, em uma frase, com quem e quanto."),
   interessa: z
@@ -38,6 +50,14 @@ export const AnguloSchema = z.object({
   pergunta: z
     .string()
     .describe("O contexto que falta para quem nunca ouviu falar do assunto, como pergunta para a apuração (\"que contrato é esse?\"), ou \"nenhuma\"."),
+  ponte: z
+    .enum(PONTES)
+    .optional()
+    .describe("No plano e no complemento: por onde o fato chega ao brasileiro. brasil (Brasil, real, dólar, empresa brasileira); empresa_ou_produto (big tech, marca ou assunto de massa que ele usa ou conhece); carreira (emprego, salário, demissão, contratação); custo_de_vida (preço, aluguel, imposto, tarifa). Fama não é ponte."),
+  prova: z
+    .string()
+    .optional()
+    .describe("No plano e no complemento: um trecho LITERAL do título ou do resumo da pauta (do vídeo, no Reel) que mostra a ponte. Copie, não resuma."),
 });
 
 export type Angulo = z.infer<typeof AnguloSchema>;

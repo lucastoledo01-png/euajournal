@@ -10,6 +10,7 @@ import type { Project } from "@/lib/server/projects";
 import { projectToday } from "@/lib/server/projects";
 import { sha256De, type ArtefatoCongelado } from "@/lib/server/social/artefato";
 import { abrirEscritaDoReel, materialDoCandidato } from "@/lib/server/mcp/reels/tarefa";
+import { abrirRevisaoDoReel } from "@/lib/server/mcp/reels/revisor";
 import type { TarefasStore } from "@/lib/server/mcp/tarefas-store";
 import { baixarVideo } from "./baixar";
 import type { CandidatoDeReel, CandidatosDeReel } from "./candidatos";
@@ -508,6 +509,24 @@ export async function giroDosReels(deps: DepsDoTrabalho): Promise<{ preparados: 
       const { postId, folhaUrl } = await renderizarCandidato(c, deps);
       await deps.candidatos.pronta(c.id, postId, { ...c.preparo!, folhaFinalUrl: folhaUrl });
       saida.renderizados += 1;
+      // O revisor olha o Reel montado (12/12/2026); em ensaio, nada é segurado, e a falha não derruba o giro.
+      const projeto = await deps.projeto(c.projectId).catch(() => null);
+      if (projeto && c.texto) {
+        await abrirRevisaoDoReel(
+          projeto,
+          projectToday(projeto),
+          {
+            candidatoId: c.id,
+            postId,
+            manchete: c.texto.manchete,
+            folhaFinalUrl: folhaUrl,
+            rosto: c.texto.rosto ?? null,
+            borrar: c.texto.borrar ?? [],
+            narrado: c.texto.narracao?.modo === "narrado",
+          },
+          deps.tarefas,
+        );
+      }
     } catch (e) {
       const motivo = `render: ${e instanceof Error ? e.message : String(e)}`;
       saida.falhas.push(motivo);

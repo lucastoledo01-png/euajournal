@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cadeiaDoVideoB, filtroDoApagar, filtroDoMoldeB, filtroDosTrechos, filtroDoVideo, lerCorte, lerTrechos, linhasDoTexto, TOPO_DA_LEGENDA } from "./montar-reel";
+import { caixasNoReel, cadeiaDoVideoB, filtroDoApagar, filtroDoMoldeB, filtroDosTrechos, filtroDoVideo, lerCorte, lerTrechos, linhasDoTexto, TOPO_DA_LEGENDA } from "./montar-reel";
 
 describe("o vídeo em pé (10/11/2026)", () => {
   it("a marca de terceiro é apagada no quadro antes do encaixe", () => {
@@ -71,5 +71,38 @@ describe("montar-reel", () => {
     expect(f.endsWith("[s2]null[s]")).toBe(true);
     // Sem legenda, o molde B de sempre.
     expect(filtroDoMoldeB({ corte: null, segundosDaManchete: 4 }).endsWith("[b][m]overlay=0:0:shortest=1[s0];[s0]null[s]")).toBe(true);
+  });
+});
+
+describe("o desfoque de texto de terceiro (12/12/2026)", () => {
+  it("cada caixa vira crop, gblur e overlay antes do corte, e a cadeia continua da última", () => {
+    const f = cadeiaDoVideoB({ x: 116, y: 0, largura: 436, altura: 778 }, "cheio", [], [
+      { x: 48, y: 602, largura: 444, altura: 164, intervalos: [[0, 6]] },
+      { x: 48, y: 758, largura: 512, altura: 124 },
+    ]);
+    expect(f).toContain("[0:v]split=3[c0][r0][r1]");
+    expect(f).toContain("[r0]crop=444:164:48:602,gblur=sigma=28[g0]");
+    expect(f).toContain("[c0][g0]overlay=48:602:enable='between(t,0,6)'[c1]");
+    expect(f).toContain("[c1][g1]overlay=48:758[c2]");
+    expect(f).toContain("[c2]crop=436:778:116:0,scale=1080:1920");
+  });
+
+  it("sem caixa, a cadeia é a de antes", () => {
+    expect(cadeiaDoVideoB(null, "cheio", [])).toBe(`[0:v]${filtroDoVideo(null, 1080, 1920)}[v]`);
+  });
+
+  it("o horário da caixa passa do vídeo original para o Reel, pelos trechos colados", () => {
+    const trechos = [
+      { inicio: 10, fim: 20 },
+      { inicio: 30, fim: 40 },
+    ];
+    const r = caixasNoReel([{ x: 0, y: 0, largura: 10, altura: 10, inicio: 15, fim: 35 }], trechos);
+    expect(r[0].intervalos).toEqual([
+      [5, 10],
+      [10, 15],
+    ]);
+    // Fora de todos os trechos, a caixa some; sem horário, vale o Reel inteiro.
+    expect(caixasNoReel([{ x: 0, y: 0, largura: 10, altura: 10, inicio: 21, fim: 29 }], trechos)).toEqual([]);
+    expect(caixasNoReel([{ x: 0, y: 0, largura: 10, altura: 10 }], trechos)[0].intervalos).toBeUndefined();
   });
 });

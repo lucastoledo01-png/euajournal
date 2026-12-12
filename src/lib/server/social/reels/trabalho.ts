@@ -79,6 +79,7 @@ export type DepsDoTrabalho = {
     legendas?: Array<{ inicio: number; fim: number; texto: string }>;
     enquadramento?: "cheio" | "quadrado";
     apagar?: Array<{ x: number; y: number; largura: number; altura: number }>;
+    borrar?: Array<{ x: number; y: number; largura: number; altura: number; inicio?: number; fim?: number }>;
     tetoDeBytes?: number;
     segundosDaManchete?: number;
   }) => Promise<string>;
@@ -246,7 +247,8 @@ export async function renderizarCandidato(c: CandidatoDeReel, deps: DepsDoTrabal
      * cabeça ou pé. A marca de terceiro é apagada no quadro.
      */
     const emPe = t.molde === "b" && t.enquadramento !== "quadrado" ? (deps.medirEmPe ?? medirVideoEmPe)(origem) : { emPe: false, apagar: [] };
-    const corte = emPe.emPe ? null : t.corte;
+    // Desde 12/12/2026, com o rosto marcado, o corte do vídeo em pé é o zoom em volta dele (`corteNoRosto`, na entrega).
+    const corte = emPe.emPe && !t.rosto ? null : t.corte;
     // As palavras pesadas saem disfarçadas no vídeo, como na legenda (29/10/2026).
     const linhas = t.linhas.map((l, i) => (i === t.destaque ? `*${disfarcarPalavrasPesadas(l)}*` : disfarcarPalavrasPesadas(l))).join("|");
 
@@ -289,6 +291,7 @@ export async function renderizarCandidato(c: CandidatoDeReel, deps: DepsDoTrabal
       legendas: legendasDoReel?.map((l) => ({ ...l, texto: disfarcarPalavrasPesadas(l.texto) })),
       enquadramento: t.enquadramento,
       ...(emPe.apagar.length ? { apagar: emPe.apagar } : {}),
+      ...(t.borrar?.length ? { borrar: t.borrar } : {}),
       tetoDeBytes: TETO_DO_REEL_EM_BYTES,
       ...(encaixe?.segundosDaManchete ? { segundosDaManchete: encaixe.segundosDaManchete } : {}),
     });
@@ -354,6 +357,8 @@ export async function renderizarCandidato(c: CandidatoDeReel, deps: DepsDoTrabal
         destaque: t.destaque,
         corte,
         ...(emPe.emPe ? { em_pe: true, apagado: emPe.apagar } : {}),
+        ...(t.rosto ? { rosto: t.rosto } : {}),
+        ...(t.borrar?.length ? { borrado: t.borrar } : {}),
         ...(enxuto.cortes ? { pausas_cortadas: enxuto.cortes } : {}),
         ...(voz && t.narracao
           ? {

@@ -457,3 +457,120 @@ export function medirCaixasParaApagar(arquivo: string): Corte[] {
   if (!g) return [];
   return caixasParaApagar(mascaraDeSobreposicao(g.quadros, g.gw, g.gh), g.original);
 }
+
+/*
+ * O rosto manda no corte do vídeo em pé (12/12/2026).
+ *
+ * Desde 10/11 o vídeo em pé entrava inteiro no molde B, porque o corte que
+ * fugia do logotipo tirava a cabeça. O preço apareceu no Reel do Trump de
+ * 11/12 (Reuters, 608x1080): a cabeça ficou colada no alto, e a legenda
+ * gravada em inglês e a manchete da Reuters disputavam com as nossas. O dono:
+ * "ele ficou lá em cima e não ficou no meio".
+ *
+ * Agora quem olhou a folha diz onde está a cabeça (`rosto`, a caixa do alto do
+ * cabelo ao queixo, em pixels do original), e o corte é um zoom curto em volta
+ * dela: o centro da cabeça vai para `ALVO_DO_ROSTO` da altura e para o meio da
+ * largura, com folga acima do cabelo. O zoom tem teto (`ZOOM_MINIMO_EM_PE`, a
+ * fração da altura que fica), para o vídeo não virar borrão; com o teto, a
+ * cabeça chega o mais perto do alvo que der. O logotipo continua apagado no
+ * quadro, e não fugindo dele.
+ */
+
+/** Onde fica o centro da cabeça, em fração da altura do Reel: medido no Reel do Musk que o dono aprovou (09/12/2026). */
+export const ALVO_DO_ROSTO = 0.38;
+/** O menor pedaço da altura do vídeo em pé que o corte pode manter (o zoom máximo, perto de 1,5 vez). */
+export const ZOOM_MINIMO_EM_PE = 0.68;
+/** A folga acima do cabelo, em fração da altura da cabeça. */
+export const FOLGA_ACIMA_DA_CABECA = 0.3;
+
+const par = (n: number) => Math.max(2, Math.floor(n / 2) * 2);
+
+/** Pura: a caixa do rosto cabe no vídeo e não é degenerada. */
+export function rostoValido(rosto: Corte, original: { largura: number; altura: number }): boolean {
+  return (
+    rosto.largura >= 8 &&
+    rosto.altura >= 8 &&
+    rosto.x >= 0 &&
+    rosto.y >= 0 &&
+    rosto.x + rosto.largura <= original.largura &&
+    rosto.y + rosto.altura <= original.altura
+  );
+}
+
+/**
+ * Pura: o corte na proporção `aspecto` que põe a cabeça no alvo, do menor zoom
+ * que chega lá (até 4% de erro) ao zoom máximo. A cabeça inteira fica dentro,
+ * com a folga acima do cabelo. `larguraMinima` é o piso do recorte esticado.
+ */
+export function corteNoRosto(
+  rosto: Corte,
+  original: { largura: number; altura: number },
+  aspecto = ASPECTO_DO_MOLDE.b,
+  larguraMinima = 360,
+): Corte {
+  const W = original.largura;
+  const H = original.altura;
+  const maxW = Math.min(W, H * aspecto);
+  const maxH = maxW / aspecto;
+  const minH = Math.min(maxH, Math.max(maxH * ZOOM_MINIMO_EM_PE, larguraMinima / aspecto));
+  const cx = rosto.x + rosto.largura / 2;
+  const cy = rosto.y + rosto.altura / 2;
+  const tetoDoTopo = rosto.y - FOLGA_ACIMA_DA_CABECA * rosto.altura;
+
+  let melhor: { c: Corte; erro: number } | null = null;
+  for (let h = maxH; h >= minH - 0.5; h -= 2) {
+    const w = h * aspecto;
+    if (w < rosto.largura) continue;
+    let x = Math.min(W - w, Math.max(0, cx - w / 2));
+    let y = Math.min(H - h, Math.max(0, cy - ALVO_DO_ROSTO * h));
+    // Folga acima do cabelo: o topo do corte nunca passa dela (sobe o corte, se preciso).
+    y = Math.max(0, Math.min(y, tetoDoTopo));
+    // A cabeça inteira dentro, embaixo também.
+    if (rosto.y + rosto.altura > y + h) continue;
+    x = Math.round(x);
+    y = Math.round(y);
+    const erro = Math.abs((cy - y) / h - ALVO_DO_ROSTO) + Math.abs((cx - x) / w - 0.5);
+    const c = { x: Math.max(0, Math.floor(x / 2) * 2), y: Math.max(0, Math.floor(y / 2) * 2), largura: par(w), altura: par(h) };
+    if (c.x + c.largura > W) c.x = Math.max(0, W - c.largura);
+    if (c.y + c.altura > H) c.y = Math.max(0, H - c.altura);
+    if (!melhor || erro < melhor.erro - 1e-9) melhor = { c, erro };
+    if (erro <= 0.04) break;
+  }
+  return melhor?.c ?? { x: 0, y: 0, largura: par(maxW), altura: par(maxH) };
+}
+
+/** Pura: duas caixas se tocam. */
+export function caixasSeTocam(a: Corte, b: Corte): boolean {
+  return a.x < b.x + b.largura && b.x < a.x + a.largura && a.y < b.y + b.altura && b.y < a.y + a.altura;
+}
+
+/**
+ * Pura: as caixas a borrar, prontas para o render (12/12/2026). Texto e marca
+ * de terceiro que mudam durante o vídeo (legenda gravada em outra língua,
+ * faixa de manchete, data) a máscara não vê, porque não ficam parados; quem
+ * olhou a folha marca. Cada caixa ganha uma folga de 2% do lado menor do
+ * vídeo (a marcação na folha é aproximada) e é presa ao quadro.
+ */
+export function caixasParaBorrar<T extends Corte & { inicio?: number; fim?: number }>(
+  borrar: T[],
+  original: { largura: number; altura: number },
+): Array<Corte & { inicio?: number; fim?: number }> {
+  const folga = Math.round(Math.min(original.largura, original.altura) * 0.02);
+  const arred = (n: number) => Math.round(n * 100) / 100;
+  return borrar
+    .map((c) => {
+      const x = Math.max(0, c.x - folga);
+      const y = Math.max(0, c.y - folga);
+      const x1 = Math.min(original.largura, c.x + c.largura + folga);
+      const y1 = Math.min(original.altura, c.y + c.altura + folga);
+      return {
+        x: Math.floor(x / 2) * 2,
+        y: Math.floor(y / 2) * 2,
+        largura: Math.floor((x1 - x) / 2) * 2,
+        altura: Math.floor((y1 - y) / 2) * 2,
+        ...(c.inicio !== undefined ? { inicio: arred(c.inicio) } : {}),
+        ...(c.fim !== undefined ? { fim: arred(c.fim) } : {}),
+      };
+    })
+    .filter((c) => c.largura >= 8 && c.altura >= 8);
+}

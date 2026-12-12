@@ -108,10 +108,37 @@ manchete em caixas brancas. Nada de desenho avulso.
 - Legenda em português, quando o vídeo é fala em outra língua, vai em faixa
   preta logo ABAIXO da manchete (topo em y 1395), ainda acima dessa faixa.
 - Legenda gravada no vídeo original (outra língua, outra marca) sai pelo
-  `--corte`, como o logotipo de quem publicou.
+  `--corte`, como o logotipo de quem publicou. Quando o corte não alcança
+  (vídeo em pé, faixa de manchete no meio do quadro), ela sai desfocada: ver
+  "O rosto no meio e o texto de terceiro desfocado".
 - O Reel de FOTO continua no próprio formato (`social/reel-de-foto.ts`,
   `docs/formato-reel-padrao.md`).
 - O bucket de vídeo aceita até 10 MB: Reel longo sai em 720x1280.
+
+## O rosto no meio e o texto de terceiro desfocado (12/12/2026)
+
+Pedido do dono, no Reel do Trump de 11/12 (Reuters, 608x1080, em pé): "ele
+ficou lá em cima e não ficou no meio", e a legenda gravada em inglês e a
+manchete da Reuters disputavam com as nossas.
+
+**O vídeo em pé tem corte de novo, e ele sai do rosto.** Desde 10/11 ele
+entrava inteiro, porque o corte que fugia do logotipo tirava a cabeça. Agora o
+Claude marca `rosto` na tarefa `escrever_reel` (a caixa da cabeça, do alto do
+cabelo ao queixo, em pixels do original), e `corteNoRosto` (`corte.ts`) faz um
+zoom curto em volta dela: centro da cabeça no meio da largura e a 38% da altura
+(medido no Reel do Musk aprovado), folga de 30% da cabeça acima do cabelo, e no
+máximo 1,5 vez de zoom (`ZOOM_MINIMO_EM_PE`), o mais perto do alvo que der.
+Sem rosto (`null`, ninguém fala para a câmera), o vídeo entra inteiro como
+antes. O logotipo parado continua apagado pelo `delogo`.
+
+**Texto de terceiro que muda é desfocado, e quem marca é quem olha a folha.**
+A máscara só vê o que fica parado; legenda gravada, manchete e data mudam ou
+somem. O Claude manda `borrar`: caixas em pixels do original, com `inicio` e
+`fim` no relógio dos trechos quando o texto só aparece num pedaço. O render
+desfoca cada uma (`gblur`) antes do corte e passa o horário para o relógio do
+Reel (`caixasNoReel`). A guarda recusa caixa que encosta no rosto ou que cobre
+mais de um terço do vídeo. O que foi feito fica em `content_json.reel.rosto` e
+`content_json.reel.borrado`.
 
 ## Canais de notícia do YouTube, com a fala legendada (09/11/2026)
 

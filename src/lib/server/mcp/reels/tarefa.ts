@@ -11,7 +11,14 @@ import { maximoDeReparos } from "@/lib/server/social/gerador";
 import { canalDoCandidato } from "@/lib/server/social/reels/canais";
 import type { CandidatoDeReel, CandidatosDeReel, PreparoDoReel, TextoDoReel } from "@/lib/server/social/reels/candidatos";
 import type { Segmento } from "@/lib/server/social/reels/transcricao";
-import { ajustarAosCortesDeCena, videoEmPe } from "@/lib/server/social/reels/corte";
+import {
+  ajustarAosCortesDeCena,
+  caixasParaBorrar,
+  caixasSeTocam,
+  corteNoRosto,
+  rostoValido,
+  videoEmPe,
+} from "@/lib/server/social/reels/corte";
 import type { Tarefa, TarefasStore } from "../tarefas-store";
 
 /**
@@ -76,6 +83,23 @@ export const TextoDoReelSchema = z.object({
     .nullable()
     .optional()
     .describe('Só quando a VOZ DO EUA.JOURNAL estiver disponível. "gancho": 1 ou 2 frases que abrem o Reel antes da fala. "narrado": o vídeo sem ninguém falando, contado pela voz do começo ao fim. Sem narração: null.'),
+  rosto: CorteSchema.nullable()
+    .optional()
+    .describe(
+      "A caixa da cabeça de quem fala, do alto do cabelo ao queixo, em pixels do vídeo ORIGINAL, na cena que domina os trechos. Obrigatória no vídeo em pé (a plataforma corta em volta dela); null só quando ninguém fala para a câmera.",
+    ),
+  borrar: z
+    .array(
+      CorteSchema.extend({
+        inicio: z.number().min(0).optional(),
+        fim: z.number().positive().optional(),
+      }),
+    )
+    .max(6)
+    .optional()
+    .describe(
+      "Texto e marca de terceiro que aparecem no vídeo e devem sair desfocados: legenda gravada em outra língua, faixa de manchete, data, nome do programa. Em pixels do vídeo ORIGINAL; inicio e fim em segundos do vídeo original (o relógio dos trechos), sem eles a caixa vale o vídeo inteiro. Nunca sobre o rosto.",
+    ),
   enquadramento: z
     .enum(["cheio", "quadrado"])
     .optional()
@@ -202,8 +226,9 @@ function userDoReel(m: MaterialDoReel): string {
     `VÍDEO ORIGINAL: ${m.original.largura}x${m.original.altura}, ${Math.round(m.original.segundos)} s.`,
     `CORTE PROPOSTO (tira logotipo e legenda gravada de quem publicou): molde A ${JSON.stringify(m.corteProposto.a)}, molde B ${JSON.stringify(m.corteProposto.b)}.`,
     videoEmPe(m.original)
-      ? "VÍDEO EM PÉ: no molde B ele entra inteiro, sem corte nenhum, e a plataforma apaga o logotipo de terceiro no próprio quadro. Não mande corte para o molde B: ele seria ignorado."
+      ? "VÍDEO EM PÉ: no molde B não mande corte. Mande rosto (a caixa da cabeça de quem fala, na cena que domina os trechos): a plataforma corta em volta dela, com um zoom curto, para o rosto ficar no meio da largura e um pouco acima do meio da altura, com folga acima do cabelo. O logotipo parado no canto ela apaga sozinha."
       : "",
+    "BORRAR, regra do dono (12/12/2026): texto de terceiro que muda durante o vídeo (legenda gravada em inglês, faixa de manchete do veículo, data, nome do programa) disputa com a nossa manchete e a nossa legenda. Olhe a folha de quadros e mande em borrar uma caixa para cada um que ficar dentro do corte, com inicio e fim quando ele só aparece num pedaço. Nunca sobre o rosto.",
     m.corteProposto.q ? `CORTE QUADRADO PROPOSTO (enquadramento "quadrado"): ${JSON.stringify(m.corteProposto.q)}.` : "",
     m.folhaUrl ? `A folha de quadros com o corte desenhado em amarelo está em ver_reel(${m.candidatoId}).` : "",
     m.credito ? `CANAL: ${m.credito} (o crédito "Vídeo: ${m.credito}" entra sozinho na legenda do post).` : "",
@@ -413,8 +438,17 @@ export function conferirTextoDoReel(
   const deCanal = Boolean(material.idioma);
   const forcado =
     (deCanal || (vertical && !embrulhaHorizontal)) && lidoLimpo.molde === "a" ? { ...lidoLimpo, molde: "b" as const, corte: null } : lidoLimpo;
-  // Em pé, o molde B entra inteiro (10/11/2026): o corte que o Claude mandar tiraria a cabeça para fugir do logotipo.
-  const t = videoEmPe(material.original) && forcado.molde === "b" && forcado.enquadramento !== "quadrado" ? { ...forcado, corte: null } : forcado;
+  /*
+   * Em pé, o molde B não aceita o corte do Claude (10/11/2026: o corte que fugia
+   * do logotipo tirava a cabeça). Desde 12/12/2026 o corte sai do rosto que o
+   * Claude marca (`corteNoRosto`), e sem rosto o vídeo entra inteiro.
+   */
+  const o = material.original;
+  const emPeCheio = videoEmPe(o) && forcado.molde === "b" && forcado.enquadramento !== "quadrado";
+  const rosto = forcado.rosto ?? null;
+  const rostoOk = Boolean(rosto && rostoValido(rosto, o));
+  const t = emPeCheio ? { ...forcado, corte: null } : forcado;
+  const corteDoRosto = emPeCheio && rosto && rostoOk ? corteNoRosto(rosto, o, undefined, LARGURA_MINIMA_DO_CORTE_B) : null;
 
   const manchete = t.linhas.join(" ").replace(/\s+/g, " ").trim();
   const corpo = [t.legenda.gancho, ...t.legenda.paragrafos].map((p) => p.trim()).filter(Boolean).join("\n\n");
@@ -439,8 +473,18 @@ export function conferirTextoDoReel(
   motivos.push(...conferirTrechosELegendas(t, material, narracao?.modo === "narrado"));
   motivos.push(...conferirEtiqueta(t.categoria, material.credito));
 
+  if (rosto && !rostoOk) motivos.push(`[ROSTO] a caixa do rosto passa do vídeo (${o.largura}x${o.altura}) ou é pequena demais`);
+  if (emPeCheio && forcado.rosto === undefined && narracao?.modo !== "narrado") {
+    motivos.push("[ROSTO] vídeo em pé: mande rosto, a caixa da cabeça de quem fala em pixels do original (null só se ninguém fala para a câmera)");
+  }
+  const borrar = caixasParaBorrar(t.borrar ?? [], o);
+  borrar.forEach((c, i) => {
+    if (c.inicio !== undefined && c.fim !== undefined && c.fim <= c.inicio) motivos.push(`[BORRAR] a caixa ${i + 1} termina antes de começar`);
+    if (c.largura * c.altura > 0.35 * o.largura * o.altura) motivos.push(`[BORRAR] a caixa ${i + 1} cobre mais de um terço do vídeo: marque só o texto`);
+    if (rosto && rostoOk && caixasSeTocam(c, rosto)) motivos.push(`[BORRAR] a caixa ${i + 1} encosta no rosto: desfoque nunca passa pela cabeça de quem fala`);
+  });
+
   if (t.corte) {
-    const o = material.original;
     if (t.corte.x + t.corte.largura > o.largura || t.corte.y + t.corte.altura > o.altura) {
       motivos.push(`[CORTE] o corte passa do vídeo (${o.largura}x${o.altura})`);
     }
@@ -472,8 +516,10 @@ export function conferirTextoDoReel(
       legenda: corpo,
       corte:
         t !== forcado
-          ? null
+          ? corteDoRosto
           : (t.corte ?? (t.enquadramento === "quadrado" ? (material.corteProposto.q ?? null) : material.corteProposto[t.molde])),
+      ...(rosto && rostoOk ? { rosto } : {}),
+      ...(borrar.length ? { borrar } : {}),
       ...(t.trechos?.length ? { trechos: t.trechos.map((x) => ({ inicio: arred(x.inicio), fim: arred(x.fim) })) } : {}),
       ...(t.legendas?.length
         ? { legendas: t.legendas.map((l) => ({ inicio: arred(l.inicio), fim: arred(l.fim), texto: l.texto.trim() })) }

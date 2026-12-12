@@ -4,7 +4,8 @@
  *   npx tsx src/scripts/montar-reel.ts --video <arquivo.mp4> --formato a|b \
  *     --linhas "LINHA 1|*LINHA EM DESTAQUE*|LINHA 3" [--rotulo TRAGÉDIA] [--categoria MUNDO] \
  *     [--corte x:y:largura:altura] [--saida <arquivo.mp4>] \
- *     [--trechos "12.5-30,41-55"] [--legendas legendas.json] [--quadrado]
+ *     [--trechos "12.5-30,41-55"] [--legendas legendas.json] [--quadrado] \
+ *     [--borrar "x:y:largura:altura[@inicio-fim];..."]
  *
  * `--legendas` é um JSON `[{ "inicio": 0, "fim": 2.1, "texto": "..." }]`, em
  * segundos do Reel montado (depois dos trechos colados), e só vale no molde B.
@@ -59,11 +60,22 @@ type Pedido = {
    * pixels do vídeo original, antes do corte (10/11/2026, o vídeo em pé).
    */
   apagar?: Array<{ x: number; y: number; largura: number; altura: number }>;
+  /**
+   * Molde B: as caixas desfocadas no quadro (`gblur`), em pixels do vídeo
+   * original, antes do corte (12/12/2026): legenda gravada em outra língua,
+   * faixa de manchete e data de quem publicou, que mudam durante o vídeo e o
+   * `delogo` não alcança. `inicio` e `fim` são do vídeo ORIGINAL, o mesmo
+   * relógio dos trechos; sem eles, a caixa vale o vídeo inteiro.
+   */
+  borrar?: CaixaDeBorrar[];
   /** Teto do MP4 em bytes: acima dele, o Reel sai de novo em 720x1280, mais comprimido. */
   tetoDeBytes?: number;
 };
 
 export type Trecho = { inicio: number; fim: number };
+export type CaixaDeBorrar = { x: number; y: number; largura: number; altura: number; inicio?: number; fim?: number };
+/** A caixa já no relógio do Reel montado: os intervalos em que ela vale (sem nenhum, o Reel inteiro). */
+type CaixaNoReel = { x: number; y: number; largura: number; altura: number; intervalos?: Array<[number, number]> };
 export type Legenda = { inicio: number; fim: number; texto: string };
 
 /** Onde o vídeo entra no molde A, em pixels do 1080x1920 (medido no template de 28/10/2026). */
@@ -289,16 +301,68 @@ export function filtroDoApagar(apagar: Pedido["apagar"]): string {
   return (apagar ?? []).map((c) => `delogo=x=${c.x}:y=${c.y}:w=${c.largura}:h=${c.altura},`).join("");
 }
 
+/**
+ * Pura: o desfoque de cada caixa, de `[0:v]` (com o `delogo` antes) até a
+ * etiqueta que a cadeia do molde continua. Sem caixa, nada muda.
+ */
+export function cadeiaDoBorrar(limpo: string, borrar: CaixaNoReel[] | undefined): { antes: string; entrada: string; limpo: string } {
+  const caixas = borrar ?? [];
+  if (!caixas.length) return { antes: "", entrada: "[0:v]", limpo };
+  const n = (x: number) => Number(x.toFixed(3));
+  const partes = [`[0:v]${limpo}split=${caixas.length + 1}[c0]${caixas.map((_, i) => `[r${i}]`).join("")}`];
+  caixas.forEach((c, i) => {
+    const quando = c.intervalos?.length
+      ? `:enable='${c.intervalos.map(([a, b]) => `between(t,${n(a)},${n(b)})`).join("+")}'`
+      : "";
+    partes.push(`[r${i}]crop=${c.largura}:${c.altura}:${c.x}:${c.y},gblur=sigma=28[g${i}]`);
+    partes.push(`[c${i}][g${i}]overlay=${c.x}:${c.y}${quando}[c${i + 1}]`);
+  });
+  return { antes: `${partes.join(";")};`, entrada: `[c${caixas.length}]`, limpo: "" };
+}
+
+/**
+ * Pura: a caixa do relógio do vídeo original para o do Reel montado, pelos
+ * trechos colados. Caixa sem horário vale o Reel inteiro; caixa cujo horário
+ * não cai em trecho nenhum some.
+ */
+export function caixasNoReel(borrar: CaixaDeBorrar[] | undefined, trechos: Trecho[] | undefined): CaixaNoReel[] {
+  const saida: CaixaNoReel[] = [];
+  for (const c of borrar ?? []) {
+    const caixa = { x: c.x, y: c.y, largura: c.largura, altura: c.altura };
+    if (c.inicio === undefined && c.fim === undefined) {
+      saida.push(caixa);
+      continue;
+    }
+    const a = c.inicio ?? 0;
+    const b = c.fim ?? Infinity;
+    if (!trechos?.length) {
+      saida.push({ ...caixa, intervalos: [[a, Number.isFinite(b) ? b : 1e6]] });
+      continue;
+    }
+    const intervalos: Array<[number, number]> = [];
+    let base = 0;
+    for (const t of trechos) {
+      const ini = Math.max(a, t.inicio);
+      const fim = Math.min(b, t.fim);
+      if (fim > ini) intervalos.push([base + ini - t.inicio, base + fim - t.inicio]);
+      base += t.fim - t.inicio;
+    }
+    if (intervalos.length) saida.push({ ...caixa, intervalos });
+  }
+  return saida;
+}
+
 export function cadeiaDoVideoB(
   corte: Pedido["corte"],
   enquadramento: Pedido["enquadramento"] = "cheio",
   apagar?: Pedido["apagar"],
+  borrar?: CaixaNoReel[],
 ): string {
-  const limpo = filtroDoApagar(apagar);
-  if (enquadramento !== "quadrado") return `[0:v]${limpo}${filtroDoVideo(corte, 1080, 1920)}[v]`;
+  const { antes, entrada, limpo } = cadeiaDoBorrar(filtroDoApagar(apagar), borrar);
+  if (enquadramento !== "quadrado") return `${antes}${entrada}${limpo}${filtroDoVideo(corte, 1080, 1920)}[v]`;
   const recorte = corte ? `crop=${corte.largura}:${corte.altura}:${corte.x}:${corte.y},` : "";
   return (
-    `[0:v]${limpo}${recorte}split=2[f0][q0];` +
+    `${antes}${entrada}${limpo}${recorte}split=2[f0][q0];` +
     `[f0]scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,gblur=sigma=40,eq=brightness=-0.08,setsar=1[f];` +
     `[q0]scale=1080:1080:force_original_aspect_ratio=increase,crop=1080:1080,setsar=1[q];` +
     `[f][q]overlay=0:300[v]`
@@ -315,13 +379,14 @@ export function filtroDoMoldeB(opcoes: {
   corte: Pedido["corte"];
   enquadramento?: Pedido["enquadramento"];
   apagar?: Pedido["apagar"];
+  borrar?: CaixaNoReel[];
   segundosDaManchete: number;
   legendas?: Legenda[];
 }): string {
   const s = opcoes.segundosDaManchete;
   const n = (x: number) => Number(x.toFixed(3));
   const partes = [
-    cadeiaDoVideoB(opcoes.corte, opcoes.enquadramento, opcoes.apagar),
+    cadeiaDoVideoB(opcoes.corte, opcoes.enquadramento, opcoes.apagar, opcoes.borrar),
     `[v][1:v]overlay=0:0:shortest=1[b]`,
     `[2:v]format=rgba,fade=t=out:st=${s - 0.5}:d=0.5:alpha=1[m]`,
     `[b][m]overlay=0:0:shortest=1[s0]`,
@@ -376,6 +441,8 @@ function caberNoTeto(arquivo: string, teto: number, pasta: string): void {
 export async function montarReel(p: Pedido): Promise<string> {
   const pasta = mkdtempSync(path.join(os.tmpdir(), "reel-"));
   try {
+    // As caixas do desfoque passam para o relógio do Reel antes de os trechos serem colados.
+    const borrar = caixasNoReel(p.borrar, p.trechos);
     if (p.trechos?.length) p = { ...p, video: juntarTrechos(p.video, p.trechos, path.join(pasta, "trechos.mp4")) };
     const camada = path.join(pasta, "camada.png");
     const codificacao = ["-c:v", "libx264", "-preset", "medium", "-crf", "19", "-pix_fmt", "yuv420p", "-r", "30", "-c:a", "aac", "-b:a", "160k", "-movflags", "+faststart", "-shortest"];
@@ -400,7 +467,7 @@ export async function montarReel(p: Pedido): Promise<string> {
         "-i", p.video, "-loop", "1", "-i", semManchete, "-loop", "1", "-i", camada,
         ...imagens.flatMap((img) => ["-loop", "1", "-i", img]),
         "-filter_complex",
-        filtroDoMoldeB({ corte: p.corte, enquadramento: p.enquadramento, apagar: p.apagar, segundosDaManchete: s, legendas }),
+        filtroDoMoldeB({ corte: p.corte, enquadramento: p.enquadramento, apagar: p.apagar, borrar, segundosDaManchete: s, legendas }),
         "-map", "[s]", "-map", "0:a?", ...codificacao, p.saida,
       ]);
     }
@@ -430,6 +497,15 @@ async function main() {
     trechos: lerTrechos(argumento("--trechos")),
     legendas: argumento("--legendas") ? (JSON.parse(readFileSync(argumento("--legendas")!, "utf8")) as Legenda[]) : undefined,
     enquadramento: process.argv.includes("--quadrado") ? "quadrado" : "cheio",
+    // --borrar "x:y:largura:altura;x:y:largura:altura": caixas desfocadas, em pixels do original.
+    borrar: (argumento("--borrar") ?? "")
+      .split(";")
+      .filter(Boolean)
+      .map((c) => {
+        const [caixa, tempo] = c.split("@");
+        const [inicio, fim] = (tempo ?? "").split("-").map(Number);
+        return { ...lerCorte(caixa)!, ...(tempo ? { inicio, fim } : {}) };
+      }),
   });
   const info = execFileSync("ffprobe", ["-v", "error", "-show_entries", "format=duration,size", "-of", "csv=p=0", feito]).toString().trim();
   console.log(`pronto: ${feito} (${info})`);

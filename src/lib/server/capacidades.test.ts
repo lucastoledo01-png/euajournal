@@ -137,6 +137,7 @@ describe("o cardápio de capacidades", () => {
       "quente_da_tarde",
       "reels",
       "leitor_frio",
+      "revisor_de_video",
     ]);
   });
 });

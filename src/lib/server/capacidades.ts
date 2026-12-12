@@ -139,6 +139,13 @@ export const CAPACIDADES = [
    * `enforce` devolve ao texto o que o leitor não entendeu. Ausente vale `off`.
    */
   "leitor_frio",
+  /**
+   * O revisor do Reel pronto (12/12/2026, a mesa de vídeo): o Claude olha a
+   * folha do vídeo montado e diz se o rosto ficou inteiro e no meio e se
+   * sobrou texto ou marca de terceiro. `dry_run` grava o veredito em
+   * `platform_events` (`revisor_de_video`), sem segurar nada. Ausente vale `off`.
+   */
+  "revisor_de_video",
 ] as const;
 
 export type Capacidade = (typeof CAPACIDADES)[number];

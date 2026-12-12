@@ -23,6 +23,7 @@ import { entregarPlano, TIPO_DO_PLANO } from "./plano";
 import { planosSupabase } from "./plano-store";
 import { abrirLeituraDoReel, entregarLeituraFria } from "./leitura";
 import { TIPO_DA_LEITURA_FRIA } from "../leitor-frio";
+import { entregarRevisaoDoReel, TIPO_DA_REVISAO_DO_REEL } from "../reels/revisor";
 import { entregarTriagem, TIPO_DA_TRIAGEM } from "./triagem";
 import { entregarRevisao, TIPO_DA_REVISAO, type CanalDaRevisao, type DepsDaEntregaDaRevisao, type MaterialDaRevisao } from "./revisao-da-arte";
 import type { Aprovacao } from "@/lib/server/aprovacao/contrato";
@@ -269,6 +270,8 @@ export async function entregarDoDia(
     if (doReel.desfecho === "pronto") await abrirLeituraDoReel(projeto, tarefa.editionDate, doReel.candidatoId, client, tarefas);
   } else if (tarefa.tipo === TIPO_DA_LEITURA_FRIA) {
     desfecho = await entregarLeituraFria(projeto, tarefa, resultado, quem, client, tarefas);
+  } else if (tarefa.tipo === TIPO_DA_REVISAO_DO_REEL) {
+    desfecho = await entregarRevisaoDoReel(projeto, tarefa, resultado, quem, client, tarefas);
   } else {
     return null;
   }

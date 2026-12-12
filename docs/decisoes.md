@@ -3745,3 +3745,15 @@ apagada ou desfocada no quadro, nunca evitada pelo corte. **Não volte a aceitar
 corte livre no vídeo em pé**: é o incidente da cabeça cortada outra vez. Detalhe
 em "O rosto no meio e o texto de terceiro desfocado", em `docs/reels.md`.
 
+
+## O revisor do Reel pronto, em ensaio (12/12/2026)
+
+A mesa de vídeo ganhou quem olha o que SAIU, e não o que foi pedido. Depois de
+o worker montar o Reel, abre a tarefa `revisar_reel`: o Claude chama `ver_reel`,
+olha a folha de seis quadros do vídeo final e diz se o rosto ficou inteiro e no
+meio, se sobrou texto ou marca de outro veículo e se a nossa manchete e a nossa
+legenda se leem limpas (`mcp/reels/revisor.ts`). A capacidade é
+`revisor_de_video`; em `dry_run` o veredito vai para `platform_events`
+(`revisor_de_video`) e nada é segurado, como o leitor frio. O `enforce`
+(devolver a escrita com o que o revisor viu) só entra depois de o ensaio mostrar
+que o "não" acerta.

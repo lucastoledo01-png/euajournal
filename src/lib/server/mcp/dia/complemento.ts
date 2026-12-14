@@ -56,6 +56,8 @@ export type MaterialDoComplemento = {
   pedido?: string;
   /** Quantos carrosséis o dia aceita (20% da cadência, 10/12/2026). Ausente em tarefa antiga: não confere. */
   tetoDeCarrosseis?: number;
+  /** Carrosséis do dia que ainda contam: sem os cancelados (14/12/2026). Ausente, vale `noDia.length`. */
+  carrosseisNoDia?: number;
 };
 
 function normalizarTitulo(t: string): string {
@@ -101,9 +103,10 @@ export function conferirComplemento(c: Complemento, m: MaterialDoComplemento): s
   motivos.push(...motivosDaPonte([...c.posts, ...c.reels], c.angulos, textosDaPauta));
   // O complemento sozinho pôs 6 carrosséis em 10/12/2026: o teto do dia vale aqui também.
   // Só quando o complemento traz carrossel: vazio ou só Reel sempre passa, mesmo com o dia acima do teto.
-  if (m.tetoDeCarrosseis !== undefined && c.posts.length > 0 && m.noDia.length + c.posts.length > m.tetoDeCarrosseis) {
+  const vivos = m.carrosseisNoDia ?? m.noDia.length;
+  if (m.tetoDeCarrosseis !== undefined && c.posts.length > 0 && vivos + c.posts.length > m.tetoDeCarrosseis) {
     motivos.push(
-      `posts: o dia já tem ${m.noDia.length} carrossel(éis) e aceita ${m.tetoDeCarrosseis} (20% das peças); complete com Reel de vídeo em reels, ou devolva vazio`,
+      `posts: o dia já tem ${vivos} carrossel(éis) e aceita ${m.tetoDeCarrosseis} (20% das peças); complete com Reel de vídeo em reels, ou devolva vazio`,
     );
   }
   return motivos;

@@ -3843,3 +3843,13 @@ Isto é a parte 1 de seis (fontes por território, sinal do que o brasileiro
 busca, pontes novas na régua de relevância, equilíbrio entre territórios e o
 explicativo pendurado na notícia vêm depois). O dono pediu também, por ora,
 nenhuma trava de direito autoral nos Reels: ele tira na mão o que precisar.
+
+## A triagem alterna as fontes (14/12/2026)
+
+As fontes novas dos sete territórios (Tecnoblog, ESPN, Pipoca Moderna, CNBC,
+Retail Dive, NASA) foram coletadas no primeiro dia e nenhuma chegou à triagem:
+o teto de 160 era preenchido pela Bloomberg (até metade, por ser prioritária) e
+pelas dezenas de versões do assunto quente, e a notícia que só uma fonte dá
+ficava de fora. Agora, depois das prioritárias, a triagem pega a melhor
+notícia de cada fonte, depois a segunda de cada uma, e assim por diante
+(`alternarFontes`). O calor continua ordenando dentro de cada fonte.

@@ -106,7 +106,7 @@ export function preFiltrar(
  * para as demais fontes do dia também chegarem à triagem.
  */
 function alternarPrioritarias(ordenadas: Coletada[], prioritaria?: (dominio: string | null) => boolean | number): Coletada[] {
-  if (!prioritaria) return ordenadas;
+  if (!prioritaria) return alternarFontes(ordenadas);
   const grupos = new Map<string, Coletada[]>();
   const resto: Coletada[] = [];
   for (const c of ordenadas) {
@@ -130,7 +130,27 @@ function alternarPrioritarias(ordenadas: Coletada[], prioritaria?: (dominio: str
       porFonte.set(c.sourceDomain ?? "", n + 1);
     } else sobram.push(c);
   }
-  return [...cabem, ...resto, ...sobram];
+  return [...cabem, ...alternarFontes(resto), ...sobram];
+}
+
+/**
+ * As demais fontes também se alternam (14/12/2026). Em ordem pura de calor, a
+ * notícia que só uma fonte dá (o lançamento da Pipoca Moderna, o atleta da
+ * ESPN, o produto do Tecnoblog) ficava atrás de dezenas de versões do mesmo
+ * assunto quente e caía fora do teto: as fontes dos sete territórios eram
+ * coletadas e nunca chegavam à triagem. Agora entra a melhor de cada fonte,
+ * depois a segunda de cada uma, e assim por diante, cada fonte na ordem do calor.
+ */
+export function alternarFontes(ordenadas: Coletada[]): Coletada[] {
+  const filas = new Map<string, Coletada[]>();
+  for (const c of ordenadas) {
+    const k = c.sourceDomain ?? "";
+    filas.set(k, [...(filas.get(k) ?? []), c]);
+  }
+  const lista = [...filas.values()];
+  const saida: Coletada[] = [];
+  for (let i = 0; lista.some((f) => i < f.length); i++) for (const f of lista) if (i < f.length) saida.push(f[i]);
+  return saida;
 }
 
 export type MaterialDaTriagem = {

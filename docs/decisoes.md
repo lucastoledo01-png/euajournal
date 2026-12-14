@@ -3812,3 +3812,9 @@ quase invisível) passaram.
   nomeia e para o scroll melhor que a capa.
 - **A manchete da capa não mudou**: as seis variações com avaliador separado
   (08/12) já valem para o carrossel.
+## Vídeo em inglês sem legenda do YouTube passa pelo whisper (14/12/2026)
+
+O canal em inglês sem legenda no YouTube (nem automática) derrubava o Reel
+antes de o worker tentar o whisper, que está instalado desde 10/11. O Reel de
+Trump no G20 caiu assim no dia 14/12. Agora a falta da legenda só derruba o
+Reel quando o whisper também não acha fala em inglês ou português.

@@ -137,6 +137,7 @@ export async function prepararCandidato(c: CandidatoDeReel, deps: DepsDoTrabalho
      */
     let transcricao: Segmento[] | null = null;
     // O vídeo do YouTube que o coletor baixou (11/12/2026): a VPS não chama o yt-dlp nem para a legenda.
+    let semLegendaDoCanal: unknown = null;
     const doColetor = baixadoPeloColetor(c.metricas);
     const vtt = doSite && typeof c.metricas.legenda_vtt === "string" ? c.metricas.legenda_vtt : null;
     const vttTexto = (doSite || doColetor) && typeof c.metricas.legenda_vtt_texto === "string" ? c.metricas.legenda_vtt_texto : null;
@@ -156,7 +157,12 @@ export async function prepararCandidato(c: CandidatoDeReel, deps: DepsDoTrabalho
       try {
         transcricao = (deps.transcrever ?? transcreverDoYoutube)(c.permalink, canal.idioma, dir);
       } catch (e) {
-        if (canal.idioma === "en") throw e;
+        /*
+         * Sem legenda do YouTube o vídeo em inglês não morre mais aqui (14/12/2026):
+         * o Reel de Trump no G20 caiu por isso com o whisper instalado no worker.
+         * A fala sai do arquivo, abaixo; sem fala nenhuma, o erro volta lá.
+         */
+        if (canal.idioma === "en") semLegendaDoCanal = e;
       }
     }
     // O link que o dono mandou (10/11/2026) também é fala longa: guarda os mesmos 240 s do canal.
@@ -187,6 +193,7 @@ export async function prepararCandidato(c: CandidatoDeReel, deps: DepsDoTrabalho
         console.error("[REELS] transcrição do arquivo:", e instanceof Error ? e.message : e);
       }
     }
+    if (semLegendaDoCanal && !transcricao?.length) throw semLegendaDoCanal;
     const comFala = Boolean(transcricao?.length);
     /*
      * O vídeo deitado de canal (a transmissão de TV) tem o corte próprio: sempre

@@ -242,11 +242,13 @@ const SOBRENOME_FAMOSO =
  * em português) e "AI" só como palavra solta, em maiúscula no título.
  */
 const GRANDE_ASSUNTO =
-  /\b(inteligencia artificial|artificial intelligence|chatgpt|robos?|robots?|robotaxis?|humanoides?|humanoids?|nvidia|openai|anthropic|claude|gemini|apple|iphone|google|microsoft|amazon|tesla|spacex|starlink|nasa|wall street|nasdaq|dow jones|s&p 500|dolar|dollar|bitcoin|criptomoedas?|cripto|crypto|ataques? hackers?|hackers?|ciberataques?|cyberattacks?|ransomware|vazamento de dados|data breach|marvel|vingadores|avengers|homem-aranha|spider-man|bilheteria|box office|gta|rockstar|take-two|netflix|disney)\b/;
+  /\b(inteligencia artificial|artificial intelligence|chatgpt|robos?|robots?|robotaxis?|humanoides?|humanoids?|nvidia|openai|anthropic|meta platforms|facebook|instagram|whatsapp|youtube|tiktok|claude|gemini|apple|iphone|google|microsoft|amazon|tesla|spacex|starlink|nasa|wall street|nasdaq|dow jones|s&p 500|dolar|dollar|bitcoin|criptomoedas?|cripto|crypto|ataques? hackers?|hackers?|ciberataques?|cyberattacks?|ransomware|vazamento de dados|data breach|marvel|vingadores|avengers|homem-aranha|spider-man|bilheteria|box office|gta|rockstar|take-two|netflix|disney)\b/;
 
 const PROVA_DA_PONTE: Record<Ponte, RegExp> = {
   brasil:
-    /\b(brasil|brazil|brasileir\w*|brazilian\w*|reais|real brasileiro|r\$|dolar|dollar|cambio|embraer|petrobras|vale s\.?a|itau|nubank|jbs|ambev|weg|gol|azul|latam|marfrig|suzano|natura|btg|xp inc)\b/,
+    // "r$" fica fora do \b final: entre "$" e o espaço não há fronteira de palavra,
+    // e "R$ 57,4 bilhões" nunca casava (14/12/2026).
+    /\b(brasil|brazil|brasileir\w*|brazilian\w*|reais|real brasileiro|dolar|dollar|cambio|embraer|petrobras|vale s\.?a|itau|nubank|jbs|ambev|weg|gol|azul|latam|marfrig|suzano|natura|btg|xp inc)\b|\br\$/,
   empresa_ou_produto: GRANDE_ASSUNTO,
   carreira:
     /\b(salari\w*|salary|salaries|wages?|empregos?|empregad\w*|jobs?|vagas? de emprego|demiss\w*|demit\w*|layoffs?|lays? off|contrata\w*|hiring|hires?|profiss\w*|carreira|careers?|trabalhador\w*|workers?|workforce|desemprego|unemployment|h-1b|visto de trabalho)\b/,

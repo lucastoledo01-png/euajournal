@@ -91,6 +91,8 @@ describe("o termômetro da pauta (10/12/2026)", () => {
     expect(grandeAssunto("New AI model beats doctors")).toBe(true);
     expect(grandeAssunto("Homem-Aranha bate recorde de bilheteria")).toBe(true);
     expect(grandeAssunto("Take-Two adia GTA 6 de novo")).toBe(true);
+    expect(grandeAssunto("Instagram, Facebook, WhatsApp Recovering From Global Outage")).toBe(true);
+    expect(grandeAssunto("Meta pode subir a meta de vendas")).toBe(false);
     expect(grandeAssunto("AOC vai disputar o Senado em 2028")).toBe(false);
     expect(grandeAssunto("Ai, que frio em Chicago")).toBe(false);
   });

@@ -60,3 +60,15 @@ describe("a porta da relevância", () => {
     expect(motivosDaPonte(["trump"], {}, textos)).toEqual([]);
   });
 });
+
+describe("a ponte de 14/12/2026", () => {
+  it("o real com cifrão prova a ponte Brasil", () => {
+    const textos = new Map([["az", "A AstraZeneca está perto de fechar um acordo de cerca de US$ 10 bilhões (R$ 57,4 bilhões) para comprar a Rhythm"]]);
+    expect(motivosDaPonte(["az"], { az: angulo({ ponte: "brasil", prova: "R$ 57,4 bilhões" }) }, textos)).toEqual([]);
+  });
+
+  it("os aplicativos da Meta provam a ponte de produto", () => {
+    const textos = new Map([["meta", "Instagram, Facebook, WhatsApp Recovering From Global Outage"]]);
+    expect(motivosDaPonte(["meta"], { meta: angulo({ ponte: "empresa_ou_produto", prova: "Instagram, Facebook, WhatsApp" }) }, textos)).toEqual([]);
+  });
+});

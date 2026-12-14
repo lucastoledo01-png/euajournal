@@ -187,6 +187,34 @@ async function carrosseisVivos(client: SupabaseClient, projectId: string, data: 
   return noDia.filter((id) => !cancelados.has(id)).length;
 }
 
+/**
+ * As peças vivas do Instagram no dia, com o assunto (14/12/2026): os atores da
+ * candidata de cada post, e no Reel as palavras do título. Ver `redundancia.ts`.
+ * Falha na leitura devolve vazio: o complemento confere só o que escolheu.
+ */
+async function assuntosDoDia(client: SupabaseClient, projectId: string, data: string): Promise<Array<{ id: string; chaves: string[] }>> {
+  const { chavesDosAtores } = await import("./redundancia");
+  const { data: posts, error } = await client
+    .from("social_posts")
+    .select("id, story_id, status, error_message, content_json")
+    .eq("project_id", projectId)
+    .eq("edition_date", data);
+  if (error) return [];
+  const vivos = ((posts ?? []) as Array<{ id: string; story_id: string; status: string; error_message: string | null; content_json: Record<string, unknown> | null }>).filter(
+    (l) => l.status !== "cancelled" && !(l.status === "draft" && /^CANCELADO/.test(l.error_message ?? "")),
+  );
+  const ids = vivos.map((l) => l.story_id).filter((s) => s && !s.startsWith("reel:"));
+  const { data: cands } = ids.length
+    ? await client.from("news_candidates").select("story_id, actors").eq("project_id", projectId).in("story_id", ids)
+    : { data: [] };
+  const atores = new Map(((cands ?? []) as Array<{ story_id: string; actors: string[] | null }>).map((c) => [c.story_id, c.actors ?? []]));
+  return vivos.map((l) => {
+    const manchete = String(((l.content_json ?? {}) as { copy?: { headline?: string } }).copy?.headline ?? "");
+    const deAtores = chavesDosAtores(atores.get(l.story_id) ?? []);
+    return { id: l.story_id || l.id, chaves: deAtores.length ? deAtores : chavesDosAtores(manchete.split(/[,:]/).slice(0, 1)) };
+  });
+}
+
 async function coletadas(client: SupabaseClient, projectIdDaFonte: string, desdeIso: string): Promise<Coletada[]> {
   const linhas: Coletada[] = [];
   for (let de = 0; de < 3000; de += 1000) {
@@ -401,6 +429,7 @@ export function depsDoDiretor(client: SupabaseClient): DepsDoDiretor {
         jaUsadasNoInstagram: jaUsadas,
         tetoDeCarrosseis: tetoDeCarrosseisDoDia(volumesDoProjeto(projeto).instagram),
         carrosseisNoDia: await carrosseisVivos(client, projeto.id, plano.data, noDia),
+        assuntosDoDia: await assuntosDoDia(client, projeto.id, plano.data),
         noPerfil: await manchetesDoPerfil(client, projeto.id, new Date(agora - DIAS_DO_PERFIL_NO_PLANO * 86_400_000).toISOString().slice(0, 10)),
         ...(pedido ? { pedido } : {}),
       };

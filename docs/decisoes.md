@@ -3853,3 +3853,7 @@ pelas dezenas de versões do assunto quente, e a notícia que só uma fonte dá
 ficava de fora. Agora, depois das prioritárias, a triagem pega a melhor
 notícia de cada fonte, depois a segunda de cada uma, e assim por diante
 (`alternarFontes`). O calor continua ordenando dentro de cada fonte.
+
+A busca de vídeos ganhou a mesma alternância no mesmo dia (`alternarCanais`):
+os canais novos (ESPN, NBA, Variety, NBC New York, WKMG) acharam vídeos na
+primeira rodada e nenhum entrou entre os 50, que eram todos de notícia dura.

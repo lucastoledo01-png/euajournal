@@ -66,8 +66,28 @@ function horario(v: unknown, padrao: string): string {
 export function escolherComPrioridade<T extends { metricas?: Record<string, unknown> | null }>(ordenados: T[], maximo: number): T[] {
   const reserva = Math.ceil(maximo / 2);
   const prioritarios = ordenados.filter((v) => canalDoCandidato(v.metricas)?.prioritario).slice(0, reserva);
-  const resto = ordenados.filter((v) => !prioritarios.includes(v)).slice(0, Math.max(0, maximo - prioritarios.length));
+  // Os demais canais se alternam (14/12/2026): o melhor vídeo de cada canal antes
+  // do segundo de qualquer um. Em ordem pura de nota, os canais dos sete
+  // territórios (ESPN, NBA, Variety, NBC New York) achavam vídeo e nunca entravam.
+  const resto = alternarCanais(ordenados.filter((v) => !prioritarios.includes(v))).slice(0, Math.max(0, maximo - prioritarios.length));
   return [...prioritarios, ...resto];
+}
+
+function chaveDoCanal(v: { metricas?: Record<string, unknown> | null; autor?: unknown }): string {
+  const c = canalDoCandidato(v.metricas);
+  return c?.id ?? c?.nome ?? (typeof v.autor === "string" ? v.autor : "");
+}
+
+export function alternarCanais<T extends { metricas?: Record<string, unknown> | null }>(ordenados: T[]): T[] {
+  const filas = new Map<string, T[]>();
+  for (const v of ordenados) {
+    const k = chaveDoCanal(v as T & { autor?: unknown });
+    filas.set(k, [...(filas.get(k) ?? []), v]);
+  }
+  const lista = [...filas.values()];
+  const saida: T[] = [];
+  for (let i = 0; lista.some((f) => i < f.length); i++) for (const f of lista) if (i < f.length) saida.push(f[i]);
+  return saida;
 }
 
 /** `settings.reels` do projeto; campo ausente ou torto vale o padrão daquele campo. */

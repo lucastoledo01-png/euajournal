@@ -164,6 +164,29 @@ async function historicoDoAssunto(client: SupabaseClient, projectIdDaFonte: stri
   return saida;
 }
 
+/**
+ * Os posts do plano que ainda contam para o teto de carrosséis (14/12/2026):
+ * o post cancelado (status `cancelled`, ou rascunho com o motivo CANCELADO)
+ * não ocupa a vaga. Antes, refazer o dia depois de cancelar a manhã travava o
+ * complemento no teto. Falha na leitura conta todos, como era.
+ */
+async function carrosseisVivos(client: SupabaseClient, projectId: string, data: string, noDia: string[]): Promise<number> {
+  if (!noDia.length) return 0;
+  const { data: linhas, error } = await client
+    .from("social_posts")
+    .select("story_id, status, error_message")
+    .eq("project_id", projectId)
+    .eq("edition_date", data)
+    .in("story_id", noDia);
+  if (error) return noDia.length;
+  const cancelados = new Set(
+    ((linhas ?? []) as Array<{ story_id: string; status: string; error_message: string | null }>)
+      .filter((l) => l.status === "cancelled" || (l.status === "draft" && /^CANCELADO/.test(l.error_message ?? "")))
+      .map((l) => l.story_id),
+  );
+  return noDia.filter((id) => !cancelados.has(id)).length;
+}
+
 async function coletadas(client: SupabaseClient, projectIdDaFonte: string, desdeIso: string): Promise<Coletada[]> {
   const linhas: Coletada[] = [];
   for (let de = 0; de < 3000; de += 1000) {
@@ -377,6 +400,7 @@ export function depsDoDiretor(client: SupabaseClient): DepsDoDiretor {
         noDia,
         jaUsadasNoInstagram: jaUsadas,
         tetoDeCarrosseis: tetoDeCarrosseisDoDia(volumesDoProjeto(projeto).instagram),
+        carrosseisNoDia: await carrosseisVivos(client, projeto.id, plano.data, noDia),
         noPerfil: await manchetesDoPerfil(client, projeto.id, new Date(agora - DIAS_DO_PERFIL_NO_PLANO * 86_400_000).toISOString().slice(0, 10)),
         ...(pedido ? { pedido } : {}),
       };

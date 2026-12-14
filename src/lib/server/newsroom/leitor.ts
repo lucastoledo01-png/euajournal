@@ -321,7 +321,9 @@ const MARCAS_DE_PAIS = [
 
 export function paisNaoIdentificavel(titulo: string): boolean {
   const limpo = ` ${semAcento(titulo).replace(/[^a-z0-9]+/g, " ")} `;
-  return !MARCAS_DE_PAIS.some((m) => limpo.includes(` ${semAcento(m).replace(/[^a-z0-9]+/g, " ")} `));
+  // `.trim()` porque "us$" vira "us " e, com o espaço de cada lado, "us  "
+  // nunca casava: a moeda não situava título nenhum (14/12/2026).
+  return !MARCAS_DE_PAIS.some((m) => limpo.includes(` ${semAcento(m).replace(/[^a-z0-9]+/g, " ").trim()} `));
 }
 
 export type AchadoSemIndice = { motivo: MotivoDeTexto; descricao: string };

@@ -83,4 +83,16 @@ describe("o título diz de que país ele fala", () => {
   it("não aceita marca que está no meio de outra palavra", () => {
     expect(paisNaoIdentificavel("A regra federal muda o cálculo do benefício")).toBe(true);
   });
+
+  /**
+   * 14/12/2026: "US$" estava na lista desde 08/12 e nunca casava. O "$" virava
+   * espaço, a marca ficava "us " e, cercada de espaços, procurava "us  ".
+   */
+  it("a moeda situa: US$ conta como marca dos EUA", () => {
+    expect(
+      paisNaoIdentificavel(
+        "Pelo menos nove corretoras recomendam comprar ações da Anthropic, dona do Claude, com alvo de até US$ 175",
+      ),
+    ).toBe(false);
+  });
 });

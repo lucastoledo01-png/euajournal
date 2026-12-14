@@ -510,17 +510,13 @@ export type DecisaoEditorial = {
  * Sobre o Brasil, o negativo entra: é o outro lado da mesma comparação.
  */
 export function decidirPauta(c: Classificacao, config: ConfigEditorial): DecisaoEditorial {
-  // Primeira regra porque é a única que não depende de país nem de nota:
-  // imigração saiu da linha em 05/10/2026, e uma pauta de visto com
-  // relevância 9 continua fora. Vale o booleano OU o eixo, porque o modelo
-  // às vezes marca um e esquece o outro.
-  if (c.imigracao || c.eixo === "imigracao") {
-    return {
-      aprovada: false,
-      motivo: MOTIVOS.REJEITADO_IMIGRACAO,
-      explicacao: `imigração fora da linha editorial: ${c.justificativa || "sem justificativa"}`,
-    };
-  }
+  /*
+   * Imigração saiu da linha em 05/10/2026 e VOLTOU em 14/12/2026, por decisão
+   * do dono: a notícia de imigração entra com a régua de qualquer notícia, e o
+   * guia de visto vale 0 pela regra do prompt. O teto de uma peça por dia mora
+   * no plano do motor Claude (`motivosDeImigracao`). O motivo
+   * REJECT_IMMIGRATION_OFF_LINE fica no catálogo para as linhas antigas.
+   */
 
   if (c.pais === "EUA" && c.leitura === "desfavoravel") {
     return {

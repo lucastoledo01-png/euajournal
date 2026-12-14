@@ -107,26 +107,17 @@ describe("decidirPauta", () => {
     expect(d.motivo).toBe(MOTIVOS.APROVADO_OPORTUNIDADE_EUA);
   });
 
-  // Imigração saiu da pauta em 05/10/2026: nem nota alta nem leitura boa salvam.
-  it("recusa imigração mesmo com relevância 10 e leitura de oportunidade", () => {
-    const d = decidirPauta(classificacao({ imigracao: true, eixo: "imigracao", relevancia: 10 }), config);
+  // Imigração saiu da pauta em 05/10/2026 e voltou como notícia em 14/12/2026:
+  // a decisão é a de qualquer pauta, e o guia de visto cai pela nota (regra do prompt).
+  it("aprova a notícia de imigração dos EUA com nota alta", () => {
+    const d = decidirPauta(classificacao({ imigracao: true, eixo: "imigracao", relevancia: 8 }), config);
+    expect(d.aprovada).toBe(true);
+  });
+
+  it("recusa a de imigração com nota baixa, como qualquer pauta", () => {
+    const d = decidirPauta(classificacao({ imigracao: true, eixo: "imigracao", relevancia: 0 }), config);
     expect(d.aprovada).toBe(false);
-    expect(d.motivo).toBe(MOTIVOS.REJEITADO_IMIGRACAO);
-  });
-
-  it("recusa quando só o booleano marca imigração", () => {
-    const d = decidirPauta(classificacao({ imigracao: true, eixo: "politica" }), config);
-    expect(d.motivo).toBe(MOTIVOS.REJEITADO_IMIGRACAO);
-  });
-
-  it("recusa quando só o eixo marca imigração", () => {
-    const d = decidirPauta(classificacao({ imigracao: false, eixo: "imigracao" }), config);
-    expect(d.motivo).toBe(MOTIVOS.REJEITADO_IMIGRACAO);
-  });
-
-  it("recusa imigração também do lado do Brasil", () => {
-    const d = decidirPauta(classificacao({ pais: "Brasil", imigracao: true, eixo: "brasil" }), config);
-    expect(d.motivo).toBe(MOTIVOS.REJEITADO_IMIGRACAO);
+    expect(d.motivo).not.toBe(MOTIVOS.REJEITADO_IMIGRACAO);
   });
 });
 

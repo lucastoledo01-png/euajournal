@@ -80,7 +80,7 @@ eixo: a editoria da pauta.
 - "tecnologia": produto, empresa de tecnologia, inteligência artificial, plataforma, o que muda no que a pessoa usa.
 - "cultura": comportamento, sociedade, cidade, educação, esporte, o que a vida americana tem de diferente.
 - "seguranca": crime, violência, policiamento, segurança pública, dado de criminalidade, nos EUA ou no Brasil.
-- "imigracao": visto, green card, status, processo migratório, deportação, fronteira, cidadania. Rotule assim sempre que o assunto for esse: a pauta fica FORA da linha e é recusada.
+- "imigracao": visto, green card, status, processo migratório, deportação, fronteira, cidadania. Rotule assim sempre que o assunto for esse. Desde 14/12/2026 a NOTÍCIA de imigração entra (regra nova, prazo, fila, decisão de tribunal, programa que muda, número oficial), com a relevância de qualquer notícia; guia de "como tirar o visto", orientação de processo e anúncio de escritório valem 0.
 - "brasil": fato brasileiro com efeito prático sobre patrimônio, empresa, carreira ou segurança, que pesa na comparação com os EUA.
 - "outro": o que não couber acima.
 `.trim();
@@ -168,9 +168,11 @@ GEOPOLÍTICA DO MUNDO: guerra, eleição, protesto e chefe de governo de outro p
 
 CITAÇÃO DE FAMOSO, formato próprio. citacao_de_famoso: true quando a notícia é, no essencial, a FALA de uma pessoa famosa (CEO de empresa grande, bilionário, chefe de governo ou de Estado, presidente de banco central) sobre economia, trabalho, tecnologia, mercado ou os EUA, e a matéria traz a fala entre aspas. quem_fala: o nome dessa pessoa como aparece na matéria. Famosa quer dizer conhecida do leitor brasileiro comum (Musk, Bezos, Sam Altman, Jensen Huang, Powell): executivo que só o setor conhece não é citação de famoso, mesmo à frente de empresa grande, e a notícia dele vale pelo fato da empresa. A citação assim NÃO perde nota por ser fala: vale a relevância do assunto (o CEO da Nvidia dizendo que data centers vão criar 1 milhão de empregos nos EUA vale 6 a 7). Ataque, ofensa e reação a adversário em campanha nos EUA não são citação de famoso. Fora do formato, citacao_de_famoso false e quem_fala vazio.
 
-ESPORTE: só entra como negócio, audiência ou recorde (o jogo mais assistido, o preço do anúncio do Super Bowl, a venda de um time, o contrato recorde, a NFL no Brasil como negócio). Resultado de partida, placar, classificação, escalação e lesão valem 0.
+ESPORTE COMO ESPETÁCULO (14/12/2026): entra o atleta brasileiro em evento nos EUA (UFC, NBA, NFL, tênis, Fórmula 1 em Miami ou Vegas), resultado incluído; o grande evento americano de massa (Super Bowl, finais da NBA, Copa, Olimpíada, luta grande em Vegas); e o esporte como negócio, audiência ou recorde. Placar de partida comum, sem brasileiro e sem ser grande evento, classificação, escalação e lesão valem 0.
 
-NOTÍCIA RUIM DOS EUA E IMIGRAÇÃO continuam FORA, qualquer que seja o alcance: execução, ICE, batida, tiroteio e crise nos EUA são leitura "desfavoravel"; visto, deportação, fronteira e status migratório são "imigracao".
+CULTURA POP, CIDADES, CONSUMO E CIÊNCIA (14/12/2026): entram com a mesma régua de interesse do leitor. Lançamento de filme, série, música ou game com negócio ou fenômeno por trás; celebridade americana conhecida no Brasil; a vida e o custo em Nova York, Miami, Orlando e Vegas; marcas, tendências e o que o americano compra; NASA, SpaceX e descoberta científica americana. Fofoca sem fato e celebridade que o brasileiro não conhece valem 0 a 2.
+
+NOTÍCIA RUIM DOS EUA continua FORA, qualquer que seja o alcance: execução, ICE, batida, tiroteio e crise nos EUA são leitura "desfavoravel". Notícia de imigração (regra, prazo, decisão, programa) entra, rotulada "imigracao".
 `.trim();
 
 /** O bloco do recorte para o modo do projeto, o mesmo nos dois prompts. */

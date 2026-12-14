@@ -100,7 +100,7 @@ describe("a triagem", () => {
       },
       [
         { ...base, id: "a" } as unknown as Classificacao,
-        { ...base, id: "b", imigracao: true, eixo: "imigracao" } as unknown as Classificacao,
+        { ...base, id: "b", imigracao: true, eixo: "imigracao", relevancia: 0 } as unknown as Classificacao,
       ],
       { settings: {} },
       {},

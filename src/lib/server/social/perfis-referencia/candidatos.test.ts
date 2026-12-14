@@ -160,8 +160,8 @@ function deps(over: Partial<DependenciasDosPerfis> = {}, perfis = [perfil("brazi
         env: { OPENAI_API_KEY: "chave", OPENAI_MODEL_TRIAGE: "gpt-4o-mini" },
         fetcher: classificadorDevolve([
           classificacao({ id: "c-fed" }),
-          // O classificador rotula a pauta de visto, e `decidirPauta` recusa.
-          classificacao({ id: "c-visa", imigracao: true, eixo: "imigracao", atores: ["USCIS"] }),
+          // O classificador rotula o guia de visto e dá nota 0 (14/12/2026: a notícia de imigração entra, o guia não).
+          classificacao({ id: "c-visa", imigracao: true, eixo: "imigracao", atores: ["USCIS"], relevancia: 0 }),
         ]),
       }),
     agora: () => AGORA,
@@ -198,7 +198,7 @@ describe("perfis de referência, do sinal à pauta", () => {
 
     // NÃO: a pauta de visto que a busca trouxe é recusada pela linha editorial.
     expect(r.recusadasPelaGuarda).toBe(1);
-    expect(r.motivosDaGuarda).toEqual({ [MOTIVOS.REJEITADO_IMIGRACAO]: 1 });
+    expect(r.motivosDaGuarda).toEqual({ [MOTIVOS.REJEITADO_RELEVANCIA]: 1 });
 
     // A origem fica rastreável até o post que deu o sinal.
     const origem = Object.values(r.origem)[0];
@@ -226,13 +226,13 @@ describe("perfis de referência, do sinal à pauta", () => {
         candidata("c-visa", fontes[0], "https://www.cnbc.com/h1b-visa-lottery", "H-1B visa lottery changes"),
       ],
     });
-    const fetcher = classificadorDevolve([classificacao({ id: "c-visa", imigracao: true, eixo: "imigracao" })]);
+    const fetcher = classificadorDevolve([classificacao({ id: "c-visa", imigracao: true, eixo: "imigracao", relevancia: 0 })]);
     const guarda = await avaliarPautas(
       [{ primary: candidata("c-visa", { name: "x", category: "us_media" } as NewsSourceConfig, "https://www.cnbc.com/h1b", "H-1B"), secondary_sources: [], secondary_urls: [] }],
       { canal: "instagram", historico: [], config, env: { OPENAI_API_KEY: "chave" }, fetcher },
     );
     expect(guarda.approvedEditorialPool).toEqual([]);
-    expect(guarda.recusadas[0].motivo).toBe(MOTIVOS.REJEITADO_IMIGRACAO);
+    expect(guarda.recusadas[0].motivo).toBe(MOTIVOS.REJEITADO_RELEVANCIA);
 
     const r = await lerPerfisDeReferencia(ENFORCE, { ...d, avaliar: async () => guarda });
     expect(r.pautas).toEqual([]);

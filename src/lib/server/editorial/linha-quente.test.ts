@@ -80,8 +80,7 @@ describe("a política brasileira por projeto", () => {
     expect(decidirPauta({ ...flavio, relevancia: 2 }, eleicao).motivo).toBe(MOTIVOS.REJEITADO_RELEVANCIA);
   });
 
-  it("nem a eleição abre imigração nem notícia ruim dos EUA", () => {
-    expect(decidirPauta({ ...flavio, imigracao: true }, eleicao).motivo).toBe(MOTIVOS.REJEITADO_IMIGRACAO);
+  it("nenhum modo abre notícia ruim dos EUA", () => {
     const ruim = c({ pais: "EUA", leitura: "desfavoravel", politica_brasileira: true });
     expect(decidirPauta(ruim, eleicao).motivo).toBe(MOTIVOS.REJEITADO_EUA_NEGATIVO);
   });
@@ -119,8 +118,7 @@ describe("citação de famoso", () => {
     expect(decidirPauta({ ...huang, citacao_de_famoso: undefined }, soMercado).motivo).toBe(MOTIVOS.REJEITADO_DECLARACAO);
   });
 
-  it("citação sobre imigração ou que retrata mal os EUA continua fora", () => {
-    expect(decidirPauta({ ...huang, eixo: "imigracao" }, soMercado).motivo).toBe(MOTIVOS.REJEITADO_IMIGRACAO);
+  it("citação que retrata mal os EUA continua fora", () => {
     expect(decidirPauta({ ...huang, leitura: "desfavoravel" }, soMercado).motivo).toBe(MOTIVOS.REJEITADO_EUA_NEGATIVO);
   });
 
@@ -149,7 +147,7 @@ describe("os dois prompts leem o mesmo recorte", () => {
   it("o recorte comum diz o que entra e o que continua fora", () => {
     expect(REGRA_DO_RECORTE).toContain("GEOPOLÍTICA DO MUNDO");
     expect(REGRA_DO_RECORTE).toContain("citacao_de_famoso");
-    expect(REGRA_DO_RECORTE).toContain("placar");
+    expect(REGRA_DO_RECORTE).toContain("Placar de partida comum");
     expect(REGRA_DO_RECORTE).toContain("ICE");
   });
 

@@ -475,6 +475,19 @@ export function motivosDeAssuntoRepetido(titulos: Array<{ id: string; titulo: st
 }
 
 /**
+ * A imigração voltou como notícia em 14/12/2026, e não é foco: no máximo uma
+ * pauta de imigração (eixo `imigracao`) nos posts do dia.
+ */
+export const MAXIMO_DE_IMIGRACAO = 1;
+
+export function motivosDeImigracao(posts: string[], pautas: Array<{ storyId: string; eixo?: string | null }>): string[] {
+  const ids = posts.filter((id) => pautas.find((p) => p.storyId === id)?.eixo === "imigracao");
+  return ids.length > MAXIMO_DE_IMIGRACAO
+    ? [`posts: ${ids.length} pautas de imigração (${ids.join(", ")}); imigração entra como notícia, no máximo ${MAXIMO_DE_IMIGRACAO} por dia`]
+    : [];
+}
+
+/**
  * Pura: quantas peças o Instagram do dia leva (10/11/2026, "pelo menos 5"): o
  * teto da cadência, ou menos quando não há pauta nova nem vídeo para tanto.
  */
@@ -608,6 +621,7 @@ export function conferirPlano(itens: ItensDoPlano, material: MaterialDoPlano): s
   motivos.push(
     ...motivosDeAssuntoRepetido(itens.posts.map((id) => ({ id, titulo: material.pautas.find((p) => p.storyId === id)?.titulo ?? "" }))),
   );
+  motivos.push(...motivosDeImigracao(itens.posts, material.pautas));
 
   // O briefing de ângulo (11/12/2026): toda peça diz por que o brasileiro se interessa.
   const titulos = new Map<string, string>([
@@ -631,7 +645,7 @@ const SYSTEM = [
   "Você é o editor-chefe do eua.journal: notícias dos Estados Unidos para brasileiros que sonham em morar, trabalhar ou investir lá.",
   "Monte o plano de produção do dia a partir das pautas que a triagem aprovou e dos vídeos sugeridos para Reel.",
   "O PERFIL É UM JORNAL DOS EUA, e desde 09/12/2026 SEM POLÍTICA BRASILEIRA (regra do dono). Notícia só do Brasil, sem os Estados Unidos no fato, não entra. Político brasileiro, eleição, campanha, STF, TSE e Congresso também ficam fora, mesmo com os EUA na história (marca POLÍTICA BRASILEIRA): a relação Brasil e EUA entra pelo dinheiro e pelo acordo (tarifa, comércio, exportação, dólar, juros, investimento, empresa brasileira nos EUA), nunca pela disputa política. A marca SÓ BRASIL quer dizer que o título não cita os EUA: confira no resumo.",
-  "Critérios, nesta ordem: 1) BRASIL E EUA pelo bolso, o fato que liga o Brasil aos Estados Unidos sem política partidária (tarifa, exportação, dólar e mercado brasileiro reagindo aos EUA, empresa ou profissional brasileiro nos EUA), marcado BRASIL E EUA; 2) GENTE CONHECIDA do público brasileiro no centro (Trump, Musk, Bill Gates, Bezos, Zuckerberg, Jensen Huang, Sam Altman), marcado GENTE CONHECIDA, e GRANDE ASSUNTO de massa (IA e robôs, big techs, NASA, Wall Street, dólar, bitcoin, ataque hacker, Marvel, GTA), marcado GRANDE ASSUNTO; 3) o que está QUENTE (mais veículos contando o mesmo fato; as marcadas QUENTE têm 3 ou mais); 4) utilidade para quem quer trabalhar, investir ou morar nos EUA (profissão em alta, salário, custo de vida, tecnologia, carreira). Variedade de editorias, nada de imigração.",
+  "Critérios, nesta ordem: 1) BRASIL E EUA pelo bolso, o fato que liga o Brasil aos Estados Unidos sem política partidária (tarifa, exportação, dólar e mercado brasileiro reagindo aos EUA, empresa ou profissional brasileiro nos EUA), marcado BRASIL E EUA; 2) GENTE CONHECIDA do público brasileiro no centro (Trump, Musk, Bill Gates, Bezos, Zuckerberg, Jensen Huang, Sam Altman), marcado GENTE CONHECIDA, e GRANDE ASSUNTO de massa (IA e robôs, big techs, NASA, Wall Street, dólar, bitcoin, ataque hacker, Marvel, GTA), marcado GRANDE ASSUNTO; 3) o que está QUENTE (mais veículos contando o mesmo fato; as marcadas QUENTE têm 3 ou mais); 4) utilidade para quem quer trabalhar, investir ou morar nos EUA (profissão em alta, salário, custo de vida, tecnologia, carreira). Variedade de editorias. Imigração entra como NOTÍCIA (regra, prazo, decisão, programa), no máximo 1 por dia, nunca guia de visto.",
   "O QUE O PERFIL NÃO QUER (auditoria de 02/12/2026): notícia de empresa americana sem rosto e sem ligação com o Brasil (balanço de varejista, índice de bolsa batendo recorde, investimento de outro país nos EUA, bilheteria) e vídeo de curiosidade sem notícia (bicho, óvni, desfile) ficaram entre 100 e 300 views, contra mais de 2 mil do Brasil nos EUA. Só entram para completar o dia, nunca na frente de uma pauta marcada BRASIL E EUA ou GENTE CONHECIDA.",
   REGRA_DA_RELEVANCIA,
   REGRA_DA_PAUTA_FRIA,

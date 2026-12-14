@@ -63,15 +63,15 @@ describe("linha editorial compartilhada", () => {
     }
   });
 
-  // Imigração saiu da pauta em 05/10/2026, e o verificador tem que recusar
-  // pelo mesmo motivo que o classificador.
-  it("o verificador recusa imigração com todas as letras", () => {
-    expect(PROMPTS.verificador).toContain("false quando o assunto é imigração");
+  // Imigração saiu da pauta em 05/10/2026 e voltou como notícia em 14/12/2026:
+  // as duas leituras aceitam a notícia e recusam o guia de visto.
+  it("o verificador recusa o guia de visto e aceita a notícia de imigração", () => {
+    expect(PROMPTS.verificador).toContain("false quando é guia ou orientação de visto");
   });
 
-  it("as duas leituras recebem a régua que rotula imigração para recusar", () => {
-    expect(PROMPTS.verificador).toContain("a pauta fica FORA da linha e é recusada");
-    expect(PROMPTS.classificador).toContain("a pauta fica FORA da linha e é recusada");
+  it("as duas leituras recebem a régua que aceita a notícia de imigração", () => {
+    expect(PROMPTS.verificador).toContain("a NOTÍCIA de imigração entra");
+    expect(PROMPTS.classificador).toContain("a NOTÍCIA de imigração entra");
   });
 
   it("eua_desfavoravel é a mesma régua da leitura desfavorável, como a comparação assume", () => {

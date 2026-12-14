@@ -3818,3 +3818,28 @@ O canal em inglês sem legenda no YouTube (nem automática) derrubava o Reel
 antes de o worker tentar o whisper, que está instalado desde 10/11. O Reel de
 Trump no G20 caiu assim no dia 14/12. Agora a falta da legenda só derruba o
 Reel quando o whisper também não acha fala em inglês ou português.
+
+## A imigração volta como notícia, e o esporte e a cultura pop entram (14/12/2026)
+
+Decisão do dono, numa sessão de perguntas sobre expandir a pauta para sete
+territórios (tecnologia no dia a dia, dinheiro e carreira, cultura pop,
+esporte como espetáculo, cidades, consumo e ciência). Isto DESFAZ "Imigração
+sai da pauta" (05/10/2026) e a regra "esporte só como negócio" de 06/10.
+
+- **Imigração entra como NOTÍCIA**: regra nova, prazo, fila, decisão de
+  tribunal, programa que muda, número oficial. Guia de "como tirar o visto",
+  orientação de processo e anúncio de escritório valem nota 0. `decidirPauta`
+  não recusa mais pelo eixo; o teto de uma pauta de imigração por dia mora no
+  plano do motor Claude (`motivosDeImigracao`). O motivo
+  `REJECT_IMMIGRATION_OFF_LINE` fica no catálogo para as linhas antigas.
+- **Esporte como espetáculo**: o atleta brasileiro em evento nos EUA, resultado
+  incluído, e o grande evento americano de massa. Placar de partida comum sem
+  brasileiro continua 0.
+- **Cultura pop, cidades, consumo e ciência** entram com a régua de interesse
+  do leitor; fofoca sem fato e celebridade desconhecida no Brasil valem 0 a 2.
+- Notícia ruim dos EUA continua fora.
+
+Isto é a parte 1 de seis (fontes por território, sinal do que o brasileiro
+busca, pontes novas na régua de relevância, equilíbrio entre territórios e o
+explicativo pendurado na notícia vêm depois). O dono pediu também, por ora,
+nenhuma trava de direito autoral nos Reels: ele tira na mão o que precisar.

@@ -125,8 +125,14 @@ export function julgarLeitura(leitura: LeituraFria, peca: PecaVisivel, pergunta:
     naoEntendeu.push("o leitor não achou na peça quem é a pessoa ou a empresa do centro (cargo, empresa): apresente-a na primeira menção");
   }
   if (!trechoNaPeca(leitura.o_que.trecho, peca)) naoEntendeu.push("o leitor não achou na peça o que aconteceu, dito com clareza");
+  /*
+   * A pergunta de contexto sem resposta é AVISO, não reescrita (14/12/2026).
+   * No ensaio do primeiro dia o Goldman caiu por não dizer quantas vagas de
+   * júnior abre por ano: o redator só responde o que a fonte traz, então o
+   * reparo não teria saída. O painel vê o aviso e decide.
+   */
   if (pergunta && !trechoNaPeca(leitura.pergunta?.trecho ?? "", peca)) {
-    naoEntendeu.push(`a peça não responde à pergunta de contexto do editor-chefe: ${pergunta} Responda cedo, com o que o pacote sustenta; sem resposta no pacote, escreva o fato sem ela`);
+    avisos.push(`LEITOR_FRIO: a peça não responde à pergunta de contexto do editor-chefe (${pergunta})`);
   }
   if (!leitura.so_a_capa.sei_do_que_se_trata) {
     naoEntendeu.push(`lendo só a ${peca.formato === "reel" ? "manchete na tela" : "capa"}, o leitor não sabe do que se trata${leitura.so_a_capa.o_que_ficou_vago ? `: ficou vago "${leitura.so_a_capa.o_que_ficou_vago}"` : ""}`);

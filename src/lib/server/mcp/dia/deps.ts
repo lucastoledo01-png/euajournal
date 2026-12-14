@@ -20,7 +20,7 @@ import { gravarMateriaDoClaude, iniciarArtigo, type DepsDoArtigo } from "../arti
 import { avancarNewsletter, gravarNewsletterDoClaude, type DepsDaNewsletter } from "../newsletter/fluxo";
 import type { DepsDoDiretor } from "./diretor";
 import { errosRecentesDaEtapa } from "@/lib/server/aprovacao/memoria-de-reprovacao";
-import { abrirRevisao, decidirRevisao, revisoesDaPeca, type CanalDaRevisao, type MaterialDaRevisao } from "./revisao-da-arte";
+import { abrirRevisao, decidirRevisao, fatorDeAmpliacao, revisoesDaPeca, type AmpliacaoDaFoto, type CanalDaRevisao, type MaterialDaRevisao } from "./revisao-da-arte";
 import { abrirFoto, candidatasDaFoto } from "./fotos";
 import { termoDaPauta } from "@/lib/server/acervo-externo/consultas";
 import { coletorAindaBuscando, niveisDoWorker, textoDosNiveis, workerConfigurado } from "@/lib/server/acervo-externo/worker";
@@ -556,7 +556,28 @@ export function depsDoDiretor(client: SupabaseClient): DepsDoDiretor {
 const RECORTE_DO_PORTAL = { largura: 1280, altura: 720, posX: 0.5, posY: 0.25 };
 const RECORTE_DO_EMAIL = { largura: 600, altura: 360, posX: 0.5, posY: 0.25 };
 
-type PecaParaRevisar = Pick<MaterialDaRevisao, "manchete" | "versao" | "imagens">;
+type PecaParaRevisar = Pick<MaterialDaRevisao, "manchete" | "versao" | "imagens" | "ampliacoes">;
+
+/**
+ * Quanto a capa e cada foto de slide são esticadas na tela 1080x1440 (14/12/2026),
+ * pela medida lida no cabeçalho do JPEG. Arquivo sem medida legível fica de fora:
+ * não saber não é reprovar.
+ */
+async function ampliacoesDoPost(capa: string, slides: string[]): Promise<AmpliacaoDaFoto[]> {
+  const { medirImagemDoBanco } = await import("@/lib/server/visual/bancos-oficiais/rede");
+  const pedidos = [
+    { rotulo: "capa", url: capa },
+    ...slides.map((url, i) => ({ rotulo: `slide ${i + 2}`, url })),
+  ].filter((p) => /^https?:\/\//.test(p.url));
+  const medidas = await Promise.all(pedidos.map((p) => medirImagemDoBanco(p.url, { espaco: 0 }).catch(() => null)));
+  const saida: AmpliacaoDaFoto[] = [];
+  pedidos.forEach((p, i) => {
+    const m = medidas[i];
+    const fator = m ? fatorDeAmpliacao(m.largura, m.altura) : null;
+    if (fator !== null) saida.push({ rotulo: p.rotulo, fator });
+  });
+  return saida;
+}
 
 const ESTADOS_SEM_REVISAO = ["cancelada", "descartada", "reprovada"];
 
@@ -616,7 +637,10 @@ async function pecaParaRevisar(
     }
     // O último slide do carrossel é a arte fixa da newsletter: não há o que revisar nele.
     const revistas = (telas.length > 1 ? telas.slice(0, -1) : telas).slice(0, 5);
+    const fotosDosSlides = (((l.content_json?.carrossel as { fotos?: Array<{ imageUrl?: string } | null> } | undefined)?.fotos) ?? []).map((f) => f?.imageUrl ?? "");
+    const ampliacoes = await ampliacoesDoPost(original ?? "", fotosDosSlides);
     return {
+      ...(ampliacoes.length ? { ampliacoes } : {}),
       manchete: l.title ?? "",
       versao: telas.map((t) => t.sha256 ?? t.url).join(","),
       imagens: [

@@ -49,3 +49,43 @@ describe("o rosto do slide fica acima do texto (04/12/2026)", () => {
     expect(r.recusas[1]).toMatch(/falta o `foco`/);
   });
 });
+
+/*
+ * A troca da foto de UM slide chega ao carrossel (14/12/2026). Até aqui só a
+ * troca da capa era propagada: com a mesma capa, o slide ficava com a foto velha.
+ */
+describe("a escolha da foto entrega as fotos dos slides ao post", () => {
+  it("chama trocarFotosDosSlides com as fotos resolvidas, e não segura a entrega quando ela falha", async () => {
+    const { entregarFoto } = await import("./fotos");
+    const { tarefasEmMemoria } = await import("../tarefas-store");
+    const tarefas = tarefasEmMemoria();
+    const material = {
+      storyId: "s1",
+      titulo: "Bessent fala",
+      resumo: "",
+      categoria: "economia",
+      candidatas: [],
+      fotosDoCarrossel: 1,
+      assets: [
+        { imageUrl: "https://x/capa.jpg", attribution: "R", author: "A", license: "x" },
+        { imageUrl: "https://x/slide.jpg", attribution: "R2" },
+      ],
+    } as never;
+    const t = await tarefas.abrir({ projectId: "p1", editionDate: "2026-12-14", tipo: "escolher_foto", chave: "s1", instrucao: {}, material, esquema: {} });
+    const trocar = async (...args: unknown[]) => {
+      chamadas.push(args);
+      return "o post não está na fila";
+    };
+    const chamadas: unknown[][] = [];
+    const r = await entregarFoto(
+      t,
+      { escolha: 0, descricao: "Bessent", confianca: 90, foco: { x: 0.5, y: 0.3 }, motivo: "close", extras: [{ escolha: 1, foco: { x: 0.5, y: 0.3 } }] },
+      "teste",
+      { tarefas, gravarFoto: async () => {}, trocarFotosDosSlides: trocar },
+    );
+    expect(r.desfecho).toBe("foto");
+    expect(chamadas).toHaveLength(1);
+    expect(chamadas[0].slice(0, 3)).toEqual(["p1", "2026-12-14", "s1"]);
+    expect((chamadas[0][3] as Array<{ imageUrl: string }>).map((f) => f.imageUrl)).toEqual(["https://x/slide.jpg"]);
+  });
+});

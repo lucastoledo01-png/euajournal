@@ -387,6 +387,13 @@ export type DepsDaFoto = {
   fotosDoDia?: (projectId: string, data: string, storyId: string) => Promise<Set<string>>;
   tarefas: TarefasStore;
   gravarFoto: (projectId: string, resultado: ResultadoVisual) => Promise<void>;
+  /**
+   * As fotos dos slides do post já gravado, quando elas mudaram (14/12/2026).
+   * Até aqui só a troca da CAPA chegava ao post: o revisor reprovava a foto de
+   * um slide, a escolha era refeita com a mesma capa, e o carrossel seguia com
+   * a foto velha. Ausente, não troca. Erro volta como texto e não segura a entrega.
+   */
+  trocarFotosDosSlides?: (projectId: string, data: string, storyId: string, fotos: FotoDoSlide[]) => Promise<string | null>;
 };
 
 export async function entregarFoto(
@@ -413,5 +420,9 @@ export async function entregarFoto(
       ? { ...(resultado as Record<string, unknown>), extras_resolvidas: extras.fotos, extras_recusadas: extras.recusas }
       : resultado;
   await deps.tarefas.entregar(tarefa.id, entregue, quem);
+  if (deps.trocarFotosDosSlides && extras.fotos.length) {
+    const erro = await deps.trocarFotosDosSlides(tarefa.projectId, tarefa.editionDate, material.storyId, extras.fotos).catch((e: unknown) => (e instanceof Error ? e.message : String(e)));
+    if (erro) console.warn(`[MCP FOTO] ${material.storyId} slides: ${erro}`);
+  }
   return { ok: true, desfecho: "foto", storyId: material.storyId, comFoto: r.resultado.status === "SELECTED" };
 }

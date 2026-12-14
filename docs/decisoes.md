@@ -3786,3 +3786,29 @@ pauta do Fed.
   link): ali a decisão é dele. Os campos são opcionais no esquema para os
   briefings gravados antes desta data.
 - **O cartão do plano no painel** mostra o "interessa" e a ponte com a prova.
+
+## A mesa do carrossel: enquadrador, foto de slide e curador da capa (14/12/2026)
+
+O revisor de arte (08/12) já via a capa e os slides montados, mas a lista só
+conhecia rosto, e toda reprovação trocava a foto da CAPA. Medido em 7 dias: 89
+revisões, 78 aprovadas, e os óculos do Google (11/12, foto estourada, produto
+quase invisível) passaram.
+
+- **O enquadrador conhece produto e foto estourada.** Quando a manchete nomeia
+  produto, objeto ou marca, ele aparece inteiro e reconhecível na miniatura; a
+  foto pixelada ou fechada demais reprova; em cada slide, a foto mostra quem o
+  slide nomeia.
+- **A ampliação é medida no arquivo** (`fatorDeAmpliacao`): a escala do
+  `object-fit: cover` na tela 1080x1440, pela medida do cabeçalho do JPEG.
+  Acima de 2x a CAPA reprova mesmo com o revisor aprovando; nos slides o número
+  vai ao revisor, que decide. Arquivo sem medida legível fica de fora.
+- **Slide ruim não derruba a capa boa.** `trocar_foto_do_slide` reabre a
+  escolha da foto pedindo a MESMA capa e outra foto só para aquele slide. E a
+  foto nova de slide passou a chegar ao carrossel já gravado
+  (`trocarFotosDosSlides`): até aqui só a troca da capa era propagada, e o
+  slide ficava com a foto velha.
+- **O curador da capa é o revisor, não quem escolheu a foto.**
+  `usar_slide_na_capa` promove a foto de um slide que mostra quem a manchete
+  nomeia e para o scroll melhor que a capa.
+- **A manchete da capa não mudou**: as seis variações com avaliador separado
+  (08/12) já valem para o carrossel.

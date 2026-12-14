@@ -222,6 +222,7 @@ export async function entregarDoDia(
         const desfechos = await propagarFotoDaPauta(p, r.storyId, nova, depsDaPropagacao(client, p), undefined, { fotoJaGravada: true });
         for (const d of desfechos) if (!d.ok) console.warn(`[MCP FOTO] ${r.storyId} ${d.ramo}: ${d.motivo}`);
       },
+      trocarFotosDosSlides: async (projectId, data, storyId, fotos) => trocarFotosDosSlidesDoPost(client, projeto, projectId, data, storyId, fotos),
       fotosDoDia: async (projectId, data, storyId) => {
         const { identidadeDaImagem } = await import("@/lib/imagem-da-capa");
         /*
@@ -391,6 +392,57 @@ async function aprovacaoDaPeca(
     .limit(1);
   const id = ((linhas ?? [])[0] as { id?: string } | undefined)?.id;
   return id ? store.porId(id) : null;
+}
+
+/**
+ * As fotos novas dos slides chegam ao carrossel já gravado (14/12/2026): grava
+ * `content_json.carrossel.fotos`, remonta a linha do crédito com as fotos que
+ * vão ao ar e recongela as telas pela refação da arte, mantendo a aprovação
+ * (a troca foi pedida pelo revisor). Fotos iguais às gravadas: nada.
+ */
+async function trocarFotosDosSlidesDoPost(
+  client: SupabaseClient,
+  projeto: AcessoDoMcp["projeto"],
+  projectId: string,
+  data: string,
+  storyId: string,
+  fotos: Array<{ imageUrl: string; attribution: string; foco?: { x: number; y: number } }>,
+): Promise<string | null> {
+  const p = projetoDaFila(projeto, projeto.id);
+  if (!p) return null;
+  const fila = depsDaFila(client, p);
+  const a = await aprovacaoDaPeca(client, fila.store, projectId, data, storyId, "post");
+  if (!a || a.liberadoEm || ["cancelada", "descartada", "reprovada"].includes(a.estado)) return null;
+  const { data: linha } = await client.from("social_posts").select("caption, content_json").eq("id", a.pecaId).maybeSingle();
+  const l = (linha ?? {}) as { caption?: string | null; content_json?: Record<string, unknown> | null };
+  const cj = (l.content_json ?? {}) as Record<string, unknown>;
+  const forma = (cj.carrossel ?? null) as { fotos?: Array<{ imageUrl?: string } | null> } | null;
+  if (!forma || !Array.isArray(forma.fotos)) return null;
+  const { identidadeDaImagem } = await import("@/lib/imagem-da-capa");
+  const antes = forma.fotos.map((f) => identidadeDaImagem(f?.imageUrl ?? ""));
+  // O carrossel tem um número fixo de slides: só troca quem tem foto nova, na mesma posição.
+  const novas = forma.fotos.map((f, i) => (fotos[i] ? fotos[i] : f));
+  if (novas.every((f, i) => identidadeDaImagem(f?.imageUrl ?? "") === antes[i])) return null;
+  const { linhaDeCredito, legendaDoInstagram } = await import("@/lib/server/social/legenda-final");
+  const capa = (cj.visual ?? null) as { author?: string; license?: string; attribution?: string } | null;
+  const credito = linhaDeCredito([capa, ...novas.map((f) => (f ? { attribution: (f as { attribution?: string }).attribution ?? "" } : null))]);
+  const legenda = l.caption ? legendaDoInstagram(l.caption, { hashtags: "manter", credito }) : null;
+  const [{ criarGanchosDeProducao, mundoDeProducao }, { gravarMantendoAprovacao }] = await Promise.all([
+    import("@/lib/server/aprovacao/ganchos-de-producao"),
+    import("../propagar-foto"),
+  ]);
+  const ganchos = criarGanchosDeProducao(mundoDeProducao());
+  const r = await gravarMantendoAprovacao(p, a, fila, async () => {
+    const { error } = await client
+      .from("social_posts")
+      .update({ ...(legenda !== null ? { caption: legenda } : {}), content_json: { ...cj, carrossel: { ...forma, fotos: novas } } })
+      .eq("id", a.pecaId);
+    if (error) return `as fotos dos slides não foram gravadas: ${error.message}`;
+    const arte = await ganchos.post?.arte?.({ aprovacao: a, etapa: "arte", naoRepetir: "", motivo: "fotos dos slides trocadas pelo revisor de arte", culpada: "arte" });
+    if (!arte) return "o post não tem refação de arte";
+    return arte.ok ? null : arte.motivo;
+  });
+  return r.ok ? null : r.motivo;
 }
 
 /** O que a entrega do revisor de arte faz no banco (08/12/2026). */

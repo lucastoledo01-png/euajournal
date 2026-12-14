@@ -46,8 +46,19 @@ export const RevisaoDaArteSchema = z.object({
     .default([])
     .describe("Cada problema numa frase concreta: onde (capa, slide 2) e o quê. Vazio se aprovada."),
   acao: z
-    .enum(["ok", "mover_recorte", "trocar_foto"])
-    .describe("ok = aprovada; mover_recorte = a foto serve, o corte não (só no post); trocar_foto = a foto não serve neste canal."),
+    .enum(["ok", "mover_recorte", "trocar_foto", "trocar_foto_do_slide", "usar_slide_na_capa"])
+    .describe(
+      "ok = aprovada; mover_recorte = a foto serve, o corte não (só no post); trocar_foto = a foto da capa não serve neste canal; " +
+        "trocar_foto_do_slide = a capa serve e a foto de UM slide não (só no post, diga qual em `slide`); " +
+        "usar_slide_na_capa = a foto de um slide para o scroll melhor que a capa e mostra quem a manchete nomeia (só no post, diga qual em `slide`).",
+    ),
+  slide: z
+    .number()
+    .int()
+    .min(2)
+    .max(6)
+    .optional()
+    .describe("Com trocar_foto_do_slide ou usar_slide_na_capa: o número do slide (2 é o primeiro depois da capa)."),
   foco: z
     .object({ x: z.number().min(0).max(1), y: z.number().min(0).max(1) })
     .optional()
@@ -73,6 +84,27 @@ export type ImagemDaRevisao = {
   segundo?: number;
 };
 
+/**
+ * Quanto a foto é ampliada para encher a tela (14/12/2026). Os óculos do Google
+ * (11/12) saíram com a foto estourada: um recorte pequeno esticado até 1080 px.
+ * O modelo vê a peça pronta, mas não sabe o tamanho do arquivo; o código sabe.
+ */
+export type AmpliacaoDaFoto = { rotulo: string; fator: number };
+
+/** Acima disto a foto estoura no feed: a capa reprova mesmo que o revisor aprove. */
+export const AMPLIACAO_MAXIMA = 2;
+
+/**
+ * Pura: o fator de ampliação de uma foto de `largura` x `altura` posta em
+ * `object-fit: cover` numa tela de `telaLargura` x `telaAltura`. É a escala do
+ * cover: a maior das duas razões. 1 é a foto no tamanho natural; 2, cada pixel
+ * do arquivo vira quatro na tela.
+ */
+export function fatorDeAmpliacao(largura: number, altura: number, telaLargura = 1080, telaAltura = 1440): number | null {
+  if (!(largura > 0) || !(altura > 0)) return null;
+  return Math.round(Math.max(telaLargura / largura, telaAltura / altura) * 100) / 100;
+}
+
 export type MaterialDaRevisao = {
   storyId: string;
   canal: CanalDaRevisao;
@@ -83,6 +115,8 @@ export type MaterialDaRevisao = {
   /** O que identifica a versão revisada (a capa congelada, a capa da matéria, a foto da história). */
   versao: string;
   imagens: ImagemDaRevisao[];
+  /** Post: a ampliação medida da foto da capa e de cada slide, quando o arquivo deu a medida. */
+  ampliacoes?: AmpliacaoDaFoto[];
 };
 
 const QUEM_VE: Record<CanalDaRevisao, string> = {
@@ -147,8 +181,22 @@ export function instrucaoDaRevisao(m: MaterialDaRevisao, naoRepetir: string): Re
     "4. A foto conta a mesma história da manchete (a pessoa, a empresa pela marca legível, ou o lugar do fato). Foto de outro assunto reprova.\n" +
     "5. Na miniatura do tamanho do celular, o assunto se reconhece num olhar.\n" +
     "6. Para o scroll: o rosto ocupa boa parte da peça, com expressão, um foco só e contraste. Reprove por isso só quando a fraqueza é clara e uma foto melhor da mesma história é plausível.\n" +
+    // 14/12/2026: os óculos do Google (11/12) passaram porque a lista só conhecia rosto.
+    "7. Quando a manchete nomeia um PRODUTO, um objeto ou uma marca (os óculos, o carro, o chip, o logotipo), ele aparece INTEIRO e reconhecível na peça, grande o bastante para se ver na miniatura do celular; um pedaço, um detalhe ou o produto pequeno no canto reprova.\n" +
+    "8. Nenhuma foto estourada: pixelada, borrada ou ampliada a ponto de perder a nitidez, nem tão fechada que o leitor não entende o que está vendo.\n" +
     (m.canal === "post"
-      ? "Se a foto serve e só o corte está errado, use mover_recorte com o `foco` medido na FOTO ORIGINAL (a última imagem). "
+      ? "9. Em CADA slide, a foto mostra quem ou o que aquele slide nomeia, inteiro, com o rosto acima do texto; nunca a mesma pessoa cortada, nunca um detalhe sem contexto.\n"
+      : "") +
+    (m.ampliacoes?.length
+      ? `AMPLIAÇÃO MEDIDA NO ARQUIVO (quantas vezes a foto é esticada para encher a tela; acima de ${AMPLIACAO_MAXIMA} ela estoura e reprova):\n` +
+        m.ampliacoes.map((a) => `- ${a.rotulo}: ${a.fator}x`).join("\n") +
+        "\n"
+      : "") +
+    (m.canal === "post"
+      ? "Se a foto serve e só o corte está errado, use mover_recorte com o `foco` medido na FOTO ORIGINAL (a última imagem). " +
+        "Se a capa serve e só a foto de UM slide falha, use trocar_foto_do_slide com o número em `slide` (não troque a capa por causa de um slide). " +
+        // 14/12/2026: o curador da capa. Quem escolheu a foto não avalia a própria escolha.
+        "CURADORIA DA CAPA: se a foto de um slide mostra quem a manchete nomeia e para o scroll claramente melhor que a capa (close, expressão, um foco), use usar_slide_na_capa com o número em `slide`, mesmo com a capa aceitável. "
       : "Neste canal o recorte é fixo: se o corte esconde o assunto, a ação é trocar_foto, dizendo o enquadramento que serve. ") +
     "Se a foto não serve, use trocar_foto e diga em foto_nova_precisa o que a nova tem de mostrar. Aprovada: acao ok e problemas vazio." +
     (naoRepetir ? `\n\n${naoRepetir}` : "");
@@ -196,7 +244,22 @@ export async function entregarRevisao(tarefa: Tarefa, resultado: unknown, quem: 
     const motivo = `a resposta não cabe no esquema: ${lido.error.issues[0]?.message ?? ""}`;
     return { ok: true, desfecho: "reparar", motivos: [motivo], tarefa: await deps.tarefas.pedirReparo(tarefa.id, resultado, [motivo], quem) };
   }
-  const r = lido.data;
+  let r = lido.data;
+  if ((r.acao === "trocar_foto_do_slide" || r.acao === "usar_slide_na_capa") && (m.canal !== "post" || !r.slide)) {
+    const motivo = `${r.acao} só vale no post e pede o número do slide em \`slide\``;
+    return { ok: true, desfecho: "reparar", motivos: [motivo], tarefa: await deps.tarefas.pedirReparo(tarefa.id, resultado, [motivo], quem) };
+  }
+  // A capa estourada reprova sem depender do olho do revisor (14/12/2026): o arquivo diz quanto ela é esticada.
+  const capaEstourada = (m.ampliacoes ?? []).find((a) => a.rotulo.startsWith("capa") && a.fator > AMPLIACAO_MAXIMA);
+  if (capaEstourada && r.acao !== "trocar_foto") {
+    r = {
+      ...r,
+      aprovada: false,
+      acao: "trocar_foto",
+      problemas: [...r.problemas, `capa: a foto é esticada ${capaEstourada.fator}x para encher a tela e estoura no feed (máximo ${AMPLIACAO_MAXIMA}x)`],
+      foto_nova_precisa: r.foto_nova_precisa ?? "a mesma história numa foto de resolução maior (pelo menos 540 px de largura útil na capa 3:4)",
+    };
+  }
   const aprovada = r.aprovada && r.acao === "ok";
   await deps.tarefas.entregar(tarefa.id, { ...r, aprovada }, quem);
   if (aprovada) return { ok: true, desfecho: "aprovada", detalhe: `${m.canal}: enquadramento aprovado` };
@@ -215,6 +278,10 @@ export async function entregarRevisao(tarefa: Tarefa, resultado: unknown, quem: 
   let erro: string | null;
   if (r.acao === "mover_recorte" && m.canal === "post" && r.foco) {
     erro = await deps.moverRecorte(tarefa.projectId, tarefa.editionDate, m.storyId, r.foco);
+  } else if (r.acao === "trocar_foto_do_slide" && r.slide) {
+    erro = await deps.pedirFotoNova(tarefa.projectId, tarefa.editionDate, m.storyId, motivosDoSlide(r.slide, problemas, r.foto_nova_precisa));
+  } else if (r.acao === "usar_slide_na_capa" && r.slide) {
+    erro = await deps.pedirFotoNova(tarefa.projectId, tarefa.editionDate, m.storyId, motivosDaCuradoria(r.slide, problemas));
   } else {
     const pedido = r.foto_nova_precisa ? [`A foto nova precisa: ${r.foto_nova_precisa}`] : [];
     erro = await deps.pedirFotoNova(tarefa.projectId, tarefa.editionDate, m.storyId, [
@@ -227,5 +294,24 @@ export async function entregarRevisao(tarefa: Tarefa, resultado: unknown, quem: 
     await deps.marcarAviso(tarefa.projectId, tarefa.editionDate, m.storyId, m.canal, `REVISAO_DA_ARTE: ${problemas.join("; ")} (a refação não rodou: ${erro})`);
     return { ok: true, desfecho: "marcada", detalhe: `${m.canal}: reprovada, e a refação não rodou (${erro})` };
   }
-  return { ok: true, desfecho: "refazendo", detalhe: `${m.canal}: ${r.acao === "mover_recorte" ? "recorte movido" : "foto nova pedida"}` };
+  const feito = { mover_recorte: "recorte movido", trocar_foto_do_slide: `foto nova pedida para o slide ${r.slide}`, usar_slide_na_capa: `foto do slide ${r.slide} pedida para a capa` } as Record<string, string>;
+  return { ok: true, desfecho: "refazendo", detalhe: `${m.canal}: ${feito[r.acao] ?? "foto nova pedida"}` };
+}
+
+/** Pura: o reparo da escolha da foto quando só um slide falhou. A capa fica, porque ela foi aprovada. */
+export function motivosDoSlide(slide: number, problemas: string[], precisa?: string): string[] {
+  return [
+    `O revisor de enquadramento aprovou a CAPA e reprovou a foto do slide ${slide}: ${problemas.join("; ")}.`,
+    ...(precisa ? [`A foto nova do slide ${slide} precisa: ${precisa}`] : []),
+    `Entregue a MESMA capa de antes (a mesma escolha, o mesmo foco) e as mesmas fotos dos outros slides; troque só a foto ${slide - 1} de \`extras\` (a do slide ${slide}).`,
+  ];
+}
+
+/** Pura: o reparo quando o curador acha que a foto de um slide é a capa melhor. */
+export function motivosDaCuradoria(slide: number, problemas: string[]): string[] {
+  return [
+    `O curador da capa achou que a foto do slide ${slide} para o scroll melhor que a capa atual${problemas.length ? ` (${problemas.join("; ")})` : ""}.`,
+    `Use como CAPA a foto que hoje está no slide ${slide} (a foto ${slide - 1} de \`extras\`), com o foco no rosto, e escolha para o slide ${slide} outra foto que mostre o que aquele slide nomeia, diferente das demais.`,
+    "Se a foto do slide não mostra quem a manchete nomeia, mantenha a capa atual e diga em `motivo` por quê.",
+  ];
 }

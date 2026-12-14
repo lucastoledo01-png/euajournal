@@ -12,6 +12,8 @@ import {
   abrirRevisao,
   decidirRevisao,
   entregarRevisao,
+  fatorDeAmpliacao,
+  instrucaoDaRevisao,
   MAXIMO_DE_REFACOES_DA_ARTE,
   revisoesDaPeca,
   type DepsDaEntregaDaRevisao,
@@ -147,6 +149,81 @@ describe("a entrega do revisor de arte", () => {
     const t = await abrirRevisao("p1", DIA, material(), "", tarefas);
     const r = await entregarRevisao(t, { veredito: "bom" }, "teste", depsDaEntrega(tarefas));
     expect(r.desfecho).toBe("reparar");
+  });
+});
+
+/*
+ * A mesa do carrossel (14/12/2026): o enquadrador que conhece produto e foto
+ * estourada, a troca da foto de UM slide sem perder a capa aprovada, e o
+ * curador que pode promover a foto de um slide para a capa.
+ */
+describe("a mesa do carrossel no revisor de arte", () => {
+  it("mede a ampliação como o object-fit cover: a maior das duas escalas", () => {
+    expect(fatorDeAmpliacao(2160, 2880)).toBe(0.5);
+    expect(fatorDeAmpliacao(640, 427)).toBe(3.37); // a foto deitada pequena: a altura manda
+    expect(fatorDeAmpliacao(0, 100)).toBeNull();
+  });
+
+  it("a instrução conhece produto, foto estourada e cada slide, e mostra a ampliação medida", () => {
+    const i = instrucaoDaRevisao(material({ manchete: "Google lança óculos com IA", ampliacoes: [{ rotulo: "capa", fator: 2.8 }] }), "");
+    const user = String(i.user);
+    expect(user).toMatch(/PRODUTO.*INTEIRO/);
+    expect(user).toMatch(/estourada/);
+    expect(user).toMatch(/Em CADA slide/);
+    expect(user).toContain("- capa: 2.8x");
+    expect(user).toMatch(/CURADORIA DA CAPA/);
+  });
+
+  it("a capa esticada acima do máximo reprova mesmo com o revisor aprovando", async () => {
+    const tarefas = tarefasEmMemoria();
+    const t = await abrirRevisao("p1", DIA, material({ ampliacoes: [{ rotulo: "capa", fator: 2.8 }] }), "", tarefas);
+    const d = depsDaEntrega(tarefas);
+    const r = await entregarRevisao(t, { aprovada: true, problemas: [], acao: "ok" }, "teste", d);
+    expect(r.desfecho).toBe("refazendo");
+    expect((d.pedirFotoNova.mock.calls[0][3] as string[]).join(" ")).toContain("esticada 2.8x");
+  });
+
+  it("slide esticado não derruba a capa sozinho: fica com o olho do revisor", async () => {
+    const tarefas = tarefasEmMemoria();
+    const t = await abrirRevisao("p1", DIA, material({ ampliacoes: [{ rotulo: "slide 2", fator: 3 }] }), "", tarefas);
+    const r = await entregarRevisao(t, { aprovada: true, problemas: [], acao: "ok" }, "teste", depsDaEntrega(tarefas));
+    expect(r.desfecho).toBe("aprovada");
+  });
+
+  it("trocar_foto_do_slide mantém a capa e pede só a foto daquele slide", async () => {
+    const tarefas = tarefasEmMemoria();
+    const t = await abrirRevisao("p1", DIA, material(), "", tarefas);
+    const d = depsDaEntrega(tarefas);
+    const r = await entregarRevisao(
+      t,
+      { aprovada: false, problemas: ["slide 3: o Bessent aparece cortado"], acao: "trocar_foto_do_slide", slide: 3, foto_nova_precisa: "Bessent de frente" },
+      "teste",
+      d,
+    );
+    expect(r.desfecho).toBe("refazendo");
+    const motivos = (d.pedirFotoNova.mock.calls[0][3] as string[]).join(" ");
+    expect(motivos).toMatch(/MESMA capa/);
+    expect(motivos).toContain("foto 2 de `extras`");
+    expect(motivos).toContain("Bessent de frente");
+  });
+
+  it("usar_slide_na_capa pede a foto do slide como capa e outra para o slide", async () => {
+    const tarefas = tarefasEmMemoria();
+    const t = await abrirRevisao("p1", DIA, material(), "", tarefas);
+    const d = depsDaEntrega(tarefas);
+    await entregarRevisao(t, { aprovada: false, problemas: ["a capa é plano aberto"], acao: "usar_slide_na_capa", slide: 2 }, "teste", d);
+    const motivos = (d.pedirFotoNova.mock.calls[0][3] as string[]).join(" ");
+    expect(motivos).toMatch(/Use como CAPA a foto que hoje está no slide 2/);
+  });
+
+  it("ação de slide fora do post, ou sem o número, volta para reparo", async () => {
+    const tarefas = tarefasEmMemoria();
+    const t = await abrirRevisao("p1", DIA, material({ canal: "artigo" }), "", tarefas);
+    const r = await entregarRevisao(t, { aprovada: false, problemas: ["x"], acao: "trocar_foto_do_slide", slide: 2 }, "teste", depsDaEntrega(tarefas));
+    expect(r.desfecho).toBe("reparar");
+    const t2 = await abrirRevisao("p1", DIA, material({ storyId: "s2" }), "", tarefas);
+    const r2 = await entregarRevisao(t2, { aprovada: false, problemas: ["x"], acao: "usar_slide_na_capa" }, "teste", depsDaEntrega(tarefas));
+    expect(r2.desfecho).toBe("reparar");
   });
 });
 

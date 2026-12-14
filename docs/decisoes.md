@@ -3725,6 +3725,13 @@ pacote e sem o briefing, só com a pergunta de contexto do editor-chefe.
   uns dias de ensaio mostrando que o "não" acerta. A newsletter fica de fora,
   pelo hash do prompt.
 
+ATUALIZADO em 14/12/2026, com o primeiro dia de ensaio (8 peças, 5 barradas):
+o "quem é" acertou (OpenAI e Anthropic sem "dona do ChatGPT" e "dona do
+Claude", Mamdani sem cargo; a peça que dizia "dona do Claude" passou). A
+pergunta de contexto sem resposta virou AVISO: o Goldman caiu por não dizer
+quantas vagas de júnior abre por ano, e o redator só responde o que a fonte
+traz, então o reparo não teria saída.
+
 ## A chave da narração dos Reels (11/12/2026)
 
 Pedido do dono no desenho da arquitetura: a narração tem de ser modular,

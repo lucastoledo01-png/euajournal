@@ -66,7 +66,7 @@ describe("o leitor frio", () => {
     expect(v.naoEntendeu.some((m) => m.includes("quem é a pessoa"))).toBe(true);
   });
 
-  it("resposta inventada de memória não vale: o trecho tem de estar na peça", () => {
+  it("resposta inventada de memória não vale: o trecho tem de estar na peça (e a pergunta sem resposta é aviso)", () => {
     const v = julgarLeitura(
       leitura({
         quem: { trecho: "Larry Ellison, fundador da Oracle", sei_quem_e: true },
@@ -78,7 +78,8 @@ describe("o leitor frio", () => {
       ellison,
       "que contrato é esse?",
     );
-    expect(v.naoEntendeu.join(" ")).toContain("não responde à pergunta de contexto");
+    expect(v.naoEntendeu).toEqual([]);
+    expect(v.avisos.join(" ")).toContain("não responde à pergunta de contexto");
   });
 
   it("os óculos passam, com o que faltou no aviso", () => {

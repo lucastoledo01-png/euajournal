@@ -3857,3 +3857,18 @@ notícia de cada fonte, depois a segunda de cada uma, e assim por diante
 A busca de vídeos ganhou a mesma alternância no mesmo dia (`alternarCanais`):
 os canais novos (ESPN, NBA, Variety, NBC New York, WKMG) acharam vídeos na
 primeira rodada e nenhum entrou entre os 50, que eram todos de notícia dura.
+
+## De 10 a 12 peças por dia, sem o mesmo assunto repetido (14/12/2026)
+
+O dia refeito de 14/12 saiu com 5 peças, e duas eram da Anthropic (o post das
+corretoras e o Reel do CEO). O dono: o dia tem de 10 a 12 peças no Instagram, e
+a mesma notícia duas vezes num dia de 5 cansa quem segue o perfil.
+
+- **A cadência do Instagram é 12**, e a fatia de Reel de vídeo caiu de 80% para
+  metade (`FATIA_DE_REELS_DE_VIDEO = 0.5`): com de 3 a 5 vídeos bons por dia, o
+  80/20 de 09/12 deixava o dia com 5 peças. O carrossel completa até a metade.
+- **Redundância** (`mcp/dia/redundancia.ts`): o assunto é a pessoa, a empresa ou
+  o produto no centro (os atores da classificação; no Reel, as palavras do
+  título que algum ator do dia tem). Abaixo de 10 peças nenhum assunto se
+  repete; com 10 ou mais, no máximo 2 vezes, a segunda com fato novo. Posts e
+  Reels contam juntos, e o complemento conta o que o dia já tem.

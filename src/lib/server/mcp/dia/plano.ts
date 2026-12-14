@@ -1,3 +1,4 @@
+import { chavesDosAtores, chavesDoTitulo, motivosDeRedundancia, type PecaComAssunto } from "./redundancia";
 import { z } from "zod";
 import { AnguloSchema, motivosDoAngulo, PONTES, REGRA_DO_ANGULO, type Angulo, type Ponte } from "./angulo";
 import { blocoDaFundacao } from "@/lib/server/editorial/fundacao";
@@ -70,6 +71,8 @@ export type PautaDoPlano = {
   grandeAssunto?: boolean;
   /** Política brasileira sem dinheiro nem acordo com os EUA: fora da linha desde 09/12/2026. */
   politicaBr?: boolean;
+  /** Os três primeiros atores da classificação: o assunto da peça para a regra de redundância (14/12/2026). */
+  atores?: string[];
   /**
    * A primeira notícia com os mesmos nomes nos últimos dias (ISO), quando é de
    * antes de ontem (04/12/2026): o caso Buffett, morte de 01/12 voltando em
@@ -396,7 +399,7 @@ export function motivosDeFormato(posts: string[], formatos: Record<string, strin
   const carrosseis = posts.filter((id) => formatos[id] === "carrossel").length;
   if (carrosseis > tetoDeCarrossel) {
     motivos.push(
-      `formatos: ${carrosseis} carrossel(éis), o teto é ${tetoDeCarrossel} (80% do Instagram em Reel, 20% em carrossel). Passe os outros para "reel"`,
+      `formatos: ${carrosseis} carrossel(éis), o teto é ${tetoDeCarrossel} (metade do Instagram em Reel, metade em carrossel). Passe os outros para "reel"`,
     );
   }
   return motivos;
@@ -412,7 +415,10 @@ export function motivosDeFormato(posts: string[], formatos: Record<string, strin
  * 80% Reel de vídeo e 20% carrossel (09/12/2026, decisão do dono). O Reel é o
  * vídeo de verdade de terceiros; o carrossel é a notícia em slides separados.
  */
-export const FATIA_DE_REELS_DE_VIDEO = 0.8;
+// 0.8 até 14/12/2026: com 22 peças na cadência e de 3 a 5 vídeos bons por dia, o
+// dia saía com 5 peças. O dono fixou de 10 a 12 por dia, metade Reel e metade
+// carrossel, sem o mesmo assunto repetido (ver `redundancia.ts`).
+export const FATIA_DE_REELS_DE_VIDEO = 0.5;
 
 /** Quantos Reels de vídeo o dia leva: 80% das peças, limitado ao que há de vídeo sugerido. */
 export function reelsDeVideoDoDia(tetoDoInstagram: number): number {
@@ -475,6 +481,31 @@ export function motivosDeAssuntoRepetido(titulos: Array<{ id: string; titulo: st
 }
 
 /**
+ * Pura: a regra de redundância (14/12/2026) aplicada a posts e Reels escolhidos,
+ * mais o que o dia já tem (`noDia`, com as chaves prontas). Ver `redundancia.ts`.
+ */
+export function motivosDoDiaRedundante(
+  posts: string[],
+  reels: string[],
+  pautas: Array<Pick<PautaDoPlano, "storyId" | "titulo" | "atores">>,
+  videos: Array<{ id: string; titulo: string | null; pauta?: string }>,
+  noDia: PecaComAssunto[],
+): string[] {
+  const chavesDaPauta = (p?: Pick<PautaDoPlano, "titulo" | "atores">) =>
+    p ? (p.atores?.length ? chavesDosAtores(p.atores) : chavesDosAtores([...nomesDoAssunto(p.titulo)])) : [];
+  const conhecidas = new Set([...pautas.flatMap((p) => chavesDaPauta(p)), ...noDia.flatMap((p) => p.chaves)]);
+  const novas: PecaComAssunto[] = [
+    ...posts.map((id) => ({ id, chaves: chavesDaPauta(pautas.find((p) => p.storyId === id)), novo: true })),
+    ...reels.map((id) => {
+      const v = videos.find((r) => r.id === id);
+      const ligada = v?.pauta ? chavesDaPauta(pautas.find((p) => p.storyId === v.pauta)) : [];
+      return { id, chaves: [...new Set([...ligada, ...chavesDoTitulo(v?.titulo ?? "", conhecidas)])], novo: true };
+    }),
+  ];
+  return motivosDeRedundancia([...noDia, ...novas], noDia.length + novas.length);
+}
+
+/**
  * A imigração voltou como notícia em 14/12/2026, e não é foco: no máximo uma
  * pauta de imigração (eixo `imigracao`) nos posts do dia.
  */
@@ -527,6 +558,7 @@ export function pautaDoPlano(
     ...(interesse.famoso ? { famoso: true } : {}),
     ...(grandeAssunto(c.title, c.summary ?? "") ? { grandeAssunto: true } : {}),
     ...(politicaBrasileira(c.title, c.summary ?? "") ? { politicaBr: true } : {}),
+    ...(c.classificacao?.atores?.length ? { atores: c.classificacao.atores.slice(0, 3) } : {}),
     ...(desde ? { assuntoDesde: desde } : {}),
   };
 }
@@ -601,7 +633,7 @@ export function conferirPlano(itens: ItensDoPlano, material: MaterialDoPlano): s
   const tetoDeCarrossel = tetoDeCarrosseisDoDia(v.instagram, itens.reels.length);
   if (itens.posts.length > tetoDeCarrossel) {
     motivos.push(
-      `posts: ${itens.posts.length} carrossel(éis); o Instagram é 80% Reel de vídeo e 20% carrossel, então cabem ${tetoDeCarrossel} por dia, mesmo quando falta vídeo. Tire carrossel; sem vídeo bom, o dia fica com menos peças (diga por quê em porque.instagram)`,
+      `posts: ${itens.posts.length} carrossel(éis); o Instagram é metade Reel de vídeo e metade carrossel, então cabem ${tetoDeCarrossel} por dia. Tire carrossel; sem vídeo bom, o dia fica com menos peças (diga por quê em porque.instagram)`,
     );
   }
   // O vídeo que o plano recusou com motivo (velho, repetido) não conta para o mínimo do dia.
@@ -621,6 +653,7 @@ export function conferirPlano(itens: ItensDoPlano, material: MaterialDoPlano): s
   motivos.push(
     ...motivosDeAssuntoRepetido(itens.posts.map((id) => ({ id, titulo: material.pautas.find((p) => p.storyId === id)?.titulo ?? "" }))),
   );
+  motivos.push(...motivosDoDiaRedundante(itens.posts, itens.reels, material.pautas, material.reels, []));
   motivos.push(...motivosDeImigracao(itens.posts, material.pautas));
 
   // O briefing de ângulo (11/12/2026): toda peça diz por que o brasileiro se interessa.
@@ -656,7 +689,8 @@ const SYSTEM = [
   "Prefira NARRATIVAS: a história que está andando e rende capítulo (personagem conhecido, conflito, virada, número que surpreende, decisão com consequência), e não o comunicado frio ou a matéria de serviço. Pauta fria só completa o dia.",
   "NEWSLETTER E PORTAL NÃO DEPENDEM DO INSTAGRAM (10/12/2026): com o Instagram 80% vídeo, o dia tem poucos posts, então escolha sempre as pautas da newsletter em `newsletter` e as do portal em `artigos`, inclusive as que não viram post.",
   "Newsletter: as pautas mais fortes do dia, a mais forte primeiro. Matérias do portal: pautas com material para um texto completo e que alguém procuraria no Google. Posts: as mais quentes e visuais, com gente ou marca conhecida no centro. Reels sugeridos (vídeos de terceiros): só vídeo que conte uma notícia, sem humor.",
-  "O INSTAGRAM É 80% REEL DE VÍDEO E 20% CARROSSEL (09/12/2026, decisão do dono): o dia leva todas as peças da cadência. 80% são Reels de vídeo de terceiros em `reels` (a fala da pessoa, legendada); 20% são posts de notícia em `posts`, em carrossel de slides. Quando não há vídeo bom o bastante, diga por quê em porque.reels e porque.instagram: o dia fica com menos peças, e o carrossel NÃO completa (10/12/2026). No máximo 2 posts sobre o mesmo assunto no dia.",
+  "O INSTAGRAM TEM DE 10 A 12 PEÇAS POR DIA (14/12/2026, decisão do dono), metade Reels de vídeo de terceiros em `reels` (a fala da pessoa, legendada) e metade posts de notícia em `posts`, em carrossel de slides. Os Reels atraem audiência nova: use todo vídeo bom. Quando falta vídeo, o carrossel completa até a metade das peças.",
+  "SEM REDUNDÂNCIA (14/12/2026, regra do dono): cada peça é uma notícia DIFERENTE. Abaixo de 10 peças no dia, nenhum assunto se repete (o post da Anthropic e o Reel do CEO da Anthropic no mesmo dia cansam). Com 10 ou mais, o mesmo assunto aparece no máximo 2 vezes, a segunda com um fato novo, e com outras notícias entre as duas. Posts e Reels contam juntos. A variedade de assuntos e de territórios vale mais que dois ângulos da mesma história.",
   "Formato de cada post, em `formatos`: \"carrossel\", a notícia em slides (capa com o protagonista em close, de 1 a 4 passos com foto cada e o fechamento da newsletter), publicada como carrossel. A pauta de pouco material vira o carrossel curto. Não existe vídeo montado com os slides.",
   "SÓ O QUE ESTÁ QUENTE AGORA, de hoje ou de ontem: notícia que requenta fato de dias atrás (mesmo publicada hoje por outro veículo) não entra, vídeo publicado antes de ontem não entra, e nada que já saiu no perfil volta, nem como pauta nem como vídeo. Desdobramento só com fato NOVO de hoje. Sem vídeo novo que sirva, deixe `reels` vazio: não complete com vídeo velho.",
   "VÍDEO DA PAUTA (04/12/2026): o vídeo marcado VÍDEO DA PAUTA é o vídeo cru de um canal da lista (Bloomberg, Reuters, AP, AFP, a Casa Branca, o C-SPAN) sobre uma pauta da lista; prefira-o a qualquer outro. BLOOMBERG E REUTERS na frente (09/12/2026, pedido do dono): entre vídeos de valor parecido, escolha o deles. O marcado REEL EDITADO POR VEÍCULO chega com o logotipo e a legenda do veículo gravados: só entra quando não houver vídeo de canal que sirva.",

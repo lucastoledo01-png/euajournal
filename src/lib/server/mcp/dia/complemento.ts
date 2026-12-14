@@ -1,3 +1,4 @@
+import { motivosDoDiaRedundante } from "./plano";
 import { z } from "zod";
 import { AnguloSchema, motivosDoAngulo, REGRA_DO_ANGULO } from "./angulo";
 import { blocoDaFundacao } from "@/lib/server/editorial/fundacao";
@@ -58,6 +59,8 @@ export type MaterialDoComplemento = {
   tetoDeCarrosseis?: number;
   /** Carrosséis do dia que ainda contam: sem os cancelados (14/12/2026). Ausente, vale `noDia.length`. */
   carrosseisNoDia?: number;
+  /** As peças vivas do dia com o assunto de cada uma (14/12/2026). Ausente em tarefa antiga: não confere. */
+  assuntosDoDia?: Array<{ id: string; chaves: string[] }>;
 };
 
 function normalizarTitulo(t: string): string {
@@ -101,12 +104,13 @@ export function conferirComplemento(c: Complemento, m: MaterialDoComplemento): s
     ...m.reels.map((r) => [r.id, `${r.titulo ?? ""} ${r.pauta ? (textoDe.get(r.pauta) ?? "") : ""}`] as [string, string]),
   ]);
   motivos.push(...motivosDaPonte([...c.posts, ...c.reels], c.angulos, textosDaPauta));
+  if (m.assuntosDoDia) motivos.push(...motivosDoDiaRedundante(c.posts, c.reels, m.pautas, m.reels, m.assuntosDoDia));
   // O complemento sozinho pôs 6 carrosséis em 10/12/2026: o teto do dia vale aqui também.
   // Só quando o complemento traz carrossel: vazio ou só Reel sempre passa, mesmo com o dia acima do teto.
   const vivos = m.carrosseisNoDia ?? m.noDia.length;
   if (m.tetoDeCarrosseis !== undefined && c.posts.length > 0 && vivos + c.posts.length > m.tetoDeCarrosseis) {
     motivos.push(
-      `posts: o dia já tem ${vivos} carrossel(éis) e aceita ${m.tetoDeCarrosseis} (20% das peças); complete com Reel de vídeo em reels, ou devolva vazio`,
+      `posts: o dia já tem ${vivos} carrossel(éis) e aceita ${m.tetoDeCarrosseis} (metade das peças); complete com Reel de vídeo em reels, ou devolva vazio`,
     );
   }
   return motivos;
@@ -131,7 +135,7 @@ const SYSTEM = [
   "Escolha MAIS pautas para completar o dia, das listadas, com os mesmos critérios do plano, nesta ordem: o Brasil ligado aos EUA pelo bolso, sem política partidária (marcado BRASIL E EUA), gente conhecida do público brasileiro no centro (marcado GENTE CONHECIDA), o que está QUENTE (mais veículos contando o mesmo fato), utilidade que dá vontade de mandar para alguém. Variedade de editorias. Imigração entra como NOTÍCIA, no máximo 1 no dia inteiro (plano e complemento juntos), nunca guia de visto.",
   "Notícia de empresa americana sem rosto e sem ligação com o Brasil, e vídeo de curiosidade sem notícia, só entram se não houver nada marcado BRASIL E EUA ou GENTE CONHECIDA (auditoria de 02/12/2026: 100 a 300 views, contra mais de 2 mil). O perfil é um jornal dos EUA: notícia só do Brasil não entra, política brasileira (marca POLÍTICA BRASILEIRA: político, eleição, STF, Congresso) não entra desde 09/12/2026, e a marca SÓ BRASIL pede que você confira no resumo se o fato envolve os EUA.",
   "Não repita assunto que o dia já tem (a lista JÁ NO DIA): a mesma história por outra fonte não conta como pauta nova.",
-  "O Instagram é 80% Reel de vídeo e 20% carrossel (09/12/2026): o complemento é Reel de vídeo em `reels`. Carrossel só cabe enquanto o dia não passou do teto de carrosséis (10/12/2026); sem vídeo bom, devolva vazio.",
+  "O Instagram tem de 10 a 12 peças por dia, metade Reel de vídeo e metade carrossel (14/12/2026). Carrossel só cabe enquanto o dia não passou do teto de carrosséis. SEM REDUNDÂNCIA: cada peça nova é uma notícia diferente das que o dia já tem (lista JÁ NO DIA); abaixo de 10 peças no dia nenhum assunto se repete, e com 10 ou mais o mesmo assunto vai no máximo 2 vezes, a segunda com fato novo.",
   "Cada post escolhido vira também matéria do blog e entra na newsletter, se ainda couber: escolha pauta com material para isso.",
   "Formato de cada post em `formatos`: \"carrossel\" (a notícia em slides, publicada como carrossel). O Reel é só o vídeo de terceiros, em `reels`.",
   REGRA_DA_RELEVANCIA,

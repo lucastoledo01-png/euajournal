@@ -70,6 +70,18 @@ const EMPRESAS_QUE_JA_SITUAM =
   "Amazon|Google|Apple|Microsoft|Meta|Nvidia|Tesla|SpaceX|OpenAI|Anthropic|Netflix|Disney|Broadcom|Intel|AMD|IBM|Oracle|Boeing|Walmart|Starbucks|McDonald's|Coca-Cola|JPMorgan|Goldman Sachs|Uber|Airbnb";
 const APOSTO_DOS_EUA = new RegExp(`\\b(${EMPRESAS_QUE_JA_SITUAM})(?:,\\s*(?:dos|nos) EUA,|\\s*\\(EUA\\))`, "g");
 
+/*
+ * O veículo no fim do título (15/12/2026, regra do dono): "..., diz Bloomberg"
+ * vira só o fato, e a fonte fica na legenda. Só a cauda de um texto sem ponto
+ * final, que é a forma de título: na legenda a frase termina em ponto e fica.
+ */
+const VEICULOS = "Bloomberg|Reuters|CNBC|CNN|Axios|Fortune|Forbes|Politico|Semafor|The Verge|Business Insider|Wall Street Journal|WSJ|New York Times|NYT|Washington Post|Financial Times|AP|Associated Press|BBC|Fox Business|Fox News|NBC|ABC|CBS|TechCrunch|Variety|ESPN|Valor|Folha|Estadão|G1|Exame|Not Journal";
+const VEICULO_NO_FIM = new RegExp(`,\\s*(?:diz|dizem|segundo|aponta|apontam|informa|revela|afirma|de acordo com)(?:\\s+(?:a|o|as|os))?\\s+(?:${VEICULOS})\\s*$`, "i");
+
+export function semVeiculoNoTitulo(titulo: string): string {
+  return titulo.replace(VEICULO_NO_FIM, "").trimEnd();
+}
+
 export function semEuaDeEnchimento(texto: string): string {
   return texto.replace(APOSTO_DOS_EUA, "$1").replace(/(\b(?:do|da) (?:Google|Amazon|Apple|Microsoft|Meta|Nvidia|Tesla|OpenAI)),\s*dos EUA\b(?!,)/g, "$1");
 }

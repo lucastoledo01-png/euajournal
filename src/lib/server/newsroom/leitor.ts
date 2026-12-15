@@ -358,6 +358,13 @@ export function conferirLinguagemDeUmTexto(entrada: {
    * cabe 130 (`FORMA_DA_MANCHETE`). O carrossel passa o teto da arte dele.
    */
   tetoDoTitulo?: number;
+  /**
+   * O país da pauta (15/12/2026). A publicação só fala dos EUA, então a notícia
+   * americana não precisa de marca de país no título, e exigir a marca fazia o
+   * redator escrever "nos EUA" de enchimento, que o dono recusou. A régua de
+   * país ambíguo só vale para pauta de outro país, sobretudo do Brasil.
+   */
+  paisDaPauta?: string | null;
 }): AchadoSemIndice[] {
   const achados: AchadoSemIndice[] = [];
   const campos = entrada.campos.filter(Boolean);
@@ -470,7 +477,7 @@ export function conferirLinguagemDeUmTexto(entrada: {
     });
   }
 
-  if (paisNaoIdentificavel(entrada.titulo)) {
+  if (entrada.paisDaPauta && entrada.paisDaPauta !== "EUA" && paisNaoIdentificavel(entrada.titulo)) {
     achados.push({
       motivo: "COUNTRY_UNCLEAR",
       descricao:

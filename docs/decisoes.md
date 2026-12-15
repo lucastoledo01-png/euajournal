@@ -3872,3 +3872,20 @@ a mesma notícia duas vezes num dia de 5 cansa quem segue o perfil.
   título que algum ator do dia tem). Abaixo de 10 peças nenhum assunto se
   repete; com 10 ou mais, no máximo 2 vezes, a segunda com fato novo. Posts e
   Reels contam juntos, e o complemento conta o que o dia já tem.
+
+## A manchete sem "nos EUA" e sem o veículo (15/12/2026)
+
+Duas regras do dono, lidas nas capas de 15/12 ("...pelo usuário nos EUA",
+"...diz Bloomberg"):
+
+- **O perfil já é dos EUA.** "Nos EUA", "dos EUA" e "Congresso dos EUA" saem
+  da manchete; o país só entra quando é parte do fato (comparação com o Brasil,
+  os EUA como destino). A régua `COUNTRY_UNCLEAR`, que de 17/09 a 14/12 fazia o
+  redator escrever o país de enchimento, passou a valer só para pauta de outro
+  país (`paisDaPauta`).
+- **O veículo vai na legenda.** "Diz Bloomberg" no título repete todo dia com a
+  mesma fonte. `semVeiculoNoTitulo` corta a cauda do título; a fala de uma
+  pessoa ("Musk diz") continua.
+
+As duas moram na regra 8 e 9 do dono em `social/manchete.ts` e no avaliador de
+manchete, que tira pontos de quem as quebra.

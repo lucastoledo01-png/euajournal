@@ -19,10 +19,11 @@ import type { Tarefa, TarefasStore } from "../tarefas-store";
  *   2. sobrou texto ou marca de terceiro disputando com o nosso?
  *   3. a nossa manchete e a nossa legenda se leem sem nada por baixo?
  *
- * Por ora só `dry_run`, como o leitor frio: o veredito vai para
- * `platform_events` (`revisor_de_video`) e nada é segurado. O `enforce`
- * (devolver a escrita ao Claude com o que o revisor viu) entra depois de o
- * ensaio mostrar que o "não" acerta.
+ * Em `dry_run` o veredito vai para `platform_events` (`revisor_de_video`) e
+ * nada é segurado. Em `enforce` (15/12/2026, pedido do dono: seis de sete
+ * Reels do dia saíram com o rosto fora do quadro e o revisor tinha acertado
+ * os seis), o Reel reprovado sai da fila de aprovação, cancelado com o que o
+ * revisor viu, e nunca chega ao painel.
  */
 
 export const TIPO_DA_REVISAO_DO_REEL = "revisar_reel" as const;
@@ -108,6 +109,30 @@ export function julgarRevisaoDoReel(r: RevisaoDoReel, m: Pick<MaterialDaRevisaoD
   return falhas;
 }
 
+/** O Reel reprovado em `enforce` é cancelado na fila. Falha aqui não derruba a entrega. */
+async function retirarDaFila(projeto: Project, client: SupabaseClient, postId: string, falhas: string[]): Promise<boolean> {
+  try {
+    const { data } = await client
+      .from("aprovacoes")
+      .select("id, estado")
+      .eq("project_id", projeto.id)
+      .eq("ramo", "post")
+      .eq("peca_id", postId)
+      .in("estado", ["aguardando", "refazendo"]);
+    const linha = (data ?? [])[0] as { id: string } | undefined;
+    if (!linha) return false;
+    const { depsDaFila, projetoDaFila } = await import("@/lib/server/aprovacao/integracao");
+    const { cancelar } = await import("@/lib/server/aprovacao/fila");
+    const p = projetoDaFila(projeto as never, projeto.id);
+    if (!p) return false;
+    const r = await cancelar(p, linha.id, `CANCELADO pelo revisor de vídeo: ${falhas.join("; ").slice(0, 400)}`, "revisor de vídeo", depsDaFila(client, p));
+    return r.ok;
+  } catch (e) {
+    console.warn(`[REVISOR DE VIDEO] não tirou da fila: ${e instanceof Error ? e.message : String(e)}`);
+    return false;
+  }
+}
+
 export function modoDoRevisorDeVideo(projeto: Project): EstadoDaCapacidade {
   return resolverCapacidade("revisor_de_video", () => "off", projeto as never);
 }
@@ -172,10 +197,19 @@ export async function entregarRevisaoDoReel(
     },
   });
   if (error) console.warn(`[REVISOR DE VIDEO] evento não gravado: ${error.message}`);
+  let retirado = false;
+  if (modo === "enforce" && falhas.length > 0) retirado = await retirarDaFila(projeto, client, material.postId, falhas);
   return {
     desfecho: "revisado",
     aprovado: falhas.length === 0,
     falhas,
-    nota: modo === "enforce" ? "" : "ensaio: o veredito foi registrado e nada foi segurado",
+    nota:
+      modo !== "enforce"
+        ? "ensaio: o veredito foi registrado e nada foi segurado"
+        : falhas.length === 0
+          ? ""
+          : retirado
+            ? "o Reel saiu da fila: não chega ao dono"
+            : "o Reel foi reprovado, mas não saiu da fila (veja platform_events)",
   };
 }

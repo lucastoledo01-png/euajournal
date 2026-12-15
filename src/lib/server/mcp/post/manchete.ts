@@ -1,3 +1,4 @@
+import { semVeiculoNoTitulo } from "@/lib/server/newsroom/anti-vicios";
 import { z } from "zod";
 import { REGRAS_DO_DONO_PARA_A_MANCHETE } from "@/lib/server/social/manchete";
 
@@ -61,7 +62,7 @@ export function lerVariacoes(resultado: unknown, headline: string): Variacao[] {
   const vistas = new Set([normalizar(headline)]);
   const saida: Variacao[] = [];
   for (const v of lidas) {
-    const texto = v.texto.replace(/\s+/g, " ").trim();
+    const texto = semVeiculoNoTitulo(v.texto.replace(/\s+/g, " ").trim());
     const chave = normalizar(texto);
     if (!texto || vistas.has(chave)) continue;
     vistas.add(chave);
@@ -93,7 +94,7 @@ export const AvaliacaoDaMancheteSchema = z.object({
         fiel: z.boolean().describe("false se a manchete afirma, sugere ou exagera algo que o pacote factual não diz."),
         clareza: Nota.describe("Um brasileiro que nunca ouviu falar do assunto entende o fato numa leitura."),
         gancho: Nota.describe("Para o dedo no feed: atenção na abertura, tensão ou número forte, sem esconder o fato."),
-        regras_do_dono: Nota.describe("Cumpre as regras do dono: sujeito nomeado, pessoa apresentada, métrica da variação, referência conhecida."),
+        regras_do_dono: Nota.describe("Cumpre as regras do dono: sujeito nomeado, pessoa apresentada, métrica da variação, referência conhecida, e nada de \"nos EUA\" ou \"dos EUA\" de enchimento (o perfil já é dos EUA; o país só entra quando é parte do fato). Manchete com o país de enchimento perde ao menos 3 pontos aqui, e o mesmo vale para o veículo no título (\"diz Bloomberg\", \"segundo a Reuters\"): a fonte vai na legenda."),
         publico: Nota.describe("Fala com o que o nosso público mostrou que quer (ver a calibração): Brasil, gente conhecida, dinheiro."),
         motivo: z.string().max(240).describe("Uma frase: o ponto mais forte e o mais fraco."),
       }),

@@ -1,3 +1,4 @@
+import { semVeiculoNoTitulo } from "@/lib/server/newsroom/anti-vicios";
 import { z } from "zod";
 import type { Project } from "@/lib/server/projects";
 import { blocoDoAngulo, type Angulo } from "../dia/angulo";
@@ -291,6 +292,8 @@ async function entregarEscrita(tarefa: Tarefa, resultado: unknown, quem: string,
     return { ok: true, desfecho: "reparar", motivos, tarefa: await deps.tarefas.pedirReparo(tarefa.id, resultado, motivos, quem) };
   }
 
+  // O veículo sai do fim da manchete (15/12/2026): a fonte fica na legenda.
+  copy = { ...copy, headline: semVeiculoNoTitulo(copy.headline) };
   const reparos = (tarefa.resultado as Partial<ResultadoDaEscrita> | null)?.reparos ?? 0;
   const variacoes = lerVariacoes(resultado, copy.headline);
   const entregue = await deps.tarefas.entregar(

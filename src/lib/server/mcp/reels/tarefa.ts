@@ -1,3 +1,4 @@
+import { REGRAS_DO_DONO_PARA_A_MANCHETE } from "@/lib/server/social/manchete";
 import { z } from "zod";
 import { conferirNarracao, vozConfigurada } from "@/lib/server/social/reels/narracao";
 import { blocoDosAntiexemplos } from "@/lib/server/editorial/fundacao";
@@ -209,8 +210,14 @@ const SYSTEM_DA_VOZ = [
   'Proibido na narração: saudação, "você não vai acreditar", "o segredo", pergunta retórica vazia, travessão, e qualquer nome, número ou data que não esteja no material. Pode abrir com uma indicação de tom entre colchetes, como [animado] ou [sério], conforme a notícia.',
 ].join("\n");
 
+/*
+ * As regras do dono para a manchete valem também na manchete do Reel
+ * (15/12/2026): "Astra 6.3, da dona do ChatGPT" foi escrito numa tarefa que
+ * nunca as recebia.
+ */
 function systemDoMaterial(m: MaterialDoReel): string {
-  const base = m.transcricao?.length ? `${SYSTEM}\n\n${SYSTEM_DA_FALA}` : SYSTEM;
+  const fala = m.transcricao?.length ? `${SYSTEM}\n\n${SYSTEM_DA_FALA}` : SYSTEM;
+  const base = `${fala}\n\nMANCHETE NA TELA. ${REGRAS_DO_DONO_PARA_A_MANCHETE}`;
   return m.vozDisponivel ? `${base}\n\n${SYSTEM_DA_VOZ}` : base;
 }
 

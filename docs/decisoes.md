@@ -3889,3 +3889,19 @@ Duas regras do dono, lidas nas capas de 15/12 ("...pelo usuário nos EUA",
 
 As duas moram na regra 8 e 9 do dono em `social/manchete.ts` e no avaliador de
 manchete, que tira pontos de quem as quebra.
+
+## O revisor de vídeo segura, e o produto vem pelo nome conhecido (15/12/2026)
+
+O dono, na fila de 15/12: o Reel da inflação saiu enquadrado na parede ("cadê
+o agente que revisa enquadramento de vídeos? tá dormindo?"). O revisor tinha
+apontado o enquadramento ruim em seis de sete Reels do dia, em ensaio, sem
+segurar nada.
+
+- **`revisor_de_video` em `enforce`**: o Reel reprovado é cancelado na fila
+  com o que o revisor viu e não chega ao painel (`retirarDaFila`, em
+  `mcp/reels/revisor.ts`).
+- **Regra 10 do dono na manchete**: produto novo entra colado na marca
+  conhecida ("GPT Astra 6.3 estreia bem após tropeço da versão anterior"),
+  nunca com aposto de dono ("Astra 6.3, da dona do ChatGPT").
+- **A manchete do Reel passou a receber as regras do dono**: a tarefa
+  `escrever_reel` nunca as recebia, e é de lá que saiu o "da dona do ChatGPT".

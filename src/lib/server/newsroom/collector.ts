@@ -125,6 +125,34 @@ function generateDedupeKey(title: string, url: string): string {
 }
 
 /**
+ * O sitemap de notícias do Google, para o site que largou o RSS (16/12/2026).
+ *
+ * O feed da CNN continua no ar com itens de 2023; a lista viva é o
+ * `sitemap/news.xml`. Ela traz título, endereço e data, sem resumo: o texto vem
+ * depois, na leitura da matéria, como já acontece com as manchetes da Reuters.
+ * Vídeo fica de fora (é da descoberta de Reels) e página sem data no endereço
+ * também (institucional, cupom, placar).
+ */
+export function ehSitemapDeNoticias(xml: string): boolean {
+  return /<urlset\b/i.test(xml) && /<news:title\b/i.test(xml);
+}
+
+export function lerSitemapDeNoticias(xml: string): ReturnType<typeof parseRSSItems> {
+  const saida: ReturnType<typeof parseRSSItems> = [];
+  const campo = (bloco: string, tag: string) =>
+    (bloco.match(new RegExp(`<${tag}[^>]*>\\s*(?:<!\\[CDATA\\[([\\s\\S]*?)\\]\\]>|([\\s\\S]*?))\\s*</${tag}>`, "i")) ?? []).slice(1).find(Boolean)?.trim() ?? "";
+  for (const bloco of xml.match(/<url>[\s\S]*?<\/url>/gi) ?? []) {
+    const url = cleanText(campo(bloco, "loc"));
+    const title = cleanText(campo(bloco, "news:title"));
+    const data = lerDataDoFeed(campo(bloco, "news:publication_date"));
+    // Sem data não se sabe se é de hoje, e o padrão do RSS ("agora") faria notícia velha parecer nova.
+    if (!url || !title || !data || !/\/20\d\d\/\d\d\/\d\d\//.test(url) || /\/(?:videos?|pressroom)\//.test(url)) continue;
+    saida.push({ title, url, publishedAt: data.toISOString(), description: "", content: "", imageUrl: cleanText(campo(bloco, "image:loc")) });
+  }
+  return saida;
+}
+
+/**
  * Lê os itens do feed. Não recebe mais a fonte: ela só era usada para
  * escolher a foto de reserva por hash do título, que deixou de existir.
  */
@@ -361,7 +389,7 @@ export async function collectFromSource(
             }
 
             const xmlText = textoDoFeed(new Uint8Array(await res.arrayBuffer()), res.headers.get("content-type"));
-            return parseRSSItems(xmlText);
+            return ehSitemapDeNoticias(xmlText) ? lerSitemapDeNoticias(xmlText) : parseRSSItems(xmlText);
           })();
 
     const filtered = rawItems.filter((item) => matchesKeywords(item, source.keywords));

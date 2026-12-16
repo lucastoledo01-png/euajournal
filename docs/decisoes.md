@@ -4011,3 +4011,21 @@ muda a vida de quem está ou quer ir para lá (3,5 a 4,2 mil por peça).
   `settings.linha.fatia_vida_nos_eua`; apagar o campo desliga. Sem pauta que sirva, o
   plano diz por quê em `porque.vida_nos_eua`.
 - Medir às segundas: alcance de não seguidores e compartilhamentos. Até 31/12/2026.
+
+## A CNN entra com pauta e vídeo, e as fontes que o servidor alcança (16/12/2026)
+
+O dono mandou uma lista de sites para a VPS coletar sem o Mac. Cada um foi medido da própria
+VPS, com o agente declarado, dentro do robots.txt e com uma tentativa por endereço.
+
+- **CNN: pauta e vídeo.** O RSS dela parou em 2023; a lista viva é o `sitemap/news.xml`, e
+  `collectFromSource` passou a ler sitemap de notícias. A página do vídeo declara o MP4 em
+  1080p e a legenda com tempo, e o coletor da VPS manda até dez por rodada (`cnn.py`, em
+  `reuters-scraper`), sem abrir o Chrome.
+- **Só pauta:** NBC, ABC, Wired, Veja e BBC. NBC proíbe o arquivo do vídeo no robots.txt e a
+  BBC só tem o player. A foto que esses sites mostram é quase sempre de agência e pequena
+  (de 800 a 1.200 px de largura), abaixo do mínimo do acervo.
+- **Fora:** USA Today (402, pede pagamento), Washington Post (a manchete vem, o texto não),
+  El País Brasil (parado em 2021), Yahoo Tech e Brazilian Times (sem feed). NPR, Folha, BBC
+  Brasil e Not Journal já eram fonte.
+- **A foto da AP não entrou.** A página de assunto tem 30 fotos com legenda e autor, mas a AP
+  respondeu 403 à VPS, e recusa não se contorna.

@@ -2690,3 +2690,25 @@ os dois PRs, e o site não foi afetado.
 contêiner recebeu, por impressão digital, e não o que se pediu para colar. E
 verificador encadeado com `&&` precisa do próprio código de saída, nunca o de
 um `grep` ou `head` no meio.
+
+### 15/12/2026: a Meta recusou nove posts aprovados, e nenhum voltava sozinho
+
+**Sintoma.** Das 14:30 de 15/12 às 8:15 de 16/12 todo post falhou com "(#10)
+Requires instagram_content_publish permission". Em 08/12, também a partir das
+14:30, outros 12 tinham falhado com "Object does not exist / missing
+permissions". Nos dois casos voltou sem mudança no código nem no token.
+
+**Causa provável, ainda não provada.** O dono moveu o `@eua.journal` para a BM
+da Imigrar, e o app e o usuário do sistema que publica ("Sistemaia") ficaram na
+BM Para Testes. Desde então o acesso depende do compartilhamento entre as duas
+empresas. Falta casar a data da mudança com a das falhas. O token era válido e
+tinha a permissão o tempo todo: a permissão do TOKEN e o acesso à CONTA são
+coisas diferentes, e `debug_token` só mostra a primeira.
+
+**Corrigido.** A recusa de permissão na criação do container deixou de ser
+`failed`: o post volta para a agenda 30 minutos depois, sem colar em outro e
+fora da madrugada, por até 24 horas (`instagram/nova-tentativa.ts`). Só antes
+de publicar, porque ali tentar de novo não duplica post.
+
+**Lição.** Falha de plataforma externa que se resolve sozinha não pode ter um
+estado final como primeira resposta. Os 12 de 08/12 já tinham mostrado isso.

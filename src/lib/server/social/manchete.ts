@@ -63,8 +63,8 @@ import { instrucaoVigente, preencherMarcadores } from "../instrucoes";
 export const FORMA_DA_MANCHETE = {
   /** Abaixo disto é rótulo, não manchete: cabe na tela e não decide nada. */
   minimoDePalavras: 6,
-  /** O que o prompt pede: dez palavras é onde cabe a escala (método de 06/10/2026). */
-  alvoMinimoDePalavras: 10,
+  /** O que o prompt pede. Era 10 (método de 06/10/2026); desceu para 8 com a regra 11 do dono, manchete simples. */
+  alvoMinimoDePalavras: 8,
   /** Medido: acima disto nem a faixa da arte segura em corpo legível. */
   maximoDePalavras: 18,
   minimoDeCaracteres: 45,
@@ -124,7 +124,7 @@ A FORMA. De duas partes, e os dois-pontos são UMA opção, não o padrão: nas 
   "Emprego nos EUA muda pouco e taxa de desemprego fica em 4,2% em setembro" (post real de 05/10/2026)
   "Gilmar Mendes em sessão sobre Moraes: 'até a máfia tem ética'"
 
-TAMANHO: de {{alvo_de_palavras}} a {{maximo_de_palavras}} palavras, de {{minimo_de_caracteres}} a {{maximo_de_caracteres}} caracteres. São de três a quatro linhas na arte. Com menos de {{alvo_de_palavras}} palavras não cabe a escala, que é a metade que faz a manchete valer.
+TAMANHO: de {{alvo_de_palavras}} a {{maximo_de_palavras}} palavras, de {{minimo_de_caracteres}} a {{maximo_de_caracteres}} caracteres. São de três a quatro linhas na arte. A frase curta que diz o fato inteiro vence a longa.
 
 O DETALHE VEM DO PACOTE FACTUAL. Se não houver número, prazo nem citação, a segunda parte é o efeito concreto que a fonte descreve, com as palavras dela. E nomear o leitor é obrigação de FORMA, nunca licença para inventar alcance: o grupo afetado sai da fonte. Continua proibido escrever que algo "muda o cenário para brasileiros" quando o pacote não diz isso.
 
@@ -194,7 +194,7 @@ Pares reais da fila de 08/12/2026 (o errado foi devolvido pelo dono; o certo foi
   Certo:  "Jensen Huang volta ao Congresso nesta quinta, pela terceira vez desde o caso com Alice Huang"
 Par real da fila de 16/12/2026:
   Errado: "Astra prevê a senha do celular, e IA da OpenAI descobre PIN com tela oculta"
-  Certo:  "IA do ChatGPT descobre senha do celular só pelo movimento dos dedos, em 4 de 5 testes"`;
+  Certo:  "IA do ChatGPT descobre a senha do celular sem ver a tela em 4 de 5 testes"`;
 
 /**
  * A regra do código, já com os números. É o texto que valia antes de 05/10/2026,

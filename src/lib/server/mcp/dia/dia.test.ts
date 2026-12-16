@@ -67,7 +67,7 @@ describe("a triagem", () => {
     );
     const outra = coletada({ storyId: "o", url: "https://c.com/o", sourceDomain: "c.com", title: "Outra fonte conta outra coisa" });
     const r = preFiltrar([...bb, ...rt, outra], new Set(), { agoraMs: AGORA, teto: 6, prioritaria: peso });
-    expect(r.map((c) => c.storyId)).toEqual(["b0", "r0", "b1", "r1", "b2", "b3"]);
+    expect(r.map((c) => c.storyId)).toEqual(["b0", "r0", "b1", "r1", "o", "b2"]);
     const todas = preFiltrar([...bb, ...rt, outra], new Set(), { agoraMs: AGORA, prioritaria: peso });
     expect(todas.map((c) => c.storyId)).toContain("o");
   });

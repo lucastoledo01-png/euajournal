@@ -4,6 +4,10 @@ import { MARCA } from "@/lib/marca";
 import { envDoListmonk } from "../credenciais-do-projeto";
 import { createListmonkClient } from "../listmonk";
 import type { Ramo } from "./contrato";
+import { NOTICIA_VELHA } from "./fila";
+import { resolverCapacidade } from "../capacidades";
+import { horasDeValidade, instanteDoFato } from "../mcp/dia/perecidade";
+import { datasDaPeca } from "../mcp/dia/perecidade-store";
 import type { AdaptadorDePecas, PecaLida, ProjetoDaFila, ResultadoDoDespacho } from "./fila";
 import { hashDaNewsletter, hashDoArtigo, hashDoPlano, hashDoPostDaLinha } from "./hash";
 import { itensEditados } from "../mcp/dia/plano-na-fila";
@@ -331,6 +335,20 @@ export function criarAdaptadorSupabase(
       });
       if (!r.ok || !r.id) return { ok: false, motivo: `Listmonk: ${"reason" in r ? r.reason : "sem id de campanha"}` };
       return { ok: true, detalhe: `campanha #${r.id} disparada no Listmonk` };
+    },
+
+    async perecidade(ramo, pecaId, resumo, quandoMs) {
+      if (ramo !== "post" && ramo !== "artigo") return null;
+      if (resolverCapacidade("perecidade", () => "off", projeto as never) !== "enforce") return null;
+      const storyId =
+        ramo === "post" ? s((await lerLinha("social_posts", "story_id", pecaId))?.story_id) : (resumo.contexto?.pautas?.[0]?.storyId ?? "");
+      if (!storyId) return null;
+      const datas = await datasDaPeca(client, projeto.id, storyId);
+      const fato = datas ? instanteDoFato(datas.fatoEm, datas.publicadoEm) : null;
+      const limite = horasDeValidade(projeto as never);
+      if (fato === null || quandoMs - fato <= limite * 3_600_000) return null;
+      const dia = new Date(fato - 3 * 3_600_000).toISOString().slice(0, 10).split("-").reverse().join("/");
+      return { codigo: NOTICIA_VELHA, detalhe: `o fato é de ${dia} e teria ${Math.round((quandoMs - fato) / 3_600_000)} horas na hora de publicar (limite: ${limite})` };
     },
 
     async retirar(ramo, pecaId, tipo, motivo) {

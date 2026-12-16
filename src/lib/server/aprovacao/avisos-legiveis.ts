@@ -149,6 +149,8 @@ export function traduzirAviso(aviso: AvisoDaPeca, ramo?: Ramo): AvisoLegivel {
     }
     case "QA_APONTAMENTO":
       return { ...base, gravidade: "confira", frase: `A revisão automática apontou: ${d}` };
+    case "NOTICIA_VELHA":
+      return { ...base, gravidade: "confira", frase: `Notícia velha: ${d}. Aprovar publica assim mesmo.` };
     case "SOCIAL_GUARD":
       return { ...base, gravidade: "confira", frase: "A conferência do post não aprovou de primeira. Leia a legenda e a arte com atenção." };
   }

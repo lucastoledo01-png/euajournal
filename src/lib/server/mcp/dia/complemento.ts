@@ -4,7 +4,7 @@ import { AnguloSchema, motivosDoAngulo, REGRA_DO_ANGULO } from "./angulo";
 import { blocoDaFundacao } from "@/lib/server/editorial/fundacao";
 import type { Project } from "@/lib/server/projects";
 import type { Tarefa, TarefasStore } from "../tarefas-store";
-import { blocoDoPerfil, motivosDaPonte, REGRA_DA_PONTE, motivosDaPautaFria, motivosDeFormato, linhaDoReel, marcasDaPauta, REGRA_DA_PAUTA_FRIA, REGRA_DA_RELEVANCIA, REGRA_DO_ASSUNTO_ANTIGO, type MaterialDoPlano, type PautaDoPlano } from "./plano";
+import { blocoDoPerfil, motivosDaPonte, REGRA_DA_PONTE, motivosDaPautaFria, motivosDeFormato, linhaDoReel, marcasDaPauta, REGRA_DA_PAUTA_FRIA, REGRA_DA_RELEVANCIA, REGRA_DO_ASSUNTO_ANTIGO, type DepsDoPlano, type MaterialDoPlano, type PautaDoPlano } from "./plano";
 import { FORMATOS_DO_POST, postsDoPlano, type ItensDoPlano, type PlanoDoDia, type PlanosStore } from "./plano-store";
 
 /**
@@ -187,9 +187,10 @@ export async function entregarComplemento(
   tarefa: Tarefa,
   resultado: unknown,
   quem: string,
-  deps: { tarefas: TarefasStore; planos: PlanosStore },
+  deps: { tarefas: TarefasStore; planos: PlanosStore; perecidade?: DepsDoPlano["perecidade"] },
 ): Promise<
   | { ok: true; desfecho: "complemento_no_dia"; posts: string[]; reels: string[] }
+  | { ok: true; desfecho: "revisar_perecidade"; tarefa: Tarefa }
   | { ok: true; desfecho: "reparar"; tarefa: Tarefa; motivos: string[] }
 > {
   const material = tarefa.material as unknown as MaterialDoComplemento;
@@ -198,7 +199,12 @@ export async function entregarComplemento(
   if (!lido.success || motivos.length) {
     return { ok: true, desfecho: "reparar", motivos, tarefa: await deps.tarefas.pedirReparo(tarefa.id, resultado, motivos, quem) };
   }
+  const idade = await deps.perecidade?.(tarefa, material.data, [...lido.data.posts, ...lido.data.reels]);
+  if (idade?.tipo === "vencidas") {
+    return { ok: true, desfecho: "reparar", motivos: idade.motivos, tarefa: await deps.tarefas.pedirReparo(tarefa.id, resultado, idade.motivos, quem) };
+  }
   await deps.tarefas.entregar(tarefa.id, resultado, quem);
+  if (idade?.tipo === "revisar") return { ok: true, desfecho: "revisar_perecidade", tarefa: idade.tarefa };
   const plano = await deps.planos.porId(material.planoId);
   if (!plano) throw new Error(`o plano ${material.planoId} não existe mais`);
   const vazio = lido.data.posts.length + lido.data.reels.length === 0;

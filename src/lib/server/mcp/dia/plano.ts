@@ -10,7 +10,8 @@ import type { CandidataPersistida } from "@/lib/server/editorial/candidatos-stor
 import type { CandidatoDeReel } from "@/lib/server/social/reels/candidatos";
 import { canalDoCandidato } from "@/lib/server/social/reels/canais";
 import type { Tarefa, TarefasStore } from "../tarefas-store";
-import { FORMATOS_DO_POST, type ItensDoPlano, type PlanoDoDia, type PlanosStore } from "./plano-store";
+import type { DesfechoDaPerecidade } from "./perecidade";
+import { pautasDoPlano, FORMATOS_DO_POST, type ItensDoPlano, type PlanoDoDia, type PlanosStore } from "./plano-store";
 
 /**
  * O plano do dia (29/10/2026): o Claude propõe quais pautas viram newsletter,
@@ -793,6 +794,8 @@ export type DepsDoPlano = {
   planos: PlanosStore;
   /** Põe o plano na fila de aprovação (ramo `plano`). */
   enfileirar: (plano: PlanoDoDia) => Promise<void>;
+  /** O revisor de perecidade (16/12/2026). Ausente, o plano passa como antes. */
+  perecidade?: (tarefa: Tarefa, data: string, ids: string[]) => Promise<DesfechoDaPerecidade>;
 };
 
 export async function entregarPlano(
@@ -800,14 +803,24 @@ export async function entregarPlano(
   resultado: unknown,
   quem: string,
   deps: DepsDoPlano,
-): Promise<{ ok: true; desfecho: "plano_na_fila"; planoId: string } | { ok: true; desfecho: "reparar"; tarefa: Tarefa; motivos: string[] }> {
+): Promise<
+  | { ok: true; desfecho: "plano_na_fila"; planoId: string }
+  | { ok: true; desfecho: "revisar_perecidade"; tarefa: Tarefa }
+  | { ok: true; desfecho: "reparar"; tarefa: Tarefa; motivos: string[] }
+> {
   const material = tarefa.material as unknown as MaterialDoPlano & { planoId: string };
   const lido = ItensDoPlanoSchema.safeParse(resultado);
   const motivos = lido.success ? conferirPlano(lido.data, material) : [`a resposta não cabe no esquema do plano: ${lido.error.issues[0]?.message ?? ""}`];
   if (!lido.success || motivos.length) {
     return { ok: true, desfecho: "reparar", motivos, tarefa: await deps.tarefas.pedirReparo(tarefa.id, resultado, motivos, quem) };
   }
+  // A data do FATO de cada peça, antes de o plano chegar ao dono (16/12/2026).
+  const idade = await deps.perecidade?.(tarefa, material.data, [...pautasDoPlano(lido.data), ...lido.data.reels]);
+  if (idade?.tipo === "vencidas") {
+    return { ok: true, desfecho: "reparar", motivos: idade.motivos, tarefa: await deps.tarefas.pedirReparo(tarefa.id, resultado, idade.motivos, quem) };
+  }
   await deps.tarefas.entregar(tarefa.id, resultado, quem);
+  if (idade?.tipo === "revisar") return { ok: true, desfecho: "revisar_perecidade", tarefa: idade.tarefa };
   // O link que o dono mandou antes do plano (10/11/2026) continua no dia: o plano proposto não o apaga.
   const anterior = await deps.planos.porId(material.planoId);
   const plano = await deps.planos.atualizar(material.planoId, {

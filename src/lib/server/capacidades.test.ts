@@ -126,6 +126,7 @@ describe("o cardápio de capacidades", () => {
       "landing",
       "ramos",
       "perfis_referencia",
+      "perecidade",
       "acervo",
       "producao_vespera",
       "instrucoes",

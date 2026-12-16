@@ -1,5 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { nomesDoTitulo } from "@/lib/server/editorial/termometro";
+import { blocoDosAntiexemplos } from "@/lib/server/editorial/fundacao";
+import { lerAntiexemplos } from "@/lib/server/aprendizado/antiexemplos";
 import type { DepsDaPerecidade, FatoDaPauta, ItemDaPerecidade } from "./perecidade";
 
 /**
@@ -93,15 +95,18 @@ export function perecidadeSupabase(client: SupabaseClient, projectId: string): D
   }
 
   return {
+    antiexemplos: async () => blocoDosAntiexemplos(await lerAntiexemplos(client, projectId)),
     async fatos(ids) {
       const mapa = new Map<string, FatoDaPauta>();
       for (const l of await candidatas(ids.filter((i) => !ehUuid(i)), "story_id, metadata_json")) {
         const f = (l.metadata_json as { fato?: FatoDaPauta } | null)?.fato;
-        if (f?.fato_em) mapa.set(String(l.story_id), f);
+        // Sem a leitura do leitor (revisão de antes de 16/12 à tarde), a pauta é revista de novo.
+        if (f?.fato_em && f.leitor) mapa.set(String(l.story_id), f);
       }
       for (const l of await videos(ids.filter(ehUuid), "id, metricas")) {
         const f = (l.metricas as { fato?: FatoDaPauta } | null)?.fato;
-        if (f?.fato_em) mapa.set(String(l.id), f);
+        // Sem a leitura do leitor (revisão de antes de 16/12 à tarde), a pauta é revista de novo.
+        if (f?.fato_em && f.leitor) mapa.set(String(l.id), f);
       }
       return mapa;
     },

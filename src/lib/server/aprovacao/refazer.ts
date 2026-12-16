@@ -72,6 +72,8 @@ export type ResultadoDaEtapa =
        * painel o que se espera.
        */
       assincrona?: string;
+      /** Seleção: a peça sai e nada entra no lugar por aqui (16/12/2026). O texto diz quem repõe. */
+      semSubstituta?: string;
     }
   | { ok: false; motivo: string };
 
@@ -105,6 +107,8 @@ export type ResultadoDaRefacao =
       substituta?: PecaParaFila;
       detalhes: string[];
       assincrona?: string;
+      /** Seleção: a peça sai e nada entra no lugar por aqui (16/12/2026). O texto diz quem repõe. */
+      semSubstituta?: string;
     }
   | { ok: false; executadas: Etapa[]; falhou: Etapa; motivo: string };
 
@@ -141,6 +145,7 @@ export async function executarRefacao(
     resumo = { ...resumo, ...(r.resumo ?? {}) };
     if (r.detalhe) detalhes.push(r.detalhe);
     if (r.substituta) substituta = r.substituta;
+    if (r.semSubstituta) return { ok: true, executadas, resumo, detalhes, semSubstituta: r.semSubstituta };
     if (r.assincrona) return { ok: true, executadas, resumo, detalhes, assincrona: r.assincrona };
   }
 

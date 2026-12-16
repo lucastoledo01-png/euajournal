@@ -207,7 +207,11 @@ export const CAPA_EM_CLOSE =
   "sem foto da pessoa em ação, use a pessoa em outro evento recente, a marca legível da empresa ou o lugar do acontecimento. " +
   // 08/12/2026, o dono revendo os 20 carrosséis do dia: cada regra abaixo é uma capa que ele devolveu.
   "Quem a manchete nomeia APARECE na capa, inteiro e no centro do recorte 3:4: o Maduro numa pauta sobre o Maduro, nunca só o soldado ou uma cena sem ele; o Trump centrado, nunca cortado na borda. " +
+  // 16/12/2026, a doação da MacKenzie Scott, "ex-mulher de Jeff Bezos": a capa só tinha ela.
+  "Manchete que nomeia DUAS pessoas pede capa com AS DUAS JUNTAS na mesma foto, rostos inteiros e o meio do par no centro do recorte; procure essa foto antes de aceitar só uma, e só fique com uma se não existir foto boa das duas. " +
   "Empresa nomeada com porta-voz desconhecido do público brasileiro: a capa é o LOGOTIPO legível da empresa (a fachada com o nome, o logo no estande), não o executivo que ninguém reconhece. " +
+  // 16/12/2026: "OpenA" na capa, o nome largo cortado dos dois lados pelo recorte 3:4.
+  "O logotipo aparece INTEIRO no recorte 3:4, com folga dos dois lados. Nome comprido escrito na horizontal (OpenAI, Goldman Sachs, SpaceX) quase nunca cabe: use a foto em que ele aparece menor (a fachada, o celular na mão, o símbolo), nunca o letreiro ocupando a largura toda da foto. " +
   "Político que não é o assunto da pauta não vai para a capa, mesmo que apareça na matéria. " +
   "Pauta de lugar ou acidente sem pessoa nomeada: o lugar do fato visto de cima ou de longe (o aeroporto, o rio, o prédio), nunca um detalhe que não se reconhece. " +
   "Foto de outro assunto (um lançamento de foguete numa pauta de fusão, um palco genérico) é recusa: a imagem tem que contar a mesma história da manchete. " +
@@ -413,6 +417,9 @@ export async function entregarFoto(
     const motivo = "a foto da capa já saiu em outro post ou matéria nos últimos 30 dias: escolha outra (de preferência do banco, do mesmo acontecimento)";
     return { ok: true, desfecho: "reparar", motivos: [motivo], tarefa: await deps.tarefas.pedirReparo(tarefa.id, resultado, [motivo], quem) };
   }
+  // O foco vai com a foto (16/12/2026): a capa trocada herdava o enquadramento da foto anterior e cortava o rosto.
+  const focoDaCapa = (resultado as { foco?: { x?: number; y?: number } } | null)?.foco;
+  if (r.resultado.asset && focoDaCapa) r.resultado.asset.metadata = { ...r.resultado.asset.metadata, foco: focoDaCapa };
   await deps.gravarFoto(tarefa.projectId, r.resultado);
   const extras = await fotosDosSlides(material, resultado, capa, deps.fotoDaWeb, usadasNoDia);
   const entregue =

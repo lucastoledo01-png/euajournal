@@ -3956,3 +3956,25 @@ hoje para publicar amanhã já estourava as 24 horas.
   véspera com notícia da véspera chega velho.
 - **Fora da trava**: o post já liberado que a Meta recusa e o worker tenta de
   novo por até 24 horas.
+
+## O revisor de pauta pergunta o que muda para o leitor, e a manchete fica simples (16/12/2026)
+
+O dono reprovou o carrossel da EA ("o que isso muda na vida de alguém qualificado
+que quer ir para os EUA?") e pediu que o erro não se repetisse. A porta da
+relevância de 12/12 existia e deixou passar: perguntava se havia empresa
+conhecida no fato, e quem respondia era quem tinha escolhido a pauta.
+
+- **O revisor de perecidade virou revisor de pauta**: na mesma tarefa, responde
+  também `leitor` (`mcp/dia/relevancia.ts`): o que muda, o efeito, o trecho da
+  pauta que prova e a nota. Código decide: efeito `nenhum` ou nota abaixo de 5
+  devolve o plano para troca. `conversa_de_massa` cabe, no máximo 2 por dia.
+  Calibrado às cegas com 16 pautas reais. Vale para plano e complemento; o link
+  que o dono manda continua sendo decisão dele.
+- **Pauta reprovada no motor Claude sai sem substituta da esteira**
+  (`comSelecaoDoClaude`). O servidor tinha posto no lugar da EA, sozinho, um post
+  estático da OpenAI, sem revisor nenhum e com o logotipo cortado.
+- **Manchete simples** (regra 11 do dono): uma ideia, palavra comum, uma coisa
+  com um nome só, de 8 a 14 palavras. A clareza pesa igual ao gancho na avaliação.
+- **Capa com duas pessoas na manchete mostra as duas**; logotipo cortado reprova.
+  `usar_slide_na_capa` passou a funcionar: capa e slide trocam de foto. A foto
+  trocada leva o próprio foco (`foco` em `trocar_imagem`).

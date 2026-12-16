@@ -558,16 +558,59 @@ export function capaRepeteSlide(contentJson: unknown, imageUrl: string): number 
   return i >= 0 ? i + 1 : null;
 }
 
+type FotoDoCarrossel = { imageUrl?: string; attribution?: string; foco?: { x: number; y: number } } | null;
+
+function focoValido(v: unknown): { x: number; y: number } | null {
+  const f = v as { x?: unknown; y?: unknown } | null | undefined;
+  const ok = (n: unknown): n is number => typeof n === "number" && n >= 0 && n <= 1;
+  return f && ok(f.x) && ok(f.y) ? { x: f.x, y: f.y } : null;
+}
+
+/**
+ * Pura: quando a capa nova é a foto de um slide, a capa velha vai para o lugar
+ * dela (16/12/2026). Antes a troca era recusada, e o `usar_slide_na_capa` do
+ * revisor de arte nunca funcionava: a capa da MacKenzie Scott ficou sem o
+ * Bezos, com a foto dos dois no slide 4. Null: a foto não está em slide nenhum.
+ */
+export function trocarCapaComSlide(contentJson: unknown, imageUrl: string): { fotos: FotoDoCarrossel[]; foco: { x: number; y: number } | null } | null {
+  const slide = capaRepeteSlide(contentJson, imageUrl);
+  if (!slide) return null;
+  const c = contentJson as { visual?: { imageUrl?: string; attribution?: string; foco?: unknown }; carrossel: { fotos: FotoDoCarrossel[] } };
+  const fotos = [...c.carrossel.fotos];
+  const foco = focoValido(fotos[slide - 1]?.foco);
+  const velha = c.visual?.imageUrl;
+  if (velha && identidadeDaImagem(velha) !== identidadeDaImagem(imageUrl)) {
+    const focoVelho = focoValido(c.visual?.foco);
+    fotos[slide - 1] = { imageUrl: velha, attribution: c.visual?.attribution ?? "", ...(focoVelho ? { foco: focoVelho } : {}) };
+  }
+  return { fotos, foco };
+}
+
 export async function trocarNoPost(a: Aprovacao, asset: AssetVisual, client: SupabaseClient): Promise<string | null> {
   const { data: linha } = await client.from("social_posts").select("story_id, content_json").eq("id", a.pecaId).maybeSingle();
-  const repetido = capaRepeteSlide(linha?.content_json, asset.imageUrl);
-  if (repetido) return `a foto nova já é a do slide ${repetido} deste carrossel; escolha outra para a capa`;
+  // A foto já está num slide: as duas trocam de lugar, e nenhuma se repete (16/12/2026).
+  const troca = trocarCapaComSlide(linha?.content_json, asset.imageUrl);
+  const foco = focoValido(asset.metadata?.foco) ?? troca?.foco ?? null;
   const storyId = typeof linha?.story_id === "string" && linha.story_id ? linha.story_id : a.pecaId;
   const ganchos = criarGanchosDeProducao({ ...mundoDeProducao(), imagem: async () => resultadoFixo(storyId, asset) });
   const motivo = "foto trocada pelo Claude no MCP";
   const imagem = await ganchos.post?.imagem?.({ aprovacao: a, etapa: "imagem", naoRepetir: "", motivo, culpada: "imagem" });
   if (!imagem) return "o post não tem troca de imagem";
   if (!imagem.ok) return imagem.motivo;
+  // O foco é da FOTO: o da anterior cortava quem está na nova.
+  const { data: depois } = await client.from("social_posts").select("content_json").eq("id", a.pecaId).maybeSingle();
+  const cj = (depois?.content_json ?? {}) as Record<string, unknown>;
+  const { error } = await client
+    .from("social_posts")
+    .update({
+      content_json: {
+        ...cj,
+        visual: { ...((cj.visual ?? {}) as Record<string, unknown>), foco },
+        ...(troca ? { carrossel: { ...((cj.carrossel ?? {}) as Record<string, unknown>), fotos: troca.fotos } } : {}),
+      },
+    })
+    .eq("id", a.pecaId);
+  if (error) return `o enquadramento da foto nova não foi gravado: ${error.message}`;
   const arte = await ganchos.post?.arte?.({ aprovacao: a, etapa: "arte", naoRepetir: "", motivo, culpada: "imagem" });
   if (!arte) return "o post não tem refação de arte";
   if (!arte.ok) return `a foto foi gravada, mas a arte não recongelou: ${arte.motivo}`;
@@ -631,6 +674,8 @@ export async function trocarImagem(
     pagina?: unknown;
     licenca?: unknown;
     legenda?: unknown;
+    /** Onde está o rosto na foto nova (x e y de 0 a 1). Duas pessoas: o meio do par. */
+    foco?: unknown;
   },
   client: SupabaseClient = getSupabaseAdminClient(),
 ): Promise<Resposta> {
@@ -661,6 +706,8 @@ export async function trocarImagem(
       ? await assetEscolhido(`c:${doCommons}`)
       : await assetDaWeb(acesso.projeto.id, { url: imagemUrl, autor, fonte: fonteDaWeb, pagina: txt(args.pagina, 2000), licenca: txt(args.licenca, 120) });
   if (typeof asset === "string") return recusa(422, asset);
+  const foco = focoValido(args.foco);
+  if (foco) asset.metadata = { ...asset.metadata, foco };
 
   const gravar = () => (a.ramo === "artigo" ? trocarNoArtigo(client, a, asset, legenda) : trocarNoPost(a, asset, client));
   /*

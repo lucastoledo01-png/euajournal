@@ -3,7 +3,7 @@ import { tarefasEmMemoria } from "../tarefas-store";
 import { conferirPerecidade, entregarPerecidade, horasDeValidade, instanteDoFato, instrucaoDaPerecidade, motivosDosVencidos, passarPelaPerecidade, type FatoDaPauta, type ItemDaPerecidade } from "./perecidade";
 import { maisParecidos } from "./perecidade-store";
 
-const fato = (fato_em: string, tipo: FatoDaPauta["tipo"] = "acontecimento", prova = "reinstates Jensen Huang as CEO"): FatoDaPauta => ({ fato: "a volta de Jensen Huang", fato_em, tipo, prova, fonte_url: "" });
+const fato = (fato_em: string, tipo: FatoDaPauta["tipo"] = "acontecimento", prova = "reinstates Jensen Huang as CEO"): FatoDaPauta => ({ fato: "a volta de Jensen Huang", fato_em, tipo, prova, fonte_url: "", leitor: { o_que_muda: "nada", efeito: "nenhum", trecho: "", nota: 2 } });
 const jensen: ItemDaPerecidade = {
   id: "v1",
   titulo: "Trump Says Nvidia's Board Was Right to Bring Back Huang as CEO",
@@ -78,6 +78,7 @@ describe("a tarefa", () => {
     const volta = await passarPelaPerecidade({ id: "p" } as never, origem, "2026-12-16", ["v1"], deps);
     expect(volta).toMatchObject({ tipo: "vencidas" });
     expect((volta as { motivos: string[] }).motivos[0]).toContain("23/11/2026");
+    expect((volta as { motivos: string[] }).motivos[1]).toContain("SEM RELEVÂNCIA");
   });
 });
 

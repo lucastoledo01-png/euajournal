@@ -13,7 +13,7 @@ const SECOES: SecaoInstitucional[] = [
     titulo: "Que dados coletamos",
     paragrafos: [
       "Quando você assina a newsletter, guardamos o seu e-mail e, se você informar, o seu nome. Quando você comenta uma palavra-chave no nosso Instagram e pede um conteúdo por mensagem direta, podemos receber o seu nome de usuário e os dados que você mesmo enviar na conversa, como e-mail, nome e telefone.",
-      "Ao navegar no portal, e só se você aceitar os cookies de medição, ferramentas de análise registram dados de uso, como as páginas visitadas, o tempo de leitura, o tipo de aparelho e a região aproximada. Se você recusar, essas ferramentas não são ativadas.",
+      "Ao navegar no portal, e só se você aceitar os cookies de medição, ferramentas de análise registram dados de uso, como as páginas visitadas, o tempo de leitura, o tipo de aparelho e a região aproximada. Se você recusar, essas ferramentas não são ativadas. À parte delas, o portal conta as páginas vistas sem cookies e sem identificar você: guardamos só a página, o site de onde a visita veio e se o acesso foi por celular ou computador.",
     ],
   },
   {

@@ -3987,3 +3987,12 @@ portal ainda mandava dizer o país. `REGRAS_DO_DONO_PARA_A_MANCHETE` entrou no
 contrato da matéria, a fonte sem nome ("diz startup dos EUA") sai do fim do título
 em código, e o título com o país de enchimento volta uma vez para quem escreve. O
 `titulo_seo` continua dizendo o país, porque aparece no Google fora do nosso site.
+
+## O contador de visitas próprio, sem cookies (16/12/2026)
+
+O GA4 só vê quem aceita os cookies: em sete dias viu duas pessoas. O portal passou
+a gravar cada página vista em `pageviews` (`src/lib/server/visitas.ts`): o caminho, a
+origem (Instagram, Google, ChatGPT ou o domínio) e se era celular. Nunca IP, cookie
+nem o navegador da pessoa, e por isso fica fora do banner de consentimento. Visita é
+a página que não veio do próprio site; robô e quem já abriu o painel não contam. O
+número de "visitantes estimados" (páginas vezes 0,75) saiu do painel: era inventado.

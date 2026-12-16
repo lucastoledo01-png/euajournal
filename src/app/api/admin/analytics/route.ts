@@ -1,7 +1,29 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getAllArticlesForAdmin } from "@/lib/server/articles-service";
 import { getSupabaseAdminClient } from "@/lib/server/supabase-admin";
 import { requireAdmin } from "@/lib/server/api-auth";
+import { resumirVisitas, type LinhaDeVisita } from "@/lib/server/visitas";
+
+const DIAS = 7;
+const PAGINA = 1000;
+const TETO = 50_000;
+
+/** As páginas vistas do período, de mil em mil: o PostgREST não devolve mais que isso por vez. */
+async function lerVisitas(supabase: ReturnType<typeof getSupabaseAdminClient>): Promise<LinhaDeVisita[]> {
+  const desde = new Date(Date.now() - DIAS * 86_400_000).toISOString();
+  const linhas: LinhaDeVisita[] = [];
+  for (let de = 0; de < TETO; de += PAGINA) {
+    const { data, error } = await supabase
+      .from("pageviews")
+      .select("path, referrer, user_agent, created_at")
+      .gte("created_at", desde)
+      .order("created_at", { ascending: false })
+      .range(de, de + PAGINA - 1);
+    if (error) throw new Error(`não consegui ler as visitas: ${error.message}`);
+    linhas.push(...((data ?? []) as LinhaDeVisita[]));
+    if ((data ?? []).length < PAGINA) break;
+  }
+  return linhas;
+}
 
 export async function GET(req: NextRequest) {
   const authErr = await requireAdmin(req);
@@ -14,22 +36,10 @@ export async function GET(req: NextRequest) {
     .from("newsletter_leads")
     .select("*", { count: "exact", head: true });
 
-  // 2. Pageviews Reais
-  const { count: realPageviews } = await supabase
-    .from("pageviews")
-    .select("*", { count: "exact", head: true });
-
   // 3. Comentários Reais
   const { count: realComments } = await supabase
     .from("article_comments")
     .select("*", { count: "exact", head: true });
-
-  // 4. Artigos
-  const articles = await getAllArticlesForAdmin();
-  const sortedArticles = [...articles].sort((a, b) => (b.view_count || 0) - (a.view_count || 0));
-
-  const totalReadingMinutes = articles.reduce((acc, art) => acc + (art.reading_minutes || 5), 0);
-  const avgReadingTime = articles.length > 0 ? Math.round(totalReadingMinutes / articles.length) : 5;
 
   // 5. Eventos da plataforma
   const { data: recentEvents } = await supabase
@@ -38,34 +48,21 @@ export async function GET(req: NextRequest) {
     .order("created_at", { ascending: false })
     .limit(10);
 
-  // 6. Pageviews recentes
-  const { data: recentPageviews } = await supabase
-    .from("pageviews")
-    .select("*")
-    .order("created_at", { ascending: false })
-    .limit(15);
-
-  const totalViews = realPageviews || 0;
-  const uniqueVisitors = totalViews > 0 ? Math.max(1, Math.round(totalViews * 0.75)) : 0;
+  let visitas;
+  try {
+    visitas = resumirVisitas(await lerVisitas(supabase), "America/Sao_Paulo");
+  } catch (e) {
+    return NextResponse.json({ ok: false, error: e instanceof Error ? e.message : String(e) }, { status: 500 });
+  }
 
   return NextResponse.json({
     ok: true,
     analytics: {
-      totalPageviews: totalViews,
-      uniqueVisitors,
+      dias: DIAS,
+      visitas,
       totalLeads: realLeads || 0,
       totalComments: realComments || 0,
-      avgReadingTime,
-      topArticles: sortedArticles.slice(0, 5).map((a) => ({
-        slug: a.slug,
-        title: a.title,
-        views: a.view_count || 0,
-        category: a.category,
-        readTime: `${a.reading_minutes || 5} min`,
-        status: a.status,
-      })),
       recentEvents: recentEvents || [],
-      recentPageviews: recentPageviews || [],
     },
   });
 }

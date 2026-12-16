@@ -27,6 +27,14 @@ describe("a triagem não é de uma fonte só (16/12/2026)", () => {
     expect(new Set(r.map((c) => c.sourceDomain)).size).toBe(61);
   });
 
+  it("o Google Notícias, com um site por resultado, não toma a vaga das fontes diretas", () => {
+    const google = Array.from({ length: 300 }, (_, i) => ({ ...noticia(`site${i}.com`, 0), url: `https://news.google.com/rss/articles/${i}`, title: `Busca ${i} palavra${i}` }));
+    const diretas = Array.from({ length: 60 }, (_, f) => leva(`fonte${f}.com`, 3)).flat();
+    const r = preFiltrar([...google, ...diretas, ...leva("bloomberg.com", 100)], new Set(), { agoraMs: AGORA, prioritaria: (d) => (d === "bloomberg.com" ? 2 : 0) });
+    expect(r.filter((c) => c.url.includes("news.google."))).toHaveLength(20);
+    expect(new Set(r.filter((c) => /^fonte/.test(c.sourceDomain ?? "")).map((c) => c.sourceDomain)).size).toBe(60);
+  });
+
   it("sem as outras fontes, a prioritária completa as vagas", () => {
     const r = preFiltrar(leva("bloomberg.com", 300), new Set(), { agoraMs: AGORA, prioritaria: () => 2 });
     expect(r).toHaveLength(TETO_DA_TRIAGEM);

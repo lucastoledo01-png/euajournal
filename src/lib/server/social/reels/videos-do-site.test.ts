@@ -17,9 +17,9 @@ const REUTERS = {
 
 describe("os vídeos do site que o coletor manda", () => {
   it("aceita o vídeo da Reuters e recusa site de fora e página de outro domínio", () => {
-    const { videos, recusados } = lerVideosDoSite([REUTERS, { ...REUTERS, site: "cnn" }, { ...REUTERS, url: "https://evil.com/x" }]);
+    const { videos, recusados } = lerVideosDoSite([REUTERS, { ...REUTERS, site: "fox" }, { ...REUTERS, url: "https://evil.com/x" }]);
     expect(videos).toHaveLength(1);
-    expect(recusados.map((r) => r.motivo)).toEqual(["site fora da lista (reuters, bloomberg, cspan, ap, cnbc)", "a página não é do site"]);
+    expect(recusados.map((r) => r.motivo)).toEqual(["site fora da lista (reuters, bloomberg, cspan, ap, cnbc, cnn)", "a página não é do site"]);
   });
 
   it("vira candidato de Reel com crédito, legenda com tempo e nota acima do YouTube", () => {

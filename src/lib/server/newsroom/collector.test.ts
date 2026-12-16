@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { corpoUtil, janelaDaFonte, parseRSSItems, textoDoFeed } from "./collector";
+import { corpoUtil, ehSitemapDeNoticias, janelaDaFonte, lerSitemapDeNoticias, parseRSSItems, textoDoFeed } from "./collector";
 
 
 describe("parseRSSItems", () => {
@@ -103,5 +103,27 @@ describe("textoDoFeed", () => {
   it("sem declaração, continua UTF-8", () => {
     const bytes = new TextEncoder().encode("<rss><title>Preço</title></rss>");
     expect(textoDoFeed(bytes, null)).toContain("Preço");
+  });
+});
+
+describe("sitemap de notícias (CNN, 16/12/2026)", () => {
+  const item = (loc: string, titulo: string, data: string) =>
+    `<url><loc>${loc}</loc><news:news><news:publication_date>${data}</news:publication_date><news:title>${titulo}</news:title></news:news></url>`;
+  const XML = `<urlset xmlns:news="x">${[
+    item("https://www.cnn.com/2026/12/16/business/a", "Jobs &amp; pay", "2026-12-16T22:47:51.792Z"),
+    item("https://www.cnn.com/2026/12/16/us/video/b", "Vídeo", "2026-12-16T22:00:00Z"),
+    item("https://www.cnn.com/coupons/c", "Cupom", "2026-12-16T22:00:00Z"),
+    item("https://www.cnn.com/2026/12/16/us/d", "Sem data", ""),
+  ].join("")}</urlset>`;
+
+  it("lê só matéria com data, sem vídeo nem página institucional", () => {
+    expect(ehSitemapDeNoticias(XML)).toBe(true);
+    expect(lerSitemapDeNoticias(XML)).toMatchObject([
+      { title: "Jobs & pay", url: "https://www.cnn.com/2026/12/16/business/a", publishedAt: "2026-12-16T22:47:51.792Z" },
+    ]);
+  });
+
+  it("não confunde RSS com sitemap", () => {
+    expect(ehSitemapDeNoticias("<rss><channel><item><title>x</title></item></channel></rss>")).toBe(false);
   });
 });

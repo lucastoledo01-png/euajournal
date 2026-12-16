@@ -26,6 +26,11 @@ export const SITES_DE_VIDEO = {
    */
   ap: { credito: "AP", hosts: ["apnews.com"] },
   cnbc: { credito: "CNBC", hosts: ["cnbc.com"] },
+  /*
+   * CNN (16/12/2026, pedido do dono): a página declara o MP4 em 1080p e a
+   * legenda com tempo, e responde também à VPS, sem o Chrome do coletor.
+   */
+  cnn: { credito: "CNN", hosts: ["cnn.com", "warnermediacdn.com"] },
 } as const;
 
 export type SiteDeVideo = keyof typeof SITES_DE_VIDEO;

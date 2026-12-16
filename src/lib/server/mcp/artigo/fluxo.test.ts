@@ -17,4 +17,24 @@ describe("o título de busca da matéria do Claude", () => {
     expect(entregar).not.toHaveBeenCalled();
     expect((r as { motivos: string[] }).motivos[0]).toMatch(/titulo_seo" tem \d+ caracteres; o teto é 60/);
   });
+
+  it("pergunta uma vez pelo país de enchimento no título, e aceita a segunda entrega", async () => {
+    const pedirReparo = vi.fn(async () => ({ id: "t1" }));
+    const entregar = vi.fn(async () => { throw new Error("chegou à entrega"); });
+    const deps = { tarefas: { pedirReparo, entregar } } as unknown as DepsDoArtigo;
+    const artigo = {
+      titulo: "Amazon leva entrega de mercado a mais de 300 cidades dos EUA",
+      titulo_seo: "Amazon entrega em 30 minutos em 300 cidades dos EUA",
+      descricao_seo: "A entrega em 30 minutos da Amazon chega a mais de 300 cidades em 18 estados.",
+      abertura: ["A Amazon ampliou a entrega."],
+      secoes: [{ intertitulo: "O que muda?", paragrafos: ["A entrega chega a 300 cidades."] }],
+    };
+    const tarefa = { id: "t1", tipo: "escrever_artigo", material: { storyId: "s1" }, instrucao: {} };
+    const r = await entregarTarefaDoArtigo({} as Project, tarefa as never, artigo, "claude", deps);
+    expect(r.desfecho).toBe("reparar");
+    expect((pedirReparo.mock.calls[0] as unknown[])[4]).toMatchObject({ paisConferido: true });
+    await expect(
+      entregarTarefaDoArtigo({} as Project, { ...tarefa, instrucao: { paisConferido: true } } as never, artigo, "claude", deps),
+    ).rejects.toThrow("chegou à entrega");
+  });
 });

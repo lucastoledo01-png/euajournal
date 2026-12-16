@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { callOpenAIJSON, getAIProviderConfig } from "../newsroom/ai-provider";
-import { limparVicios } from "../newsroom/anti-vicios";
+import { limparVicios, semVeiculoNoTitulo } from "../newsroom/anti-vicios";
+import { REGRAS_DO_DONO_PARA_A_MANCHETE } from "../social/manchete";
 import { REGRA_DO_DOLAR } from "../editorial/dolar-em-portugues";
 import type { PautaAvaliada } from "../editorial/guarda";
 import type { PacoteFactual } from "../editorial/pacote-factual";
@@ -83,7 +84,7 @@ export type Tabela = z.infer<typeof TabelaSchema>;
 
 export const ArtigoSchema = z.object({
   /** O título da página. Diz o assunto com as palavras de quem busca. */
-  titulo: z.string().min(10),
+  titulo: z.string().transform(semVeiculoNoTitulo).pipe(z.string().min(10)),
   subtitulo: aparar(220).pipe(z.string()).default(""),
   /** O título que vai para o resultado de busca. O Google corta perto de 60. */
   titulo_seo: aparar(70).pipe(z.string().min(10)),
@@ -161,6 +162,7 @@ REGRA DE FATO, acima de qualquer outra:
 
 FORMA (o contrato do JSON):
 - Sem travessão. Sem emoji. Sem saudação nem despedida.
+- "titulo": segue as REGRAS DO DONO abaixo, as mesmas da manchete do Instagram. Elas valem sobre qualquer outra regra de título desta instrução.
 - "subtitulo": a linha fina, uma frase que acrescenta ao título e não o repete.
 - "titulo_seo": o título do resultado de busca, ATÉ 60 caracteres contando espaços, frase inteira (nunca cortada no meio de um número ou de uma expressão). Abre pelo nome próprio ou pelo assunto que a pessoa digitaria, e diz o país (EUA, o órgão, a cidade ou a moeda). Sigla só com o nome junto. Não é cópia do "titulo": é a versão curta dele.
 - "descricao_seo": de 120 a 155 caracteres, frase inteira, que acrescenta ao "titulo_seo" (um número, um prazo, quem é afetado) em vez de repetir as palavras dele.
@@ -175,6 +177,9 @@ FORMA (o contrato do JSON):
 TEMAS PERMITIDOS EM "assuntos" (por editoria; use o nome exato):
 ${temasParaOPrompt()}
 ${opcoes.variasFontes ? `\n${CONTRATO_DE_VARIAS_FONTES}\n` : ""}
+${REGRAS_DO_DONO_PARA_A_MANCHETE}
+Exceção: só o "titulo_seo", que aparece no Google fora do nosso site, continua dizendo o país.
+
 Devolva EXCLUSIVAMENTE este JSON:
 {"titulo":"...","subtitulo":"...","titulo_seo":"...","descricao_seo":"...","essencial":["..."],"abertura":["...[[...]]...","..."],"secoes":[{"intertitulo":"...?","paragrafos":["..."]}],"tabela":{"titulo":"...","colunas":["...","..."],"linhas":[["...","..."]]},"significado":[],"perguntas":[{"pergunta":"...","resposta":"..."}],"assuntos":["..."]}
 `.trim();

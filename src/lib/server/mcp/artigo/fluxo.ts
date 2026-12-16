@@ -5,7 +5,7 @@ import type { Project } from "@/lib/server/projects";
 import { pautaAvaliadaDoContexto, pautaDaCandidata } from "@/lib/server/aprovacao/contexto-de-producao";
 import type { CandidataPersistida } from "@/lib/server/editorial/candidatos-store";
 import { aceitarClaims, montarSystemDeClaims, montarUserDeClaims, RespostaDeClaimsSchema } from "@/lib/server/editorial/claims-semanticas";
-import { limparVicios } from "@/lib/server/newsroom/anti-vicios";
+import { paisDeEnchimento, limparVicios } from "@/lib/server/newsroom/anti-vicios";
 import {
   ArtigoSchema,
   auditarArtigo,
@@ -122,6 +122,24 @@ async function entregarEscrita(tarefa: Tarefa, resultado: unknown, quem: string,
   if (!lido.success) {
     const motivos = [`a resposta não cabe no esquema da matéria: ${lido.error.issues[0]?.message ?? ""}`];
     return { ok: true, desfecho: "reparar", motivos, tarefa: await deps.tarefas.pedirReparo(tarefa.id, resultado, motivos, quem) };
+  }
+  /*
+   * O país de enchimento no título (16/12/2026: "..., diz startup dos EUA" no
+   * portal, com a regra valendo só no Instagram). Pergunta UMA vez: se o país
+   * é parte do fato, a mesma resposta entregue de novo passa.
+   */
+  const pais = paisDeEnchimento(lido.data.titulo);
+  const instrucao = (tarefa.instrucao ?? {}) as Record<string, unknown>;
+  if (pais && !instrucao.paisConferido) {
+    const motivos = [
+      `o título tem "${pais}", e o portal já é sobre os EUA (regra 8 do dono): tire e use as palavras no fato. Se o país é parte do fato, entregue o título como está`,
+    ];
+    return {
+      ok: true,
+      desfecho: "reparar",
+      motivos,
+      tarefa: await deps.tarefas.pedirReparo(tarefa.id, lido.data, motivos, quem, { ...instrucao, paisConferido: true }),
+    };
   }
   const entregue = await deps.tarefas.entregar(tarefa.id, lido.data, quem);
   const auditoria = await deps.tarefas.abrir({

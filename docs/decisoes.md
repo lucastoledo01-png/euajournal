@@ -3978,3 +3978,12 @@ conhecida no fato, e quem respondia era quem tinha escolhido a pauta.
 - **Capa com duas pessoas na manchete mostra as duas**; logotipo cortado reprova.
   `usar_slide_na_capa` passou a funcionar: capa e slide trocam de foto. A foto
   trocada leva o próprio foco (`foco` em `trocar_imagem`).
+
+## As regras de título do Instagram valem no portal e na newsletter (16/12/2026)
+
+O portal saiu com "..., diz startup dos EUA" no mesmo dia em que o post da mesma
+pauta saiu certo: as regras do dono só iam para o prompt do Instagram, e a voz do
+portal ainda mandava dizer o país. `REGRAS_DO_DONO_PARA_A_MANCHETE` entrou no
+contrato da matéria, a fonte sem nome ("diz startup dos EUA") sai do fim do título
+em código, e o título com o país de enchimento volta uma vez para quem escreve. O
+`titulo_seo` continua dizendo o país, porque aparece no Google fora do nosso site.

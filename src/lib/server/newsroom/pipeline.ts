@@ -405,7 +405,7 @@ ESTRUTURA DO JSON DE SAÍDA (retorne exclusivamente este JSON estrito):
     {
       "rank": 1,
       "category": "Categoria curta da pauta, coerente com o nicho da publicação",
-      "title": "O QUE MUDOU + PARA QUEM IMPORTA. Máximo 95 caracteres. Sem jargão sozinho, sem órgão praticando ato burocrático. Tem que dar para saber de que país é a notícia lendo só o título. Fato positivo com porém abre pelo fato.",
+      "title": "O QUE MUDOU + PARA QUEM IMPORTA. Máximo 95 caracteres. Sem jargão sozinho, sem órgão praticando ato burocrático. Uma ideia só, com palavras comuns, como você contaria a um amigo. A publicação já é sobre os EUA: 'nos EUA' e 'dos EUA' só quando o país é parte do fato, e o veículo que noticiou não entra no título. Fato positivo com porém abre pelo fato.",
       "summary": "O fato contado inteiro, em parágrafos curtos de duas a quatro linhas separados por uma linha em branco, respeitando o teto de palavras da diretriz de tamanho. Começa pelo que aconteceu, não pelo nome do órgão. Não repete o title. Marque com dois asteriscos o número, a data e o prazo que decidem a notícia, no máximo dois por parágrafo.",
       "context": "Contexto do mercado ou da ferramenta.",
       "why_it_matters": "Por que isso importa para ${DESCRICAO_DO_LEITOR}. Diga QUEM é afetado, com substantivo concreto: brasileiros que, estudantes que, profissionais que, famílias que. Descreva o EFEITO da regra sobre essas pessoas. NUNCA afirme o que elas fazem, acompanham, observam, esperam, planejam ou devem fazer. Se o pacote factual NÃO disser quem é afetado nem qual o efeito, deixe este campo VAZIO (string vazia). Campo vazio é resposta correta; frase com ressalva do tipo 'pode afetar, mas a fonte não informa quem' é erro.",

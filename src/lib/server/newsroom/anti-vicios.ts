@@ -78,8 +78,26 @@ const APOSTO_DOS_EUA = new RegExp(`\\b(${EMPRESAS_QUE_JA_SITUAM})(?:,\\s*(?:dos|
 const VEICULOS = "Bloomberg|Reuters|CNBC|CNN|Axios|Fortune|Forbes|Politico|Semafor|The Verge|Business Insider|Wall Street Journal|WSJ|New York Times|NYT|Washington Post|Financial Times|AP|Associated Press|BBC|Fox Business|Fox News|NBC|ABC|CBS|TechCrunch|Variety|ESPN|Valor|Folha|Estadão|G1|Exame|Not Journal";
 const VEICULO_NO_FIM = new RegExp(`,\\s*(?:diz|dizem|segundo|aponta|apontam|informa|revela|afirma|de acordo com)(?:\\s+(?:a|o|as|os))?\\s+(?:${VEICULOS})\\s*$`, "i");
 
+/*
+ * A fonte sem nome no fim do título (16/12/2026, regra do dono): "..., diz
+ * startup dos EUA" não informa nada. Só quem não tem nome: "diz estudo" e
+ * "diz Musk" ficam, porque dizem de onde vem o fato.
+ */
+const FONTE_SEM_NOME_NO_FIM =
+  /,\s*(?:diz|segundo|aponta|informa|revela|afirma|de acordo com)(?:\s+(?:a|o|uma|um))?\s+(?:startup|empresa|companhia|site|jornal|revista|agência|portal|reportagem)(?:\s+(?:americana?|dos EUA|nos EUA))?\s*$/i;
+
 export function semVeiculoNoTitulo(titulo: string): string {
-  return titulo.replace(VEICULO_NO_FIM, "").trimEnd();
+  return titulo.replace(VEICULO_NO_FIM, "").replace(FONTE_SEM_NOME_NO_FIM, "").trimEnd();
+}
+
+/**
+ * "Nos EUA", "dos EUA" ou "americano" no título, sem o Brasil no fato: quase
+ * sempre enchimento (regra 8 do dono). É pergunta, não veredito: às vezes o
+ * país é parte do fato, e quem escreve decide.
+ */
+export function paisDeEnchimento(titulo: string): string | null {
+  if (/brasil/i.test(titulo)) return null;
+  return titulo.match(/\b(?:nos|dos) (?:EUA|Estados Unidos)\b|\bamerican[oa]s?\b/i)?.[0] ?? null;
 }
 
 export function semEuaDeEnchimento(texto: string): string {

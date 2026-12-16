@@ -349,6 +349,31 @@ export function ordemDasPautas(a: PautaDoPlano, b: PautaDoPlano): number {
   );
 }
 
+/**
+ * Pura: a lista que o editor-chefe lê, com lugar para todos os assuntos (16/12/2026).
+ *
+ * A ordem pura por fonte prioritária, cortada em 30, devolvia só Bloomberg,
+ * Reuters e Not Journal, quase tudo Nvidia, Trump e bolsa, mesmo com 43 fontes
+ * na triagem: o plano não podia escolher o que não via. Agora as fontes
+ * prioritárias ocupam até metade da lista, e a outra metade alterna os
+ * assuntos (eixo), cada um na ordem de sempre. Falta de um lado, o outro completa.
+ */
+export function listaVariada(pautas: PautaDoPlano[], quantas: number): PautaDoPlano[] {
+  const ordenadas = [...pautas].sort(ordemDasPautas);
+  const fortes = ordenadas.filter((p) => Number(p.prioritaria ?? 0) > 0);
+  const porEixo = new Map<string, PautaDoPlano[]>();
+  for (const p of ordenadas.filter((x) => !(Number(x.prioritaria ?? 0) > 0))) {
+    const eixo = p.eixo ?? "outro";
+    porEixo.set(eixo, [...(porEixo.get(eixo) ?? []), p]);
+  }
+  const filas = [...porEixo.values()];
+  const outras: PautaDoPlano[] = [];
+  for (let i = 0; filas.some((f) => i < f.length); i++) for (const f of filas) if (i < f.length) outras.push(f[i]);
+  const metade = Math.ceil(quantas / 2);
+  const dasFortes = fortes.slice(0, Math.max(metade, quantas - outras.length));
+  return [...dasFortes, ...outras].slice(0, quantas);
+}
+
 /** Pura: as marcas da pauta na lista que o Claude lê. */
 export function marcasDaPauta(p: PautaDoPlano): string {
   const desde = p.assuntoDesde ? ` | ASSUNTO DESDE ${p.assuntoDesde.slice(8, 10)}/${p.assuntoDesde.slice(5, 7)}` : "";

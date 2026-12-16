@@ -75,3 +75,33 @@ export function motivosDaRelevancia(ids: string[], leituras: Map<string, Leitura
   }
   return motivos;
 }
+
+/*
+ * A cota de vida nos EUA (16/12/2026, teste do dono de duas semanas). O perfil
+ * cresceu com política brasileira e o alcance caiu quando ela saiu. O que
+ * rendeu sem ela mexe com a vida de quem está ou quer ir para lá: patrocínio de
+ * trabalhador, horário de verão, teste de alerta. Parte do Instagram do plano
+ * tem de ser disso. A fatia mora em `settings.linha.fatia_vida_nos_eua`, e
+ * ausente não há cota. Sem pauta que sirva, o plano diz por quê e passa.
+ */
+export const EFEITOS_DE_VIDA_NOS_EUA: readonly Efeito[] = ["trabalho", "vida_nos_eua", "imigracao", "dinheiro"];
+
+export type CotaDeVida = { ids: string[]; fatia: number; justificativa?: string };
+
+export function fatiaDeVidaNosEua(settings: unknown): number {
+  const v = (settings as { linha?: { fatia_vida_nos_eua?: unknown } } | null)?.linha?.fatia_vida_nos_eua;
+  return typeof v === "number" && v > 0 && v <= 1 ? v : 0;
+}
+
+/** Pura: o motivo quando o Instagram do plano tem menos peças de vida nos EUA que a cota. */
+export function motivosDaCotaDeVida(cota: CotaDeVida | undefined, leituras: Map<string, LeituraDoLeitor>): string[] {
+  const ids = [...new Set(cota?.ids ?? [])];
+  if (!cota?.fatia || !ids.length) return [];
+  const minimo = Math.ceil(ids.length * cota.fatia);
+  const tem = ids.filter((id) => EFEITOS_DE_VIDA_NOS_EUA.includes(leituras.get(id)?.efeito ?? "nenhum"));
+  if (tem.length >= minimo || (cota.justificativa ?? "").trim().length >= 15) return [];
+  return [
+    `VIDA NOS EUA: ${tem.length} de ${ids.length} peças do Instagram mexem com a vida de quem está ou quer ir para os EUA (trabalho, dinheiro, dia a dia de lá, imigração); o mínimo é ${minimo}. ` +
+      "Troque as mais fracas por pautas assim. Se não há pauta que sirva, diga por quê em porque.vida_nos_eua",
+  ];
+}

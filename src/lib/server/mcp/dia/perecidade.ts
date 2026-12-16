@@ -1,7 +1,7 @@
 import { z } from "zod";
 import type { Project } from "@/lib/server/projects";
 import type { Tarefa, TarefasStore } from "../tarefas-store";
-import { INSTRUCAO_DO_LEITOR, LeitorSchema, motivosDaRelevancia } from "./relevancia";
+import { INSTRUCAO_DO_LEITOR, LeitorSchema, motivosDaCotaDeVida, motivosDaRelevancia, type CotaDeVida } from "./relevancia";
 
 /**
  * O revisor de perecidade (16/12/2026).
@@ -181,6 +181,7 @@ export async function passarPelaPerecidade(
   data: string,
   ids: string[],
   deps: DepsDaPerecidade & { tarefas: TarefasStore },
+  cota?: CotaDeVida,
 ): Promise<DesfechoDaPerecidade> {
   const unicos = [...new Set(ids)];
   if (!unicos.length) return { tipo: "ok" };
@@ -202,7 +203,7 @@ export async function passarPelaPerecidade(
     }
   }
   const leituras = new Map([...fatos].map(([id, f]) => [id, f.leitor]));
-  const motivos = [...motivosDosVencidos(unicos, fatos, data), ...motivosDaRelevancia(unicos, leituras)];
+  const motivos = [...motivosDosVencidos(unicos, fatos, data), ...motivosDaRelevancia(unicos, leituras), ...motivosDaCotaDeVida(cota, leituras)];
   return motivos.length ? { tipo: "vencidas", motivos } : { tipo: "ok" };
 }
 

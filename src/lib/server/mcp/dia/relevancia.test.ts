@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { trocarCapaComSlide } from "../imagem";
 import { conferirPerecidade, instrucaoDaPerecidade } from "./perecidade";
 import { comSelecaoDoClaude } from "./refacao";
-import { motivosDaRelevancia, type LeituraDoLeitor } from "./relevancia";
+import { fatiaDeVidaNosEua, motivosDaCotaDeVida, motivosDaRelevancia, type LeituraDoLeitor } from "./relevancia";
 
 const l = (efeito: LeituraDoLeitor["efeito"], nota: number): LeituraDoLeitor => ({ o_que_muda: "x", efeito, trecho: "y", nota });
 
@@ -45,4 +45,19 @@ it("a pauta reprovada no motor Claude sai sem substituta da esteira; no outro mo
   const g = (claude: boolean) => comSelecaoDoClaude({ post: { selecao: original } }, async () => claude).post!.selecao!(ctx);
   expect(await g(true)).toMatchObject({ ok: true, semSubstituta: expect.stringContaining("complementar") });
   expect(await g(false)).toMatchObject({ detalhe: "da esteira" });
+});
+
+describe("a cota de vida nos EUA (16/12/2026)", () => {
+  const leituras = new Map([["h1b", l("imigracao", 8)], ["salario", l("trabalho", 7)], ["musk", l("conversa_de_massa", 7)], ["gemini", l("produto_que_usa", 7)]]);
+  it("devolve o plano abaixo da metade, e aceita com a metade ou com o motivo", () => {
+    expect(motivosDaCotaDeVida({ ids: ["h1b", "musk", "gemini"], fatia: 0.5 }, leituras)[0]).toContain("1 de 3");
+    expect(motivosDaCotaDeVida({ ids: ["h1b", "salario", "musk", "gemini"], fatia: 0.5 }, leituras)).toEqual([]);
+    expect(motivosDaCotaDeVida({ ids: ["musk"], fatia: 0.5, justificativa: "nenhuma pauta de trabalho ou de regra nova hoje" }, leituras)).toEqual([]);
+  });
+  it("sem a fatia no projeto não há cota", () => {
+    expect(fatiaDeVidaNosEua({})).toBe(0);
+    expect(fatiaDeVidaNosEua({ linha: { fatia_vida_nos_eua: 0.5 } })).toBe(0.5);
+    expect(motivosDaCotaDeVida({ ids: ["musk"], fatia: 0 }, leituras)).toEqual([]);
+    expect(motivosDaCotaDeVida(undefined, leituras)).toEqual([]);
+  });
 });

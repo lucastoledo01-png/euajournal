@@ -715,7 +715,7 @@ const SYSTEM = [
   "Prefira NARRATIVAS: a história que está andando e rende capítulo (personagem conhecido, conflito, virada, número que surpreende, decisão com consequência), e não o comunicado frio ou a matéria de serviço. Pauta fria só completa o dia.",
   "NEWSLETTER E PORTAL NÃO DEPENDEM DO INSTAGRAM (10/12/2026): com o Instagram 80% vídeo, o dia tem poucos posts, então escolha sempre as pautas da newsletter em `newsletter` e as do portal em `artigos`, inclusive as que não viram post.",
   "Newsletter: as pautas mais fortes do dia, a mais forte primeiro. Matérias do portal: pautas com material para um texto completo e que alguém procuraria no Google. Posts: as mais quentes e visuais, com gente ou marca conhecida no centro. Reels sugeridos (vídeos de terceiros): só vídeo que conte uma notícia, sem humor.",
-  "O INSTAGRAM TEM DE 10 A 12 PEÇAS POR DIA (14/12/2026, decisão do dono), metade Reels de vídeo de terceiros em `reels` (a fala da pessoa, legendada) e metade posts de notícia em `posts`, em carrossel de slides. Os Reels atraem audiência nova: use todo vídeo bom. Quando falta vídeo, o carrossel completa até a metade das peças.",
+  "O INSTAGRAM TEM O TETO DE PEÇAS QUE ESTÁ EM VOLUMES (6 por dia desde 16/12/2026, teste do dono: menos peças, só as mais fortes). PELO MENOS METADE mexe com a vida de quem está ou quer ir para os EUA: trabalho, salário, custo de vida, regra nova, imigração como notícia. O resto é gente conhecida com fato grande ou número que surpreende. Sem pauta de vida nos EUA que sirva, diga por quê em porque.vida_nos_eua. As peças são metade Reels de vídeo de terceiros em `reels` (a fala da pessoa, legendada) e metade posts de notícia em `posts`, em carrossel de slides. Os Reels atraem audiência nova: use todo vídeo bom. Quando falta vídeo, o carrossel completa até a metade das peças.",
   "SEM REDUNDÂNCIA (14/12/2026, regra do dono): cada peça é uma notícia DIFERENTE. Abaixo de 10 peças no dia, nenhum assunto se repete (o post da Anthropic e o Reel do CEO da Anthropic no mesmo dia cansam). Com 10 ou mais, o mesmo assunto aparece no máximo 2 vezes, a segunda com um fato novo, e com outras notícias entre as duas. Posts e Reels contam juntos. A variedade de assuntos e de territórios vale mais que dois ângulos da mesma história.",
   "Formato de cada post, em `formatos`: \"carrossel\", a notícia em slides (capa com o protagonista em close, de 1 a 4 passos com foto cada e o fechamento da newsletter), publicada como carrossel. A pauta de pouco material vira o carrossel curto. Não existe vídeo montado com os slides.",
   "SÓ O QUE ESTÁ QUENTE AGORA, de hoje ou de ontem: notícia que requenta fato de dias atrás (mesmo publicada hoje por outro veículo) não entra, vídeo publicado antes de ontem não entra, e nada que já saiu no perfil volta, nem como pauta nem como vídeo. Desdobramento só com fato NOVO de hoje. Sem vídeo novo que sirva, deixe `reels` vazio: não complete com vídeo velho.",
@@ -795,7 +795,7 @@ export type DepsDoPlano = {
   /** Põe o plano na fila de aprovação (ramo `plano`). */
   enfileirar: (plano: PlanoDoDia) => Promise<void>;
   /** O revisor de perecidade (16/12/2026). Ausente, o plano passa como antes. */
-  perecidade?: (tarefa: Tarefa, data: string, ids: string[]) => Promise<DesfechoDaPerecidade>;
+  perecidade?: (tarefa: Tarefa, data: string, ids: string[], instagram?: { ids: string[]; justificativa?: string }) => Promise<DesfechoDaPerecidade>;
 };
 
 export async function entregarPlano(
@@ -815,7 +815,10 @@ export async function entregarPlano(
     return { ok: true, desfecho: "reparar", motivos, tarefa: await deps.tarefas.pedirReparo(tarefa.id, resultado, motivos, quem) };
   }
   // A data do FATO de cada peça, antes de o plano chegar ao dono (16/12/2026).
-  const idade = await deps.perecidade?.(tarefa, material.data, [...pautasDoPlano(lido.data), ...lido.data.reels]);
+  const idade = await deps.perecidade?.(tarefa, material.data, [...pautasDoPlano(lido.data), ...lido.data.reels], {
+    ids: [...lido.data.posts, ...lido.data.reels],
+    justificativa: lido.data.porque?.vida_nos_eua,
+  });
   if (idade?.tipo === "vencidas") {
     return { ok: true, desfecho: "reparar", motivos: idade.motivos, tarefa: await deps.tarefas.pedirReparo(tarefa.id, resultado, idade.motivos, quem) };
   }

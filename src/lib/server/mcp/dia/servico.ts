@@ -22,6 +22,7 @@ import { entregarPacote, TIPO_DO_PACOTE } from "./pacotes";
 import { entregarPlano, TIPO_DO_PLANO, type DepsDoPlano } from "./plano";
 import { entregarPerecidade, passarPelaPerecidade, TIPO_DA_PERECIDADE } from "./perecidade";
 import { perecidadeSupabase } from "./perecidade-store";
+import { fatiaDeVidaNosEua } from "./relevancia";
 import { resolverCapacidade } from "@/lib/server/capacidades";
 import { planosSupabase } from "./plano-store";
 import { abrirLeituraDoReel, entregarLeituraFria } from "./leitura";
@@ -151,7 +152,15 @@ async function entregarPlanoOuComplemento(
 ): Promise<Record<string, unknown>> {
   const perecidade: DepsDoPlano["perecidade"] =
     resolverCapacidade("perecidade", () => "off", projeto as never) === "enforce"
-      ? (origem, data, ids) => passarPelaPerecidade(projeto, origem, data, ids, { ...perecidadeSupabase(client, projeto.id), tarefas })
+      ? (origem, data, ids, instagram) =>
+          passarPelaPerecidade(
+            projeto,
+            origem,
+            data,
+            ids,
+            { ...perecidadeSupabase(client, projeto.id), tarefas },
+            instagram ? { ...instagram, fatia: fatiaDeVidaNosEua(projeto.settings) } : undefined,
+          )
       : undefined;
   if (tarefa.tipo === TIPO_DO_PLANO) {
     const planos = planosSupabase(client);

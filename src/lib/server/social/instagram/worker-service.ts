@@ -40,6 +40,7 @@ import {
   reivindicarVaga,
 } from "./publicacao-segura";
 import { formatError, sendAlert } from "../../alerts";
+import { adiarPublicacao } from "./nova-tentativa";
 import {
   conferirPostNoWorker,
   ehMensagemDoPortao,
@@ -1112,6 +1113,35 @@ export async function processScheduledPost(
         projectId,
         socialPostId,
         status: "skipped",
+        error: message,
+        executionTimeMs: Date.now() - startTime,
+      };
+    }
+
+    /*
+     * Recusa da Meta que passa sozinha volta para a agenda (16/12/2026), só no
+     * post V2 e só quando nada foi publicado: ver `nova-tentativa.ts`. Um
+     * alerta na primeira vez; as seguintes ficam na linha, e o fim do prazo cai
+     * no `failed` de sempre, com o alerta dele.
+     */
+    const adiado = ehSocialV2(linha)
+      ? await adiarPublicacao(supabase, { id: socialPostId, projectId, conteudo: linha.content_json }, message)
+      : null;
+    if (adiado) {
+      console.warn(`[INSTAGRAM WORKER] ${socialPostId} adiado para ${adiado.quando} (tentativa ${adiado.vezes}): ${message}`);
+      if (adiado.vezes === 1) {
+        await sendAlert(
+          "warning",
+          "A Meta recusou um post, e ele vai tentar de novo",
+          `Post ${socialPostId}\n${message}\nPróxima tentativa: ${new Date(adiado.quando).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo" })} (Brasília). ` +
+            `Ele tenta por até 24 horas; não precisa fazer nada agora.`,
+        );
+      }
+      return {
+        ok: true,
+        projectId,
+        socialPostId,
+        status: "adiado",
         error: message,
         executionTimeMs: Date.now() - startTime,
       };

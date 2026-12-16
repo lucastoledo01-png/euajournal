@@ -431,6 +431,16 @@ function paisDaPauta(texto: string, declarado?: string): "BR" | "US" {
   return "US";
 }
 
+/**
+ * "Visto" do verbo ver não é visto americano (16/12/2026): "ter visto o Lehman
+ * Brothers derrubar a bolsa" pôs #VistoAmericano e #ImigracaoEUA num Reel do
+ * Trump sobre a Nvidia. Recebe o texto já normalizado, sem acento.
+ */
+export function semVistoDoVerboVer(texto: string): string {
+  // O artigo ou o "que" logo depois denuncia o verbo; "visto O-1" continua sendo o visto.
+  return texto.replace(/\bvistos?\s+(que|como|por|pelo|pela|pelos|pelas|a|os|as|um|uma|o(?!\s*\d))\b/g, "$1");
+}
+
 function lerSinais(texto: string, declarado?: string): Sinais {
   const eua = GATILHOS.eua.test(texto);
   const imigracao = GATILHOS.imigracao.test(texto);
@@ -539,14 +549,14 @@ const HASHTAG_DA_EDITORIA: Record<string, string> = {
  * notícia sobre a Polícia Federal.
  */
 export function hashtagsDaPauta(contexto: ContextoDaLegenda, sugeridas: string[] = []): string[] {
-  const texto = normalizar(
+  const texto = semVistoDoVerboVer(normalizar(
     [
       contexto.titulo,
       contexto.resumo ?? "",
       (contexto.entidades ?? []).join(" "),
       contexto.categoria ?? "",
     ].join(" "),
-  );
+  ));
 
   const sinais = lerSinais(texto, contexto.pais);
 

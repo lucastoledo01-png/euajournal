@@ -527,6 +527,10 @@ export function criarServidorMcp(backend: Backend, versao = "0.4.0"): McpServer 
         pagina: z.string().optional().describe("Foto da web: a página onde a foto está publicada."),
         licenca: z.string().optional().describe("Foto da web: a licença, se a página informar."),
         legenda: z.string().max(220).optional().describe("Matéria: o que a foto mostra, em uma frase, sem afirmar nada que você não viu."),
+        foco: z
+          .object({ x: z.number().min(0).max(1), y: z.number().min(0).max(1) })
+          .optional()
+          .describe("Onde está o rosto na foto, x e y de 0 a 1. Com duas pessoas, o meio entre elas. Sem isso o recorte usa o centro."),
       },
     },
     (args) => chamar("trocar_imagem", args as Record<string, unknown>),

@@ -72,3 +72,23 @@ export function comImagemDoClaude(ganchos: GanchosDeRefazer, ehClaude: (projectI
     post: { ...ganchos.post, imagem: pedido("post") },
   };
 }
+
+type GanchoDaSelecao = NonNullable<NonNullable<GanchosDeRefazer["artigo"]>["selecao"]>;
+
+/**
+ * A pauta reprovada no motor Claude sai, e quem repõe é o Claude (16/12/2026).
+ * O dono reprovou a pauta da EA por irrelevância, e o servidor pôs no lugar,
+ * sozinho, um post estático sobre a OpenAI, escrito pela esteira da OpenAI:
+ * sem passar pelo revisor de pauta, no formato que não sai mais e num assunto
+ * que o dia já tinha. O dia abaixo do alvo abre o complemento, que passa.
+ */
+export function comSelecaoDoClaude(ganchos: GanchosDeRefazer, ehClaude: (projectId: string) => Promise<boolean>): GanchosDeRefazer {
+  const pedido =
+    (ramo: "artigo" | "post"): GanchoDaSelecao =>
+    async (ctx) => {
+      const original = ganchos[ramo]?.selecao;
+      if (!(await ehClaude(ctx.aprovacao.projectId))) return original ? original(ctx) : { ok: false, motivo: "sem refação de seleção" };
+      return { ok: true, semSubstituta: "No chat, peça ao Claude para complementar o dia: a pauta nova passa pelo revisor." };
+    };
+  return { ...ganchos, artigo: { ...ganchos.artigo, selecao: pedido("artigo") }, post: { ...ganchos.post, selecao: pedido("post") } };
+}

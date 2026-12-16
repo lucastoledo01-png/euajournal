@@ -92,7 +92,7 @@ export const AvaliacaoDaMancheteSchema = z.object({
       z.object({
         indice: z.number().int().min(0),
         fiel: z.boolean().describe("false se a manchete afirma, sugere ou exagera algo que o pacote factual não diz."),
-        clareza: Nota.describe("Um brasileiro que nunca ouviu falar do assunto entende o fato numa leitura."),
+        clareza: Nota.describe("Um brasileiro que nunca ouviu falar do assunto entende o fato numa leitura rápida no celular. Uma ideia só, palavras comuns, de preferência até 14 palavras. Termo técnico, produto com dois nomes, duas ações na mesma frase ou ter de reler: no máximo 5."),
         gancho: Nota.describe("Para o dedo no feed: atenção na abertura, tensão ou número forte, sem esconder o fato."),
         regras_do_dono: Nota.describe("Cumpre as regras do dono: sujeito nomeado, pessoa apresentada, métrica da variação, referência conhecida, e nada de \"nos EUA\" ou \"dos EUA\" de enchimento (o perfil já é dos EUA; o país só entra quando é parte do fato). Manchete com o país de enchimento perde ao menos 3 pontos aqui, e o mesmo vale para o veículo no título (\"diz Bloomberg\", \"segundo a Reuters\"): a fonte vai na legenda."),
         publico: Nota.describe("Fala com o que o nosso público mostrou que quer (ver a calibração): Brasil, gente conhecida, dinheiro."),
@@ -106,9 +106,9 @@ export type AvaliacaoDaManchete = z.infer<typeof AvaliacaoDaMancheteSchema>;
 
 export const ESQUEMA_DA_AVALIACAO = z.toJSONSchema(AvaliacaoDaMancheteSchema, { io: "input" }) as Record<string, unknown>;
 
-/** O peso do gancho é maior: entre manchetes claras e fiéis, decide qual para o scroll. */
+/** Clareza e gancho pesam igual desde 16/12/2026: a manchete que para o dedo e precisa ser relida perde o leitor. */
 export function totalDaNota(n: AvaliacaoDaManchete["notas"][number]): number {
-  return n.clareza + 1.5 * n.gancho + n.regras_do_dono + n.publico;
+  return 1.5 * n.clareza + 1.5 * n.gancho + n.regras_do_dono + n.publico;
 }
 
 export type CandidataDaManchete = { indice: number; texto: string; angulo: string };

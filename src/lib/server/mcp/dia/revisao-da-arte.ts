@@ -175,14 +175,14 @@ export function instrucaoDaRevisao(m: MaterialDaRevisao, naoRepetir: string): Re
   const user =
     `MANCHETE: ${m.manchete}\n\nVocê vê ${QUEM_VE[m.canal]}. As imagens anexadas, na ordem:\n${lista}\n\n` +
     "Reprove se QUALQUER ponto falhar, dizendo onde:\n" +
-    "1. Quem a manchete nomeia aparece, com o rosto inteiro e visível, perto do centro; nunca cortado na borda, nunca de costas, nunca fora do recorte.\n" +
+    "1. Quem a manchete nomeia aparece, com o rosto inteiro e visível, perto do centro; nunca cortado na borda, nunca de costas, nunca fora do recorte. Com DUAS pessoas na manchete, a capa mostra as duas: se só uma aparece e um slide tem as duas juntas, use usar_slide_na_capa; se não tem, trocar_foto pedindo a foto das duas.\n" +
     "2. O rosto não fica atrás do texto da peça nem da marca.\n" +
     "3. Não é retrato de estúdio nem retrato oficial de fundo liso.\n" +
     "4. A foto conta a mesma história da manchete (a pessoa, a empresa pela marca legível, ou o lugar do fato). Foto de outro assunto reprova.\n" +
     "5. Na miniatura do tamanho do celular, o assunto se reconhece num olhar.\n" +
     "6. Para o scroll: o rosto ocupa boa parte da peça, com expressão, um foco só e contraste. Reprove por isso só quando a fraqueza é clara e uma foto melhor da mesma história é plausível.\n" +
     // 14/12/2026: os óculos do Google (11/12) passaram porque a lista só conhecia rosto.
-    "7. Quando a manchete nomeia um PRODUTO, um objeto ou uma marca (os óculos, o carro, o chip, o logotipo), ele aparece INTEIRO e reconhecível na peça, grande o bastante para se ver na miniatura do celular; um pedaço, um detalhe ou o produto pequeno no canto reprova.\n" +
+    "7. Quando a manchete nomeia um PRODUTO, um objeto ou uma marca (os óculos, o carro, o chip, o logotipo), ele aparece INTEIRO e reconhecível na peça, grande o bastante para se ver na miniatura do celular; um pedaço, um detalhe ou o produto pequeno no canto reprova. LOGOTIPO OU NOME DE EMPRESA CORTADO REPROVA SEMPRE (\"OpenA\", \"azon\" no lugar do nome da empresa da manchete): leia as letras que sobraram no recorte.\n" +
     "8. Nenhuma foto estourada: pixelada, borrada ou ampliada a ponto de perder a nitidez, nem tão fechada que o leitor não entende o que está vendo.\n" +
     (m.canal === "post"
       ? "9. Em CADA slide, a foto mostra quem ou o que aquele slide nomeia, inteiro, com o rosto acima do texto; nunca a mesma pessoa cortada, nunca um detalhe sem contexto.\n"

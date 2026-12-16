@@ -56,6 +56,11 @@ export const ANTIEXEMPLOS_FIXOS: Antiexemplo[] = [
     erro: "anedota sem efeito na vida do leitor, e assunto velho",
     regra: "relevância e fato de hoje",
   },
+  {
+    peca: "The Sims, Battlefield e Pokemon Go vão ficar sob o mesmo grupo de mídia da Arábia Saudita",
+    erro: "nomes famosos num negócio entre empresas: não muda nada na vida de alguém qualificado que quer ir para os EUA",
+    regra: "nome conhecido não é relevância; pergunte o que muda para quem lê",
+  },
 ];
 
 /** Pura: a fundação inteira, para o system do editor-chefe. Estável: não muda o hash da tarefa no meio do dia. */

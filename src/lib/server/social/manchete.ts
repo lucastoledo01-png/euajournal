@@ -165,6 +165,11 @@ export const REGRAS_DO_DONO_PARA_A_MANCHETE = `REGRAS DO DONO, que valem sobre q
 8. O PERFIL JÁ É DOS EUA, A MANCHETE NÃO REPETE (15/12/2026, regra do dono). O eua.journal só publica notícia dos Estados Unidos: "nos EUA", "dos EUA", "americano" e "Congresso dos EUA" são enchimento e saem. "Google lança agente grátis do Gemini que telefona, compra e marca horários com um comando", nunca "...pelo usuário nos EUA"; "Amazon prepara...", nunca "Amazon, dos EUA,"; "Congresso aprova...", "Fed sobe os juros". O país só entra quando é parte do fato: comparação com o Brasil, o Brasil no fato, ou os EUA como destino ou alvo ("Coreia do Sul vai investir US$ 200 bilhões nos EUA"). Use as palavras que sobram para o gancho, não para o lugar.
 9. O VEÍCULO NÃO VAI NA MANCHETE (15/12/2026, regra do dono). "Diz Bloomberg", "segundo a Reuters", "aponta a CNBC" saem do título: com a mesma fonte todo dia, a capa vira uma fila de "diz Bloomberg". "Apple prepara até oito iPhones novos para 2027, com redesenho para os 20 anos do aparelho", e a legenda diz de onde veio ("segundo a Bloomberg"). A atribuição de uma FALA a quem falou continua (Musk diz, o Fed diz); quem sai é o veículo que noticiou.
 10. O PRODUTO PELO NOME QUE O PÚBLICO RECONHECE (15/12/2026, regra do dono). Produto novo com nome pouco conhecido entra colado na marca conhecida, e não com aposto de dono: "GPT Astra 6.3 estreia bem após tropeço da versão anterior", nunca "Astra 6.3, da dona do ChatGPT, estreia bem". "Da dona do X" e "da empresa do Y" no meio da manchete são péssimos.
+11. SIMPLES DE LER (16/12/2026, regra do dono: "claro, conciso, objetivo e atrativo, sem técnicas demais"). UMA ideia por manchete, dita como você contaria a um amigo, e entendida em uma leitura rápida no celular. Prefira de 8 a 14 palavras; até 18 só quando o número ou o nome a mais faz falta. Teste: leia em voz alta; se precisa reler, reescreva.
+   - Palavra de gente no lugar da técnica: "senha do celular", não "PIN"; "senha escondida", não "tela oculta"; "os juros", não "a taxa básica".
+   - Uma coisa, um nome. Nunca o mesmo produto com dois nomes na frase ("Astra prevê..., e IA da OpenAI descobre..." parece falar de duas coisas), nem a mesma ação dita duas vezes.
+   - O nome que o público conhece carrega a frase: "IA do ChatGPT", não "Astra". O nome técnico fica para a legenda.
+   - Simples não é vago nem exagerado: o número forte e o fato inteiro continuam, e teste pequeno aparece como teste.
 
 Pares reais da fila de 07/10/2026 (o errado foi devolvido pelo dono; o certo foi escrito com o pacote factual da mesma pauta):
   Errado: "Bret Taylor: “É uma espécie de caos até que tal padrão exista”"
@@ -186,7 +191,10 @@ Pares reais da fila de 08/12/2026 (o errado foi devolvido pelo dono; o certo foi
   Errado: "Parlamentares dos EUA fecham acordo para exigir que aviões mostrem aeronaves próximas, após acidente com 67 mortos"
   Certo:  "Congresso fecha acordo para exigir nos aviões o alerta que teria evitado acidente com 67 vítimas"
   Errado: "Jensen Huang, CEO da Nvidia, vai à Câmara dos EUA em sessão sigilosa em 10 de dezembro"
-  Certo:  "Jensen Huang volta ao Congresso nesta quinta, pela terceira vez desde o caso com Alice Huang"`;
+  Certo:  "Jensen Huang volta ao Congresso nesta quinta, pela terceira vez desde o caso com Alice Huang"
+Par real da fila de 16/12/2026:
+  Errado: "Astra prevê a senha do celular, e IA da OpenAI descobre PIN com tela oculta"
+  Certo:  "IA do ChatGPT descobre senha do celular só pelo movimento dos dedos, em 4 de 5 testes"`;
 
 /**
  * A regra do código, já com os números. É o texto que valia antes de 05/10/2026,

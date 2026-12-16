@@ -44,7 +44,7 @@ import { aprendizadoDoCanal } from "../aprendizado/do-canal";
 
 export type DesfechoDaRefacao = {
   id: string;
-  desfecho: "refeita" | "substituida" | "impossivel" | "de_volta_a_fila" | "nao_reivindicada" | "com_o_claude";
+  desfecho: "refeita" | "substituida" | "impossivel" | "de_volta_a_fila" | "nao_reivindicada" | "com_o_claude" | "descartada";
   detalhe: string;
 };
 
@@ -219,6 +219,13 @@ async function rodarRefacao(
   }
 
   if (!r.ok) return marcarImpossivel(a, refacao, r.motivo, deps);
+
+  if (r.semSubstituta) {
+    const motivo = `Pauta reprovada. Motivo: ${refacao.motivo}. ${r.semSubstituta}`;
+    await deps.store.atualizar(a.id, { estado: "descartada", motivo, resumo: { ...a.resumo, refacao: null, refacaoPendente: null } }, ["refazendo"]);
+    await deps.pecas.retirar(a.ramo, a.pecaId, "descartada", motivo);
+    return { id: a.id, desfecho: "descartada", detalhe: r.semSubstituta };
+  }
 
   if (r.assincrona) {
     await deps.store.atualizar(

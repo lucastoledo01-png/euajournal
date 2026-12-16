@@ -576,6 +576,15 @@ describe("notícia velha (16/12/2026)", () => {
     expect(m.pecas.despachos).toHaveLength(1);
   });
 
+  it("reenfileirar não duplica o aviso, e mudar para um horário no prazo o tira", async () => {
+    const m = comFato();
+    const velho = [{ codigo: "NOTICIA_VELHA", detalhe: "antigo" }];
+    const a = await enfileirar(projeto(), { ...peca(m.pecas.criar("post", "p1", "t"), "2026-10-09T14:00:00.000Z"), avisos: velho }, m.deps);
+    expect(a!.avisos).toEqual([{ codigo: "NOTICIA_VELHA", detalhe: "o fato é velho" }]);
+    const b = await enfileirar(projeto(), { ...peca(m.pecas.criar("post", "p1", "t2"), "2026-10-09T10:00:00.000Z"), avisos: velho }, m.deps);
+    expect(b!.avisos).toEqual([]);
+  });
+
   it("a que está no prazo sai", async () => {
     const m = comFato();
     const a = await enfileirar(projeto(), peca(m.pecas.criar("post", "p1", "t"), "2026-10-09T08:00:00.000Z"), m.deps);

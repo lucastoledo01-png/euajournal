@@ -139,7 +139,9 @@ export async function enfileirar(
   // A idade que o fato terá no horário planejado: com o aviso, aprovar pede confirmação.
   const planejado = entrada.publicarEm ? Date.parse(entrada.publicarEm) : NaN;
   const velha = await avisoDePerecidade(deps, entrada.ramo, entrada.pecaId, entrada.resumo, Math.max(agoraDe(deps), Number.isFinite(planejado) ? planejado : 0));
-  const peca = velha ? { ...entrada, avisos: [...entrada.avisos, velha] } : entrada;
+  // Quem reenfileira traz os avisos da versão anterior: o de perecidade é sempre o de agora.
+  const outros = entrada.avisos.filter((a) => a.codigo !== NOTICIA_VELHA);
+  const peca = { ...entrada, avisos: velha ? [...outros, velha] : outros };
 
   const existente = await deps.store.porPeca(projeto.id, peca.ramo, peca.pecaId);
   let linha: Aprovacao | null;

@@ -3925,6 +3925,8 @@ nunca valia; as outras setenta fontes dividiam umas vinte vagas.
 - **Triagem cancelada não volta no lugar da nova**: a chave dela continuava
   ocupada, e o dia refeito recebia a notícia de ontem. A nova ganha chave
   própria (`triagem-1-r2`).
-- **Ainda em aberto**: o equilíbrio entre territórios no PLANO, e não só na
+- **O plano e o complemento leem uma lista variada** (`listaVariada`): as fontes
+  prioritárias ocupam até metade, e o resto alterna os assuntos.
+- **Ainda em aberto**: o equilíbrio entre territórios na ESCOLHA, e não só na
   triagem, e um limite para o mesmo assunto ENTRE dias (a redundância de
   14/12 só olha o dia).

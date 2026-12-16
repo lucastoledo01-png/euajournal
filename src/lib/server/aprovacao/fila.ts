@@ -63,6 +63,12 @@ export type AdaptadorDePecas = {
   gravarTexto(ramo: Ramo, pecaId: string, novoTexto: string): Promise<{ hashNovo: string }>;
   /** Põe a peça no ar, ou na vaga do worker. Só é chamado depois de o portão liberar. */
   despachar(ramo: Ramo, pecaId: string, aprovacao: Aprovacao): Promise<ResultadoDoDespacho>;
+  /**
+   * O aviso de notícia velha (16/12/2026), quando o fato da peça terá mais
+   * horas que o permitido em `quandoMs`. Null: no prazo, sem data conhecida ou
+   * capacidade desligada. Ausente, nada é conferido.
+   */
+  perecidade?(ramo: Ramo, pecaId: string, resumo: ResumoDaPeca, quandoMs: number): Promise<AvisoDaPeca | null>;
   /** Tira a peça do caminho do ar: cancelada pelo editor ou descartada pela fila. */
   retirar(ramo: Ramo, pecaId: string, tipo: "cancelada" | "descartada", motivo: string): Promise<void>;
 };
@@ -75,12 +81,25 @@ export type DepsDaFila = {
   agora?: () => number;
 };
 
+/** O código do aviso de perecidade na fila. */
+export const NOTICIA_VELHA = "NOTICIA_VELHA";
+
 function agoraDe(deps: DepsDaFila): number {
   return deps.agora ? deps.agora() : Date.now();
 }
 
 function iso(ms: number): string {
   return new Date(ms).toISOString();
+}
+
+/** O aviso de perecidade da peça; falha na leitura não para a fila. */
+async function avisoDePerecidade(deps: DepsDaFila, ramo: Ramo, pecaId: string, resumo: ResumoDaPeca, quandoMs: number): Promise<AvisoDaPeca | null> {
+  try {
+    return (await deps.pecas.perecidade?.(ramo, pecaId, resumo, quandoMs)) ?? null;
+  } catch (e) {
+    console.warn(`[FILA] perecidade de ${ramo} ${pecaId} não conferida: ${e instanceof Error ? e.message : String(e)}`);
+    return null;
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -112,10 +131,15 @@ export type PecaParaFila = {
  */
 export async function enfileirar(
   projeto: ProjetoDaFila,
-  peca: PecaParaFila,
+  entrada: PecaParaFila,
   deps: DepsDaFila,
 ): Promise<Aprovacao | null> {
   if (modoDaFila(projeto) === "off") return null;
+
+  // A idade que o fato terá no horário planejado: com o aviso, aprovar pede confirmação.
+  const planejado = entrada.publicarEm ? Date.parse(entrada.publicarEm) : NaN;
+  const velha = await avisoDePerecidade(deps, entrada.ramo, entrada.pecaId, entrada.resumo, Math.max(agoraDe(deps), Number.isFinite(planejado) ? planejado : 0));
+  const peca = velha ? { ...entrada, avisos: [...entrada.avisos, velha] } : entrada;
 
   const existente = await deps.store.porPeca(projeto.id, peca.ramo, peca.pecaId);
   let linha: Aprovacao | null;
@@ -579,6 +603,27 @@ export async function tentarLiberar(
     respeitarHorario: true,
   });
   if (!decisao.libera) return { liberada: false, decisao, detalhe: decisao.detalhe };
+
+  /*
+   * A hora de publicar é a única em que a idade da notícia é a de verdade
+   * (16/12/2026). Peça que venceu esperando volta a `aguardando` com o aviso;
+   * a que já tinha o aviso foi aprovada com o dono vendo, e sai.
+   */
+  if (!aprovacao.avisos.some((a) => a.codigo === NOTICIA_VELHA)) {
+    const velha = await avisoDePerecidade(deps, aprovacao.ramo, aprovacao.pecaId, aprovacao.resumo, agoraDe(deps));
+    if (velha) {
+      await deps.store.atualizar(aprovacao.id, {
+        estado: "aguardando",
+        automatica: false,
+        decididoPor: null,
+        decididoEm: null,
+        motivo: velha.detalhe,
+        avisos: [...aprovacao.avisos, velha],
+      });
+      await deps.alertar?.("warning", "Notícia velha segurada", `${aprovacao.resumo.titulo ?? aprovacao.pecaId}: ${velha.detalhe}. Aprove de novo no painel se quiser publicar assim mesmo.`);
+      return { liberada: false, decisao, detalhe: velha.detalhe };
+    }
+  }
 
   const venceu = await deps.store.reivindicarLiberacao(aprovacao.id, iso(agoraDe(deps)));
   if (!venceu) return { liberada: false, decisao, detalhe: "outro ciclo já está liberando esta peça" };

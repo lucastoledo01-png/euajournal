@@ -543,3 +543,43 @@ describe("taxa de aprovação sem retrabalho (RF-25)", () => {
     expect(taxa.taxa).toBe(0.5);
   });
 });
+
+describe("notícia velha (16/12/2026)", () => {
+  /** O fato é de 08/10 às 12:00 UTC, e vale 24 horas. */
+  const FATO = Date.parse("2026-10-08T12:00:00.000Z");
+  function comFato() {
+    const m = montar();
+    m.pecas.adaptador.perecidade = async (_r, _id, _s, quando) => (quando - FATO > 24 * 3_600_000 ? { codigo: "NOTICIA_VELHA", detalhe: "o fato é velho" } : null);
+    return m;
+  }
+  const peca = (hash: string, publicarEm: string) => ({ ramo: "post" as const, pecaId: "p1", hash, publicarEm, avisos: [], resumo: { titulo: "x" } });
+
+  it("a que venceria no horário planejado entra com o aviso, e o dono que confirma publica", async () => {
+    const m = comFato();
+    const a = await enfileirar(projeto(), peca(m.pecas.criar("post", "p1", "t"), "2026-10-09T14:00:00.000Z"), m.deps);
+    expect(a!.avisos.map((x) => x.codigo)).toEqual(["NOTICIA_VELHA"]);
+    m.avancarPara("2026-10-09T14:00:00.000Z");
+    const r = await aprovar(projeto(), a!.id, "dono", m.deps);
+    expect(r.ok && r.liberacao?.liberada).toBe(true);
+  });
+
+  it("a que venceu esperando volta a aguardar e avisa, em vez de ir ao ar", async () => {
+    const m = comFato();
+    const a = await enfileirar(projeto(), peca(m.pecas.criar("post", "p1", "t"), "2026-10-09T10:00:00.000Z"), m.deps);
+    expect(a!.avisos).toEqual([]);
+    m.avancarPara("2026-10-09T15:00:00.000Z");
+    await aprovar(projeto(), a!.id, "dono", m.deps);
+    expect(m.pecas.despachos).toHaveLength(0);
+    expect((await m.store.porId(a!.id))!.estado).toBe("aguardando");
+    expect(m.alertas[0].titulo).toBe("Notícia velha segurada");
+    await aprovar(projeto(), a!.id, "dono", m.deps);
+    expect(m.pecas.despachos).toHaveLength(1);
+  });
+
+  it("a que está no prazo sai", async () => {
+    const m = comFato();
+    const a = await enfileirar(projeto(), peca(m.pecas.criar("post", "p1", "t"), "2026-10-09T08:00:00.000Z"), m.deps);
+    await aprovar(projeto(), a!.id, "dono", m.deps);
+    expect(m.pecas.despachos).toHaveLength(1);
+  });
+});

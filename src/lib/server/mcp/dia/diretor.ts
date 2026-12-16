@@ -139,6 +139,7 @@ const PESO_DO_TIPO: Partial<Record<Tarefa["tipo"], number>> = {
   verificar_finalistas: 1,
   propor_plano: 1,
   propor_complemento: 1,
+  revisar_perecidade: 1,
   escrever_artigo: 2,
   auditar_artigo: 2,
   escrever_newsletter: 3,

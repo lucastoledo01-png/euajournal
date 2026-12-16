@@ -19,7 +19,10 @@ import { entregarComplemento, TIPO_DO_COMPLEMENTO } from "./complemento";
 import { adicionarLinkAoDia, candidataDoLinkSupabase, lerPedidoDoLink } from "./link";
 import { entregarFoto, TIPO_DA_FOTO, type MaterialDaFoto } from "./fotos";
 import { entregarPacote, TIPO_DO_PACOTE } from "./pacotes";
-import { entregarPlano, TIPO_DO_PLANO } from "./plano";
+import { entregarPlano, TIPO_DO_PLANO, type DepsDoPlano } from "./plano";
+import { entregarPerecidade, passarPelaPerecidade, TIPO_DA_PERECIDADE } from "./perecidade";
+import { perecidadeSupabase } from "./perecidade-store";
+import { resolverCapacidade } from "@/lib/server/capacidades";
 import { planosSupabase } from "./plano-store";
 import { abrirLeituraDoReel, entregarLeituraFria } from "./leitura";
 import { TIPO_DA_LEITURA_FRIA } from "../leitor-frio";
@@ -137,29 +140,25 @@ export async function aguardar(acesso: AcessoDoMcp, args: { data?: unknown; segu
   return fazerODia(acesso, { data }, client);
 }
 
-/** A entrega de uma tarefa do dia, roteada pelo tipo, e o próximo passo junto. */
-export async function entregarDoDia(
-  acesso: AcessoDoMcp,
+/** O plano e o complemento, com o revisor de perecidade na frente (16/12/2026). */
+async function entregarPlanoOuComplemento(
+  projeto: AcessoDoMcp["projeto"],
   tarefa: Tarefa,
   resultado: unknown,
+  quem: string,
   client: SupabaseClient,
-): Promise<Resposta | null> {
-  const tarefas = tarefasSupabase(client);
-  const projeto = acesso.projeto;
-  const quem = acesso.quem;
-  let desfecho: Record<string, unknown>;
-
-  if (tarefa.tipo === TIPO_DA_TRIAGEM) {
-    desfecho = await entregarTriagem(projeto, tarefa, resultado, quem, {
-      tarefas,
-      candidatos: criarCandidatosStore(client),
-      comInstrucoes: (p, fn) => comInstrucoesDoProjeto(p, fn),
-    });
-  } else if (tarefa.tipo === TIPO_DO_PLANO) {
+  tarefas: ReturnType<typeof tarefasSupabase>,
+): Promise<Record<string, unknown>> {
+  const perecidade: DepsDoPlano["perecidade"] =
+    resolverCapacidade("perecidade", () => "off", projeto as never) === "enforce"
+      ? (origem, data, ids) => passarPelaPerecidade(projeto, origem, data, ids, { ...perecidadeSupabase(client, projeto.id), tarefas })
+      : undefined;
+  if (tarefa.tipo === TIPO_DO_PLANO) {
     const planos = planosSupabase(client);
-    desfecho = await entregarPlano(tarefa, resultado, quem, {
+    return entregarPlano(tarefa, resultado, quem, {
       tarefas,
       planos,
+      perecidade,
       async enfileirar(plano) {
         const p = projetoDaFila(projeto, projeto.id);
         if (!p) throw new Error("projeto ilegível para a fila");
@@ -178,18 +177,46 @@ export async function entregarDoDia(
         if (!linha) throw new Error("a fila de aprovação está desligada: o plano precisa dela em enforce");
       },
     });
-  } else if (tarefa.tipo === TIPO_DO_COMPLEMENTO) {
-    const doComplemento = await entregarComplemento(tarefa, resultado, quem, { tarefas, planos: planosSupabase(client) });
-    desfecho = doComplemento;
-    // O briefing dos Reels do complemento vai para o candidato (11/12/2026).
-    if (doComplemento.desfecho === "complemento_no_dia" && doComplemento.reels.length) {
-      const angulos = ((resultado as { angulos?: Record<string, unknown> } | null)?.angulos ?? {}) as Record<string, unknown>;
-      for (const id of doComplemento.reels) {
-        if (!angulos[id]) continue;
-        const { data: linha } = await client.from("reels_candidatos").select("metricas").eq("id", id).maybeSingle();
-        if (linha) await client.from("reels_candidatos").update({ metricas: { ...((linha.metricas ?? {}) as Record<string, unknown>), angulo: angulos[id] } }).eq("id", id);
-      }
+  }
+  const doComplemento = await entregarComplemento(tarefa, resultado, quem, { tarefas, planos: planosSupabase(client), perecidade });
+  // O briefing dos Reels do complemento vai para o candidato (11/12/2026).
+  if (doComplemento.desfecho === "complemento_no_dia" && doComplemento.reels.length) {
+    const angulos = ((resultado as { angulos?: Record<string, unknown> } | null)?.angulos ?? {}) as Record<string, unknown>;
+    for (const id of doComplemento.reels) {
+      if (!angulos[id]) continue;
+      const { data: linha } = await client.from("reels_candidatos").select("metricas").eq("id", id).maybeSingle();
+      if (linha) await client.from("reels_candidatos").update({ metricas: { ...((linha.metricas ?? {}) as Record<string, unknown>), angulo: angulos[id] } }).eq("id", id);
     }
+  }
+  return doComplemento;
+}
+
+/** A entrega de uma tarefa do dia, roteada pelo tipo, e o próximo passo junto. */
+export async function entregarDoDia(
+  acesso: AcessoDoMcp,
+  tarefa: Tarefa,
+  resultado: unknown,
+  client: SupabaseClient,
+): Promise<Resposta | null> {
+  const tarefas = tarefasSupabase(client);
+  const projeto = acesso.projeto;
+  const quem = acesso.quem;
+  let desfecho: Record<string, unknown>;
+
+  if (tarefa.tipo === TIPO_DA_TRIAGEM) {
+    desfecho = await entregarTriagem(projeto, tarefa, resultado, quem, {
+      tarefas,
+      candidatos: criarCandidatosStore(client),
+      comInstrucoes: (p, fn) => comInstrucoesDoProjeto(p, fn),
+    });
+  } else if (tarefa.tipo === TIPO_DO_PLANO || tarefa.tipo === TIPO_DO_COMPLEMENTO) {
+    desfecho = await entregarPlanoOuComplemento(projeto, tarefa, resultado, quem, client, tarefas);
+  } else if (tarefa.tipo === TIPO_DA_PERECIDADE) {
+    const r = await entregarPerecidade(tarefa, resultado, quem, { ...perecidadeSupabase(client, projeto.id), tarefas });
+    desfecho = r;
+    // Com as datas gravadas, o plano (ou o complemento) que esperava é retomado de onde parou.
+    const origem = r.desfecho === "revisto" ? await tarefas.porId(r.origemId) : null;
+    if (origem?.estado === "entregue") desfecho = { fatos: (r as { fatos: unknown }).fatos, ...(await entregarPlanoOuComplemento(projeto, origem, origem.resultado, quem, client, tarefas)) };
   } else if (tarefa.tipo === TIPO_DO_PACOTE) {
     desfecho = await entregarPacote(tarefa, resultado, quem, {
       tarefas,

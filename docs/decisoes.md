@@ -3930,3 +3930,29 @@ nunca valia; as outras setenta fontes dividiam umas vinte vagas.
 - **Ainda em aberto**: o equilíbrio entre territórios na ESCOLHA, e não só na
   triagem, e um limite para o mesmo assunto ENTRE dias (a redundância de
   14/12 só olha o dia).
+
+## O revisor de perecidade: a data do FATO, e a idade na hora de publicar (16/12/2026)
+
+O dono, sobre o Reel de Trump defendendo a volta de Jensen Huang: "me parece ser
+uma notícia muito antiga". O vídeo era da véspera e a volta, de 23/11. Na mesma
+auditoria, cinco posts agendados para o dia tinham de 34 a 54 horas na hora de
+publicar. As réguas mediam a data da MATÉRIA ou do VÍDEO, e na triagem: produzir
+hoje para publicar amanhã já estourava as 24 horas.
+
+- **O agente** (`mcp/dia/perecidade.ts`, tarefa `revisar_perecidade`) roda entre a
+  entrega do plano (ou do complemento) e a aprovação do dono. Recebe o que a
+  coleta e o perfil já tinham sobre os mesmos nomes em 30 dias e responde
+  QUANDO o fato aconteceu, com prova. Comentário sobre fato antigo leva a data
+  do fato antigo. Quem decide é o código: fato de antes da véspera da
+  publicação devolve o plano com "NOTÍCIA VELHA", e a saída é trocar a pauta.
+- **A trava na publicação** (`aprovacao/fila.ts`): passou de 24 horas no horário
+  planejado, a peça entra na fila com o aviso e aprovar pede confirmação.
+  Venceu esperando, volta a `aguardando` com aviso no Telegram. Só sai com o
+  dono confirmando. Vale para post e matéria; a newsletter passa pelo agente no
+  plano, e não pela trava.
+- **Interruptor**: capacidade `perecidade` (ausente é `off`). Horas em
+  `settings.perecidade.horas`, padrão 24.
+- **Consequência**: o dia se produz na manhã do próprio dia. Plano feito na
+  véspera com notícia da véspera chega velho.
+- **Fora da trava**: o post já liberado que a Meta recusa e o worker tenta de
+  novo por até 24 horas.

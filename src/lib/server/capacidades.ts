@@ -63,6 +63,12 @@ export const CAPACIDADES = [
    */
   "perfis_referencia",
   /**
+   * A trava de notícia velha (16/12/2026): o revisor de perecidade no plano e
+   * a conferência da idade do fato na hora de publicar. Não declarada é `off`.
+   * Ver `mcp/dia/perecidade.ts`.
+   */
+  "perecidade",
+  /**
    * O acervo de imagens próprio como primeira fonte (RF-06, decisão de
    * 29/09/2026). Não declarado vale `off`. Ver `visual/acervo/modo.ts`.
    */

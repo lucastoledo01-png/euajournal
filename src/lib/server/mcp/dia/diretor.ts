@@ -339,8 +339,15 @@ export async function proximoPassoDoDia(projeto: Project, data: string, deps: De
           if (r) return r;
           continue;
         }
-        // A matéria espera a foto do post da mesma pauta: as duas usam a mesma foto.
-        if (alvos.posts.includes(id) && !(await fotoOk(id))) continue;
+        /*
+         * Toda matéria espera a foto (16/12/2026), e não só a que divide a pauta
+         * com um post: a da Nscale foi escrita quinze minutos antes de a foto ser
+         * escolhida e saiu no portal com o quadro preto no lugar da capa.
+         */
+        if (!(await fotoOk(id))) {
+          if (!alvos.posts.includes(id)) avisos.push(`${nome(id)}: sem foto aprovada, então sem matéria (use trocar_imagem ou peça de novo a foto)`);
+          continue;
+        }
         const escrita = doDia.find((t) => t.tipo === "escrever_artigo" && t.chave === id);
         if (escrita) {
           if (escrita.estado === "cancelada") avisos.push(`${nome(id)}: a matéria foi descartada (${escrita.motivos.slice(-2).join("; ") || "sem motivo"})`);

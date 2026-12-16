@@ -187,3 +187,17 @@ describe("toda chamada que falha ou demora fica registrada", () => {
     expect(CHAMADA_LENTA_MS).toBeLessThan(60_000);
   });
 });
+
+describe("matéria sem foto (16/12/2026, o quadro preto da Nscale)", () => {
+  it("a matéria sem post também espera a foto, e avisa", async () => {
+    for (const [status, abertas] of [["NO_VALID_IMAGE", 0], ["SELECTED", 1]] as const) {
+      const iniciarArtigo = vi.fn(async () => ({ erro: "sem" }));
+      const { d, planos } = deps({ foto: async () => ({ status }) as never, artigoGravado: async () => false, iniciarArtigo, newsletterGravada: async () => true });
+      const plano = await planos.doDia("p1", DIA);
+      await planos.atualizar(plano.id, { estado: "aprovado", etapa: "producao", itens: { ...PLANO_VAZIO, artigos: ["s1"] } });
+      const passo = await proximoPassoDoDia(projeto, DIA, d);
+      expect(iniciarArtigo).toHaveBeenCalledTimes(abertas);
+      if (!abertas) expect(JSON.stringify(passo)).toContain("sem foto aprovada, então sem matéria");
+    }
+  });
+});

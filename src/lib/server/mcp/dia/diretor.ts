@@ -75,7 +75,7 @@ export type DepsDoDiretor = {
   /** Abre `extrair_pacote`; matéria ilegível devolve null (a pauta sai do plano). */
   abrirPacote: (projeto: Project, data: string, candidata: CandidataPersistida, angulo?: Angulo) => Promise<Tarefa | null>;
   reels: (projeto: Project, ids: string[]) => Promise<CandidatoDeReel[]>;
-  escolherReel: (id: string) => Promise<boolean>;
+  escolherReel: (id: string, data: string) => Promise<boolean>;
   /** Grava o briefing do editor-chefe no candidato do Reel (11/12/2026); a tarefa escrever_reel o lê. Ausente, nada. */
   anotarAnguloDoReel?: (id: string, angulo: Angulo) => Promise<void>;
   /**
@@ -462,7 +462,7 @@ export async function proximoPassoDoDia(projeto: Project, data: string, deps: De
     for (const r of await deps.reels(projeto, itens.reels)) {
       const angulo = itens.angulos?.[r.id];
       if (angulo && deps.anotarAnguloDoReel) await deps.anotarAnguloDoReel(r.id, angulo).catch(() => undefined);
-      if (r.estado === "nova") await deps.escolherReel(r.id);
+      if (r.estado === "nova") await deps.escolherReel(r.id, data);
     }
     plano = await deps.planos.atualizar(plano.id, { etapa: "producao" });
   }

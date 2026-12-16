@@ -45,6 +45,9 @@ import { videosDasPautas, type PautaParaVideo } from "@/lib/server/social/reels/
  */
 export const JANELA_DAS_PAUTAS_DIAS = 1;
 
+/** Até quantos dias antes do plano se procura o post que mudou de dia (16/12/2026). */
+const DIAS_DO_POST_MOVIDO = 7;
+
 /** Quantos dias de feed o plano e o complemento recebem como "já saiu no perfil". */
 export const DIAS_DO_PERFIL_NO_PLANO = 7;
 
@@ -171,20 +174,30 @@ async function historicoDoAssunto(client: SupabaseClient, projectIdDaFonte: stri
  * complemento no teto. Falha na leitura conta todos, como era.
  */
 async function carrosseisVivos(client: SupabaseClient, projectId: string, data: string, noDia: string[]): Promise<number> {
+  // O post levado para outro dia também não ocupa a vaga deste (16/12/2026).
   if (!noDia.length) return 0;
   const { data: linhas, error } = await client
     .from("social_posts")
-    .select("story_id, status, error_message")
+    .select("story_id, status, error_message, edition_date")
     .eq("project_id", projectId)
-    .eq("edition_date", data)
+    .gte("edition_date", somarDias(data, -DIAS_DO_POST_MOVIDO))
+    .lte("edition_date", somarDias(data, DIAS_PARA_ACHAR_VAGA))
     .in("story_id", noDia);
   if (error) return noDia.length;
-  const cancelados = new Set(
-    ((linhas ?? []) as Array<{ story_id: string; status: string; error_message: string | null }>)
-      .filter((l) => l.status === "cancelled" || (l.status === "draft" && /^CANCELADO/.test(l.error_message ?? "")))
+  return contarCarrosseisVivos((linhas ?? []) as PostNoDia[], noDia, data);
+}
+
+type PostNoDia = { story_id: string; status: string; error_message: string | null; edition_date: string };
+
+/** Conta a pauta que ainda não virou post e a que tem post vivo neste dia. */
+export function contarCarrosseisVivos(linhas: PostNoDia[], noDia: string[], data: string): number {
+  const gravados = new Set(linhas.map((l) => l.story_id));
+  const vivos = new Set(
+    linhas
+      .filter((l) => l.edition_date === data && l.status !== "cancelled" && !(l.status === "draft" && /^CANCELADO/.test(l.error_message ?? "")))
       .map((l) => l.story_id),
   );
-  return noDia.filter((id) => !cancelados.has(id)).length;
+  return noDia.filter((id) => !gravados.has(id) || vivos.has(id)).length;
 }
 
 /**
@@ -510,7 +523,18 @@ export function depsDoDiretor(client: SupabaseClient): DepsDoDiretor {
       return abrirPacote(projeto, data, { storyId: c.storyId, titulo: c.title, url: c.canonicalUrl || c.url, texto, ...(angulo ? { angulo } : {}) }, tarefas);
     },
     reels: async (_projeto, ids) => (await Promise.all(ids.map((id) => reels.porId(id)))).filter((r): r is NonNullable<typeof r> => r !== null),
-    escolherReel: (id) => reels.escolher(id),
+    async escolherReel(id, data) {
+      // O worker abre as tarefas e procura vaga pela data do PLANO, e não pela de hoje (16/12/2026).
+      const { data: linha } = await client.from("reels_candidatos").select("metricas").eq("id", id).maybeSingle();
+      if (linha) {
+        const { error } = await client
+          .from("reels_candidatos")
+          .update({ metricas: { ...((linha.metricas ?? {}) as Record<string, unknown>), data_do_plano: data } })
+          .eq("id", id);
+        if (error) console.error(`[MCP DIA] data do plano do Reel ${id} não gravada: ${error.message}`);
+      }
+      return reels.escolher(id);
+    },
     async anotarAnguloDoReel(id, angulo) {
       const { data: linha } = await client.from("reels_candidatos").select("metricas").eq("id", id).maybeSingle();
       if (!linha) return;
@@ -534,12 +558,17 @@ export function depsDoDiretor(client: SupabaseClient): DepsDoDiretor {
       }
     },
     async postAgendado(projeto, data, storyId) {
-      // O post que achou vaga só no dia seguinte (10/11/2026) conta como agendado.
+      /*
+       * O post que achou vaga só no dia seguinte (10/11/2026) conta como
+       * agendado, e o que o dono levou para um dia anterior também (16/12/2026):
+       * sem isso cada passo do dia redesenhava de novo todos os posts movidos,
+       * cerca de 110 segundos, e o conector esgotava o tempo.
+       */
       const { data: linhas } = await client
         .from("social_posts")
         .select("id")
         .eq("project_id", projeto.id)
-        .gte("edition_date", data)
+        .gte("edition_date", somarDias(data, -DIAS_DO_POST_MOVIDO))
         .lte("edition_date", somarDias(data, DIAS_PARA_ACHAR_VAGA))
         .eq("story_id", storyId)
         .limit(1);

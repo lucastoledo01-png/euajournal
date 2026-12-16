@@ -2721,3 +2721,19 @@ ao slide (`bg_focus`), mas a gramática do jornal chamava `photo(foto)` sem ele:
 só o miolo lia. É o campo que existe e ninguém desenha. Corrigido em
 `variants.ts`, com teste. No mesmo dia, a etiqueta "TPX IMAGES OF THE DAY" da
 Reuters saía como nome de fotógrafo no crédito.
+
+### 16/12/2026: mudar um post de dia fazia o dia inteiro ser redesenhado a cada passo
+
+No teste de produção na nuvem, seis chamadas do conector passaram de 60 s e
+esgotaram o tempo. Os posts do plano de 17/12 tinham sido levados para o dia 16,
+e `postAgendado` só procurava do dia do plano para a frente: cada passo
+redesenhava todos eles, por volta de 110 s, e a gravação os recusava no fim, por
+repetição. Os mesmos posts ainda ocupavam o teto de carrosséis do dia 17. As
+duas leituras agora olham 7 dias para trás. No mesmo teste, o Reel do plano de
+amanhã abria a escrita e a revisão com a data de HOJE (`projectToday`), e quem
+produzia amanhã terminava sem ver a revisão: a data do plano vai em
+`metricas.data_do_plano`.
+
+**Lição.** Mover uma peça de dia é mais um jeito de ela sumir de toda leitura
+filtrada por data. E passo lento sem tarefa nova é trabalho refeito: medir por
+dependência do diretor, com as escritas travadas, achou em um minuto.

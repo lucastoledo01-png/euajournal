@@ -229,13 +229,24 @@ export async function prepararCandidato(c: CandidatoDeReel, deps: DepsDoTrabalho
           }
         : {}),
     };
-    const tarefa = await abrirEscritaDoReel(c.projectId, projectToday(projeto), materialDoCandidato(c, preparo), deps.tarefas, process.env, {
+    const tarefa = await abrirEscritaDoReel(c.projectId, dataDoReel(c, projectToday(projeto)), materialDoCandidato(c, preparo), deps.tarefas, process.env, {
       narracao: narracaoLigada(projeto),
     });
     await deps.candidatos.preparado(c.id, { ...preparo, tarefaId: tarefa.id });
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
+}
+
+/**
+ * O dia do Reel: a data do plano que o escolheu (16/12/2026), ou hoje. Com a
+ * data de hoje, o Reel do plano de amanhã abria a escrita e a revisão no dia
+ * errado, e quem produzia amanhã terminava sem nunca ver a revisão. Data que
+ * já passou não serve.
+ */
+export function dataDoReel(c: Pick<CandidatoDeReel, "metricas">, hoje: string): string {
+  const d = c.metricas?.data_do_plano;
+  return typeof d === "string" && /^\d{4}-\d{2}-\d{2}$/.test(d) && d > hoje ? d : hoje;
 }
 
 export async function renderizarCandidato(c: CandidatoDeReel, deps: DepsDoTrabalho): Promise<{ postId: string; folhaUrl: string }> {
@@ -347,7 +358,7 @@ export async function renderizarCandidato(c: CandidatoDeReel, deps: DepsDoTrabal
       otimizado: false,
     };
     const r = await deps.gravar(projeto, {
-      data: projectToday(projeto),
+      data: dataDoReel(c, projectToday(projeto)),
       candidato: {
         id: c.id,
         fonte: c.fonte,
@@ -527,7 +538,7 @@ export async function giroDosReels(deps: DepsDoTrabalho): Promise<{ preparados: 
       if (projeto && c.texto) {
         await abrirRevisaoDoReel(
           projeto,
-          projectToday(projeto),
+          dataDoReel(c, projectToday(projeto)),
           {
             candidatoId: c.id,
             postId,

@@ -2712,3 +2712,12 @@ de publicar, porque ali tentar de novo não duplica post.
 
 **Lição.** Falha de plataforma externa que se resolve sozinha não pode ter um
 estado final como primeira resposta. Os 12 de 08/12 já tinham mostrado isso.
+
+### 16/12/2026: mover o recorte da capa devolvia a mesma arte
+
+O revisor de arte pediu `mover_recorte` em três capas, a plataforma respondeu
+"refazendo" e o arquivo saiu com o mesmo SHA-256. O foco era gravado e chegava
+ao slide (`bg_focus`), mas a gramática do jornal chamava `photo(foto)` sem ele:
+só o miolo lia. É o campo que existe e ninguém desenha. Corrigido em
+`variants.ts`, com teste. No mesmo dia, a etiqueta "TPX IMAGES OF THE DAY" da
+Reuters saía como nome de fotógrafo no crédito.

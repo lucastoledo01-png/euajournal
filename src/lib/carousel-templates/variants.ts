@@ -386,7 +386,7 @@ function jornal(
     onDark: true,
     body: `
 <div class="j-fundo"></div>
-${foto ? `<div class="j-foto">${photo(foto)}</div>` : ""}
+${foto ? `<div class="j-foto">${photo(foto, "ph", slide.bg_focus)}</div>` : ""}
 <div class="j-grad"></div>
 ${/*
    A marca vai com as DUAS versões, e quem escolhe é o brilho da foto.

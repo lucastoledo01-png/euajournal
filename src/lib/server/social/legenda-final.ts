@@ -323,6 +323,8 @@ function tituloDoNome(nome: string): string {
 }
 
 export function soONomeDoCredito(bruto: string): string {
+  // A etiqueta de foto do dia da Reuters não é nome (16/12/2026): saiu "Brendan McDermid TPX IMAGES OF THE DAY".
+  bruto = bruto.replace(/\s*\bTPX(?:\s+IMAGES?\s+OF\s+THE\s+DAY)?\b\s*/gi, " ").trim();
   const semParenteses = (bruto || "")
     .replace(/\s*\([^)]*\)/g, "")
     .replace(DE_ONDE, "")

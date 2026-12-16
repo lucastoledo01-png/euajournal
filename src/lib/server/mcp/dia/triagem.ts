@@ -34,6 +34,8 @@ export const PAUTAS_POR_LOTE = 20;
 // 80 até 07/12/2026: com 80 matérias da Bloomberg na janela, a Bloomberg ocupava
 // a triagem inteira e a Reuters e as outras fontes ficavam de fora.
 export const TETO_DA_TRIAGEM = 160;
+/** Quanto das vagas da triagem uma fonte prioritária ocupa, no máximo (16/12/2026). */
+export const FATIA_DA_FONTE_PRIORITARIA = 0.25;
 
 const AGREGADORES = /(^|\.)news\.google\.com$|(^|\.)google\.com$/;
 
@@ -95,17 +97,27 @@ export function preFiltrar(
       vistos.add(k);
       return true;
     });
-  return alternarPrioritarias(ordenadas, opcoes.prioritaria).slice(0, opcoes.teto ?? TETO_DA_TRIAGEM);
+  const teto = opcoes.teto ?? TETO_DA_TRIAGEM;
+  return alternarPrioritarias(ordenadas, opcoes.prioritaria, teto).slice(0, teto);
 }
 
 /**
  * As fontes prioritárias se alternam na frente (07/12/2026): uma da fonte mais
  * forte, uma da seguinte, e assim por diante, cada uma na ordem do calor. Em
  * ordem pura por peso, a fonte de peso maior ocupava o teto sozinha e a
- * segunda prioritária não entrava. Uma fonte com metade das vagas no máximo,
+ * segunda prioritária não entrava. Uma fonte com um quarto das VAGAS no máximo,
  * para as demais fontes do dia também chegarem à triagem.
+ *
+ * Até 16/12/2026 o limite era metade do que foi COLETADO, e não das vagas: num
+ * dia de centenas de notícias ele nunca mordia, a Bloomberg entrou com 111 das
+ * 160, e as outras setenta fontes dividiram umas vinte. O dono leu o plano e
+ * viu Nvidia, Anthropic e Trump de novo.
  */
-function alternarPrioritarias(ordenadas: Coletada[], prioritaria?: (dominio: string | null) => boolean | number): Coletada[] {
+function alternarPrioritarias(
+  ordenadas: Coletada[],
+  prioritaria: ((dominio: string | null) => boolean | number) | undefined,
+  teto: number,
+): Coletada[] {
   if (!prioritaria) return alternarFontes(ordenadas);
   const grupos = new Map<string, Coletada[]>();
   const resto: Coletada[] = [];
@@ -119,13 +131,13 @@ function alternarPrioritarias(ordenadas: Coletada[], prioritaria?: (dominio: str
   const filas = [...grupos.values()];
   const frente: Coletada[] = [];
   for (let i = 0; filas.some((f) => i < f.length); i++) for (const f of filas) if (i < f.length) frente.push(f[i]);
-  const metade = Math.ceil((frente.length + resto.length) / 2);
+  const limite = Math.ceil(teto * FATIA_DA_FONTE_PRIORITARIA);
   const porFonte = new Map<string, number>();
   const cabem: Coletada[] = [];
   const sobram: Coletada[] = [];
   for (const c of frente) {
     const n = porFonte.get(c.sourceDomain ?? "") ?? 0;
-    if (n < metade) {
+    if (n < limite) {
       cabem.push(c);
       porFonte.set(c.sourceDomain ?? "", n + 1);
     } else sobram.push(c);
@@ -178,6 +190,16 @@ export async function abrirTriagem(
 ): Promise<Tarefa[]> {
   const system = await deps.comInstrucoes(projeto, async () => montarSystemDoClassificador(linhaDoProjeto(projeto)));
   const tarefas: Tarefa[] = [];
+  // Triagem cancelada é dia refeito: a chave dela continua ocupada, e o upsert
+  // devolvia a tarefa velha, com notícia de ontem, sem abrir a nova (16/12/2026).
+  const canceladas = new Set(
+    (await deps.tarefas.doDia(projeto.id, data)).filter((t) => t.tipo === TIPO_DA_TRIAGEM && t.estado === "cancelada").map((t) => t.chave),
+  );
+  const chaveLivre = (base: string): string => {
+    let chave = base;
+    for (let n = 2; canceladas.has(chave); n++) chave = `${base}-r${n}`;
+    return chave;
+  };
   for (let i = 0; i * PAUTAS_POR_LOTE < coletadas.length; i++) {
     const lote = coletadas.slice(i * PAUTAS_POR_LOTE, (i + 1) * PAUTAS_POR_LOTE);
     const pautas = lote.map((c) => ({
@@ -195,7 +217,7 @@ export async function abrirTriagem(
         projectId: projeto.id,
         editionDate: data,
         tipo: TIPO_DA_TRIAGEM,
-        chave: `triagem-${rodada ? `${rodada}-` : ""}${i + 1}`,
+        chave: chaveLivre(`triagem-${rodada ? `${rodada}-` : ""}${i + 1}`),
         instrucao: {
           system,
           user: montarUserDoClassificador(pautas),

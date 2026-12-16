@@ -3905,3 +3905,22 @@ segurar nada.
   nunca com aposto de dono ("Astra 6.3, da dona do ChatGPT").
 - **A manchete do Reel passou a receber as regras do dono**: a tarefa
   `escrever_reel` nunca as recebia, e é de lá que saiu o "da dona do ChatGPT".
+
+## A triagem é de todas as fontes, e a Bloomberg fica com um quarto (16/12/2026)
+
+O dono, lendo o plano de 16/12: "ainda está muito centrado em Nvidia, Anthropic
+e Trump". Medido: 111 das 160 notícias da triagem eram da Bloomberg, e nenhuma
+vinha da ESPN, do Tecnoblog, da NASA, da Pipoca Moderna nem do Retail Dive, que
+estavam ligados. O limite de "metade das vagas" por fonte prioritária era
+calculado sobre o que foi COLETADO (centenas), e não sobre as 160 vagas, então
+nunca valia; as outras setenta fontes dividiam umas vinte vagas.
+
+- **Uma fonte prioritária ocupa no máximo um quarto das vagas**
+  (`FATIA_DA_FONTE_PRIORITARIA`), e as demais alternam entre si. Quando as
+  outras fontes não enchem a triagem, a prioritária completa.
+- **Triagem cancelada não volta no lugar da nova**: a chave dela continuava
+  ocupada, e o dia refeito recebia a notícia de ontem. A nova ganha chave
+  própria (`triagem-1-r2`).
+- **Ainda em aberto**: o equilíbrio entre territórios no PLANO, e não só na
+  triagem, e um limite para o mesmo assunto ENTRE dias (a redundância de
+  14/12 só olha o dia).

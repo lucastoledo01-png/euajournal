@@ -135,7 +135,7 @@ const SYSTEM = [
   "Escolha MAIS pautas para completar o dia, das listadas, com os mesmos critérios do plano, nesta ordem: o Brasil ligado aos EUA pelo bolso, sem política partidária (marcado BRASIL E EUA), gente conhecida do público brasileiro no centro (marcado GENTE CONHECIDA), o que está QUENTE (mais veículos contando o mesmo fato), utilidade que dá vontade de mandar para alguém. Variedade de editorias. Imigração entra como NOTÍCIA, no máximo 1 no dia inteiro (plano e complemento juntos), nunca guia de visto.",
   "Notícia de empresa americana sem rosto e sem ligação com o Brasil, e vídeo de curiosidade sem notícia, só entram se não houver nada marcado BRASIL E EUA ou GENTE CONHECIDA (auditoria de 02/12/2026: 100 a 300 views, contra mais de 2 mil). O perfil é um jornal dos EUA: notícia só do Brasil não entra, política brasileira (marca POLÍTICA BRASILEIRA: político, eleição, STF, Congresso) não entra desde 09/12/2026, e a marca SÓ BRASIL pede que você confira no resumo se o fato envolve os EUA.",
   "Não repita assunto que o dia já tem (a lista JÁ NO DIA): a mesma história por outra fonte não conta como pauta nova.",
-  "O Instagram tem de 10 a 12 peças por dia, metade Reel de vídeo e metade carrossel (14/12/2026). Carrossel só cabe enquanto o dia não passou do teto de carrosséis. SEM REDUNDÂNCIA: cada peça nova é uma notícia diferente das que o dia já tem (lista JÁ NO DIA); abaixo de 10 peças no dia nenhum assunto se repete, e com 10 ou mais o mesmo assunto vai no máximo 2 vezes, a segunda com fato novo.",
+  "O dia é metade Reel de vídeo e metade carrossel. Prefira pauta que mexe com a vida de quem está ou quer ir para os EUA (trabalho, salário, custo de vida, regra nova): pelo menos metade das que você escolher, ou diga por quê em porque.vida_nos_eua. Carrossel só cabe enquanto o dia não passou do teto de carrosséis. SEM REDUNDÂNCIA: cada peça nova é uma notícia diferente das que o dia já tem (lista JÁ NO DIA); abaixo de 10 peças no dia nenhum assunto se repete, e com 10 ou mais o mesmo assunto vai no máximo 2 vezes, a segunda com fato novo.",
   "Cada post escolhido vira também matéria do blog e entra na newsletter, se ainda couber: escolha pauta com material para isso.",
   "Formato de cada post em `formatos`: \"carrossel\" (a notícia em slides, publicada como carrossel). O Reel é só o vídeo de terceiros, em `reels`.",
   REGRA_DA_RELEVANCIA,
@@ -199,7 +199,10 @@ export async function entregarComplemento(
   if (!lido.success || motivos.length) {
     return { ok: true, desfecho: "reparar", motivos, tarefa: await deps.tarefas.pedirReparo(tarefa.id, resultado, motivos, quem) };
   }
-  const idade = await deps.perecidade?.(tarefa, material.data, [...lido.data.posts, ...lido.data.reels]);
+  const idade = await deps.perecidade?.(tarefa, material.data, [...lido.data.posts, ...lido.data.reels], {
+    ids: [...lido.data.posts, ...lido.data.reels],
+    justificativa: lido.data.porque?.vida_nos_eua,
+  });
   if (idade?.tipo === "vencidas") {
     return { ok: true, desfecho: "reparar", motivos: idade.motivos, tarefa: await deps.tarefas.pedirReparo(tarefa.id, resultado, idade.motivos, quem) };
   }

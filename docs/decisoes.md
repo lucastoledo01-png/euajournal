@@ -3996,3 +3996,18 @@ origem (Instagram, Google, ChatGPT ou o domínio) e se era celular. Nunca IP, co
 nem o navegador da pessoa, e por isso fica fora do banner de consentimento. Visita é
 a página que não veio do próprio site; robô e quem já abriu o painel não contam. O
 número de "visitantes estimados" (páginas vezes 0,75) saiu do painel: era inventado.
+
+## Seis peças por dia, metade sobre a vida nos EUA: teste de duas semanas (16/12/2026)
+
+O alcance caiu de 29 mil não seguidores por semana (9/11) para 406 (7/12). O Status da
+conta está limpo, então não é restrição. A leitura mais provável: 15 mil dos 17,5 mil
+seguidores entraram na semana de Flávio Bolsonaro nos EUA, a política saiu da pauta e
+essa base não reage ao resto. O dono não quer voltar à política. O que rendeu sem ela
+muda a vida de quem está ou quer ir para lá (3,5 a 4,2 mil por peça).
+
+- `cadencia.instagram.volume.maximo` caiu de 12 para 6, com 6 horários.
+- Metade do Instagram do plano (e de cada complemento) tem efeito trabalho, dinheiro, vida nos EUA ou imigração,
+  julgado pelo revisor de pauta (`motivosDaCotaDeVida`). A fatia mora em
+  `settings.linha.fatia_vida_nos_eua`; apagar o campo desliga. Sem pauta que sirva, o
+  plano diz por quê em `porque.vida_nos_eua`.
+- Medir às segundas: alcance de não seguidores e compartilhamentos. Até 31/12/2026.

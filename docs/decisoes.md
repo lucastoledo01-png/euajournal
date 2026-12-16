@@ -3918,6 +3918,10 @@ nunca valia; as outras setenta fontes dividiam umas vinte vagas.
 - **Uma fonte prioritária ocupa no máximo um quarto das vagas**
   (`FATIA_DA_FONTE_PRIORITARIA`), e as demais alternam entre si. Quando as
   outras fontes não enchem a triagem, a prioritária completa.
+- **As fontes diretas vêm antes do Google Notícias**, que fica com um oitavo das
+  vagas (`FATIA_DO_GOOGLE_NOTICIAS`). Na primeira medição depois do limite da
+  Bloomberg, 101 das 160 eram do Google, um site por resultado. Com as duas
+  regras: 43 fontes, com ESPN, NASA, Variety, CNET e Tecnoblog dentro.
 - **Triagem cancelada não volta no lugar da nova**: a chave dela continuava
   ocupada, e o dia refeito recebia a notícia de ontem. A nova ganha chave
   própria (`triagem-1-r2`).

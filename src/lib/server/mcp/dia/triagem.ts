@@ -36,6 +36,8 @@ export const PAUTAS_POR_LOTE = 20;
 export const TETO_DA_TRIAGEM = 160;
 /** Quanto das vagas da triagem uma fonte prioritária ocupa, no máximo (16/12/2026). */
 export const FATIA_DA_FONTE_PRIORITARIA = 0.25;
+/** Quanto das vagas as buscas do Google Notícias ocupam antes de as fontes diretas acabarem (16/12/2026). */
+export const FATIA_DO_GOOGLE_NOTICIAS = 0.125;
 
 const AGREGADORES = /(^|\.)news\.google\.com$|(^|\.)google\.com$/;
 
@@ -102,6 +104,21 @@ export function preFiltrar(
 }
 
 /**
+ * As fontes que assinamos vêm antes das buscas do Google Notícias (16/12/2026).
+ *
+ * Na alternância por site, cada resultado do Google é um site diferente e
+ * ganhava uma vaga na primeira volta: com a Bloomberg limitada, 101 das 160
+ * vagas foram para ele, e ESPN, NASA e Tecnoblog seguiram de fora. O Google
+ * mantém uma fatia, porque é por ele que chega o que está em alta.
+ */
+function diretasNaFrente(lista: Coletada[], teto: number): Coletada[] {
+  const doGoogle = (c: Coletada) => /^https?:\/\/news\.google\./i.test(c.url);
+  const google = alternarFontes(lista.filter(doGoogle));
+  const corte = Math.ceil(teto * FATIA_DO_GOOGLE_NOTICIAS);
+  return [...google.slice(0, corte), ...alternarFontes(lista.filter((c) => !doGoogle(c))), ...google.slice(corte)];
+}
+
+/**
  * As fontes prioritárias se alternam na frente (07/12/2026): uma da fonte mais
  * forte, uma da seguinte, e assim por diante, cada uma na ordem do calor. Em
  * ordem pura por peso, a fonte de peso maior ocupava o teto sozinha e a
@@ -118,7 +135,7 @@ function alternarPrioritarias(
   prioritaria: ((dominio: string | null) => boolean | number) | undefined,
   teto: number,
 ): Coletada[] {
-  if (!prioritaria) return alternarFontes(ordenadas);
+  if (!prioritaria) return diretasNaFrente(ordenadas, teto);
   const grupos = new Map<string, Coletada[]>();
   const resto: Coletada[] = [];
   for (const c of ordenadas) {
@@ -142,7 +159,7 @@ function alternarPrioritarias(
       porFonte.set(c.sourceDomain ?? "", n + 1);
     } else sobram.push(c);
   }
-  return [...cabem, ...alternarFontes(resto), ...sobram];
+  return [...cabem, ...diretasNaFrente(resto, teto), ...sobram];
 }
 
 /**

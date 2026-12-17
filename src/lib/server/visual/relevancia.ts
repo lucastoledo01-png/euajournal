@@ -32,7 +32,7 @@ export function carregarConfigDeImagem(
   env: Record<string, string | undefined> = process.env
 ): ConfigDeImagem {
   return {
-    larguraMinima: numeroDoAmbiente("VISUAL_LARGURA_MINIMA", 800, env),
+    larguraMinima: numeroDoAmbiente("VISUAL_LARGURA_MINIMA", 1000, env),
     relevanciaMinima: numeroDoAmbiente("VISUAL_RELEVANCIA_MINIMA", 45, env),
     relevanciaMinimaPessoa: numeroDoAmbiente("VISUAL_RELEVANCIA_MINIMA_PESSOA", 70, env),
     janelaEmDias: numeroDoAmbiente("EDITORIAL_JANELA_IMAGEM_DIAS", 30, env),
@@ -78,7 +78,7 @@ export function pontuarImagem(asset: AssetVisual, entidade: EntidadeVisual): Not
 
   const tipoPontos = asset.entityType === entidade.tipo ? PESO.tipo : 0;
 
-  const larguraOk = asset.width >= 1200 ? PESO.qualidade : asset.width >= 800 ? 10 : 0;
+  const larguraOk = asset.width >= 1200 ? PESO.qualidade : asset.width >= 1000 ? 10 : 0;
 
   const razao = asset.height > 0 ? asset.width / asset.height : 0;
   // Retrato muito alto e panorama muito largo quebram o bloco do e-mail.

@@ -1,3 +1,5 @@
+import { visualGravavel } from "../dia/material";
+import type { ResultadoVisual } from "@/lib/server/visual/tipos";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Project } from "@/lib/server/projects";
 import { modoDaFila } from "@/lib/server/aprovacao/modo";
@@ -51,6 +53,8 @@ export type DepsDoAgendamento = {
   client: SupabaseClient;
   tarefas: TarefasStore;
   candidata: (projectIdDaFonte: string, storyId: string) => Promise<CandidataPersistida | null>;
+  /** A foto da pauta AGORA (16/12/2026): a escrita pode ter começado sem ela. */
+  fotoDaPauta?: (projectId: string, storyId: string) => Promise<ResultadoVisual | null>;
   env?: Record<string, string | undefined>;
   agora?: () => Date;
   /** Só para teste: o render e o congelamento de verdade abrem o Chromium. */
@@ -90,7 +94,11 @@ async function postPronto(projeto: Project, storyId: string, data: string, deps:
   if (escrita.estado !== "entregue" || !resultado?.pronto) {
     return falha("o post ainda não passou pela auditoria e pela guarda: peça a próxima tarefa e entregue");
   }
-  const material = escrita.material as MaterialDaEscrita;
+  let material = escrita.material as MaterialDaEscrita;
+  if (!material.visual.imageUrl && deps.fotoDaPauta) {
+    const foto = await deps.fotoDaPauta(projeto.id, storyId);
+    if (foto?.status === "SELECTED" && foto.asset) material = { ...material, visual: visualGravavel(foto) };
+  }
   const candidata = await deps.candidata(material.origem.projectId, storyId);
   const pauta = pautaAvaliadaDoContexto(material.pauta, candidata);
   const veredicto = avaliarPostSocial(
@@ -226,7 +234,7 @@ async function pecasDoCarrossel(projeto: Project, pronto: Pronto, pedido: Pedido
   }).entradas;
   const fotosQueFicaram = podado.fotos
     .filter((f): f is FotoDoSlide => Boolean(f?.imageUrl))
-    .map((f) => ({ imageUrl: f.imageUrl, attribution: f.attribution ?? "", ...(f.foco ? { foco: f.foco } : {}) }));
+    .map((f) => ({ ...f, attribution: f.attribution ?? "" }));
   return {
     ok: true,
     entradas,
@@ -244,6 +252,7 @@ export async function montarPost(
 ): Promise<{ ok: true; png: Buffer; telas?: Buffer[]; manchete: string; legenda: string; formato: FormatoDaPeca; nota?: string } | Falha> {
   const pronto = await postPronto(projeto, pedido.storyId, pedido.data, deps);
   if (!pronto.ok) return pronto;
+  if (!pronto.material.visual.imageUrl) return falha("falta a foto: o texto está pronto, e a peça é montada quando a foto for escolhida");
   let credito = linhaDeCredito([visualDoMaterial(pronto.material).asset]);
   /*
    * O post de notícia é publicado como carrossel, slides separados (09/12/2026,
@@ -309,6 +318,23 @@ export async function agendarPost(
 
   const pronto = await postPronto(projeto, pedido.storyId, pedido.data, deps);
   if (!pronto.ok) return pronto;
+
+  // Nenhuma candidata serviu: o rascunho entra na revisão com "falta a foto", sem arte e sem vaga (16/12/2026).
+  if (!pronto.material.visual.imageUrl) {
+    const { guardarRascunhoSemFoto } = await import("./rascunho-sem-foto");
+    const legenda = legendaDoInstagram(pronto.veredicto.legendaFinal, { hashtags: "manter", credito: "" });
+    const r = await guardarRascunhoSemFoto(deps.client, projeto, {
+      storyId: pedido.storyId,
+      data: pedido.data,
+      candidateId: pronto.candidata?.id ?? pronto.material.candidateId,
+      copy: pronto.copy,
+      manchete: pronto.copy.headline,
+      legenda,
+      contexto: montarContexto({ data: pedido.data, pautas: [pronto.pauta], pacotes: new Map([[pedido.storyId, pronto.material.pacote]]) }),
+    });
+    if (!r.ok) return falha(r.error);
+    return { ok: true, postId: r.postId, quando: "", legenda, formato: "carrossel", nota: "rascunho guardado: falta a foto" };
+  }
 
   // Sem vaga no dia do plano, o próximo dia com horário livre (10/11/2026), como no Reel de vídeo.
   const achada = await proximaVagaDoInstagram(projeto, pedido.data, deps);
@@ -444,6 +470,14 @@ export async function agendarPost(
   if (r.erros.length > 0) return falha(`o post não foi gravado: ${r.erros.join("; ")}`);
   if (r.gravados === 0) {
     return falha(`o post não foi gravado: ${r.bloqueadosPorIdempotencia.map((b) => b.motivo).join("; ") || "bloqueado"}`);
+  }
+
+  // O rascunho que esperava a foto sai da revisão. Falha aqui não desfaz o post, que já está na fila.
+  try {
+    const { encerrarRascunhoSemFoto } = await import("./rascunho-sem-foto");
+    await encerrarRascunhoSemFoto(deps.client, projeto, pedido.storyId);
+  } catch (e) {
+    console.error(`[MCP POST] rascunho sem foto da pauta ${pedido.storyId} não encerrado:`, e);
   }
 
   const { data: gravado } = await deps.client

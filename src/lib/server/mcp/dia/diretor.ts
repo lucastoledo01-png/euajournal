@@ -88,7 +88,9 @@ export type DepsDoDiretor = {
   verificarPeloPlano: (projeto: Project, storyIds: string[]) => Promise<void>;
   /** O post desta pauta já está gravado na fila? */
   postAgendado: (projeto: Project, data: string, storyId: string) => Promise<boolean>;
-  iniciarPost: (projeto: Project, data: string, storyId: string) => Promise<Tarefa | { erro: string }>;
+  /** A pauta sem foto que já tem rascunho esperando por ela. Ausente, pauta sem foto fica só no aviso, como antes. */
+  rascunhoSemFoto?: (projeto: Project, storyId: string) => Promise<boolean>;
+  iniciarPost: (projeto: Project, data: string, storyId: string, opcoes?: { semFoto?: boolean }) => Promise<Tarefa | { erro: string }>;
   agendarPost: (projeto: Project, data: string, storyId: string) => Promise<{ ok: true } | { ok: false; error: string }>;
   artigoGravado: (projeto: Project, data: string, storyId: string) => Promise<boolean>;
   iniciarArtigo: (projeto: Project, plano: PlanoDoDia, storyId: string) => Promise<Tarefa | { erro: string }>;
@@ -266,7 +268,8 @@ export async function proximoPassoDoDia(projeto: Project, data: string, deps: De
           if (r) return r;
           continue;
         }
-        if (!(await fotoOk(id))) {
+        const semFoto = !(await fotoOk(id));
+        if (semFoto) {
           /*
            * Recusar todas as candidatas derrubava o post (06/11/2026). A
            * tarefa da foto volta ao Claude UMA vez, pedindo que ele ache a
@@ -292,8 +295,15 @@ export async function proximoPassoDoDia(projeto: Project, data: string, deps: De
             const t = c ? await deps.abrirFoto(projeto, plano, c) : null;
             if (t) return tarefa(t, `foto para o post: ${nome(id)}`);
           }
-          avisos.push(`${nome(id)}: sem foto aprovada, então sem post (use trocar_imagem ou peça de novo a foto)`);
-          continue;
+          if (!deps.rascunhoSemFoto) {
+            avisos.push(`${nome(id)}: sem foto aprovada, então sem post (use trocar_imagem ou peça de novo a foto)`);
+            continue;
+          }
+          // Nenhuma candidata serviu (16/12/2026): o texto é escrito e o rascunho espera a foto na revisão.
+          if (await deps.rascunhoSemFoto(projeto, id)) {
+            avisos.push(`${nome(id)}: rascunho guardado, FALTA A FOTO; ele só é publicado com uma imagem (o dono escolhe uma candidata no painel)`);
+            continue;
+          }
         }
         const escrita = doDia.find((t) => t.tipo === "escrever_post" && t.chave === id);
         // O post descartado só por falta da verificação volta ao Claude, agora que o plano a gravou.
@@ -311,7 +321,7 @@ export async function proximoPassoDoDia(projeto: Project, data: string, deps: De
           continue;
         }
         if (!escrita) {
-          const t = await deps.iniciarPost(projeto, data, id);
+          const t = await deps.iniciarPost(projeto, data, id, semFoto ? { semFoto: true } : undefined);
           if ("erro" in t) {
             avisos.push(`${nome(id)}: o post não abriu (${t.erro})`);
             continue;
@@ -321,6 +331,7 @@ export async function proximoPassoDoDia(projeto: Project, data: string, deps: De
         if (postPronto(escrita)) {
           const r = await deps.agendarPost(projeto, data, id);
           if (!r.ok) avisos.push(`${nome(id)}: o post ficou pronto mas não entrou na fila (${r.error})`);
+          else if (semFoto) avisos.push(`${nome(id)}: rascunho guardado, FALTA A FOTO`);
           else {
             const rev = await revisar(id, "post");
             if (rev) return rev;

@@ -4043,3 +4043,30 @@ lê a página da seção e abre cada notícia para pegar a data dela
   porque a janela de data já segura a notícia velha.
 - **A linha editorial não mudou**: imigração entra como notícia, até uma por dia, e notícia
   ruim dos EUA continua fora, o que recusa boa parte do que o Brazilian Times publica.
+
+## Foto de agência sem licença é pendência, e o post sem foto vira rascunho (16/12/2026)
+
+Pedido do dono. Até aqui toda foto do banco entrava como "Reuters" e `verified`, sem licença
+nenhuma cadastrada, e a pauta em que nenhuma foto servia sumia. A régua mora em
+`visual/direitos.ts`.
+
+- **A falta de licença não descarta ninguém.** AP, AFP, Getty, Reuters e as outras continuam na
+  busca; a foto sai com `rightsStatus: needs_review`, e a peça ganha o aviso `LICENCA_PENDENTE`
+  na fila (post, matéria e newsletter). Aprovar com o aviso é a decisão do dono sobre aquela
+  foto, e por isso o lote deixa a peça de fora. Agência com contrato entra em
+  `AGENCIAS_LICENCIADAS` ("Reuters,AP") no serviço web, e o aviso dela para.
+- **O que descarta é a proibição escrita pela fonte** contra o nosso uso: rede social, internet,
+  comercial, Brasil. "No resales" e "no archives" ficam para o dono ver no crédito original.
+- **1.000 px de largura nativa**, no banco e na web (era 1.200 num e 600 no outro), sem piso de
+  altura, que derrubava a foto deitada. A ampliação da capa acima de 2x continua reprovando na
+  revisão de arte: foto deitada de 1.000 px serve a slide e a portal, e raramente a capa.
+- **Cada foto guarda** a página de origem, a medida, a agência e o crédito como a fonte escreveu.
+  A linha da legenda continua só com o nome de quem fotografou (06/10/2026). No carrossel, a capa
+  trocada passou a trocar também o nome na legenda; antes ficava o da foto velha.
+- **As candidatas aparecem no painel**, no post e na matéria, e o dono troca a foto dali.
+- **Post sem foto vira rascunho "Falta a foto"** (`aprovacao/falta-a-foto.ts`). Isto SUPERA, só
+  para o post do motor Claude, "pauta sem foto não vira conteúdo" (05/10/2026): o texto é escrito
+  e guardado, sem arte e sem horário, e não se aprova. Escolhida a foto, a tarefa `escolher_foto`
+  volta ao Claude, o post completo nasce e o rascunho é cancelado. Matéria e newsletter sem foto
+  continuam não saindo.
+

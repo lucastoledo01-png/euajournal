@@ -1,3 +1,4 @@
+import { avisoDoTexto } from "@/lib/server/visual/direitos";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { PecaPronta } from "../ramos/peca";
 import type { ConteudoDoArtigo } from "../ramos/portal";
@@ -50,7 +51,7 @@ export type DesfechoDaEntrada =
   | { acao: "enfileirada"; pecaId: string };
 
 function avisosDoRamo(peca: PecaPronta): AvisoDaPeca[] {
-  return peca.avisos.map((detalhe) => ({ codigo: "AVISO_DO_RAMO", detalhe }));
+  return peca.avisos.map((detalhe) => avisoDoTexto(detalhe, "AVISO_DO_RAMO"));
 }
 
 /**

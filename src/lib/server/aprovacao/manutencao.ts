@@ -1,4 +1,6 @@
-import type { Aprovacao, Ramo } from "./contrato";
+import { avisosDeLicenca, direitosDoAsset, trocarAvisosDeLicenca } from "@/lib/server/visual/direitos";
+import type { AssetVisual } from "@/lib/server/visual/tipos";
+import type { Aprovacao, AvisoDaPeca, Ramo } from "./contrato";
 import { enfileirar, type DepsDaFila, type ProjetoDaFila } from "./fila";
 
 /**
@@ -67,6 +69,12 @@ export function decidirManutencaoNaFila(aprovacao: Aprovacao | null): DecisaoDaM
   return { acao: "gravar", reentrar: false, motivo: `na fila como "${aprovacao.estado}": o hash não decide mais nada` };
 }
 
+/** Pura: os avisos da peça depois da troca de foto. Sem foto nova, ficam como estavam. */
+export function avisosComAFoto(avisos: AvisoDaPeca[], peca: { avisosDeLicenca?: AvisoDaPeca[] }, foto?: AssetVisual): AvisoDaPeca[] {
+  if (peca.avisosDeLicenca) return trocarAvisosDeLicenca(avisos, peca.avisosDeLicenca);
+  return foto ? trocarAvisosDeLicenca(avisos, avisosDeLicenca([{ onde: "capa", foto: direitosDoAsset(foto) }])) : avisos;
+}
+
 export type DesfechoDaManutencao =
   | { gravou: false; motivo: string }
   | { gravou: true; filaAtualizada: boolean; motivo: string };
@@ -86,6 +94,8 @@ export async function gravarComAFila(args: {
   pecaId: string;
   deps: Pick<DepsDaFila, "store" | "pecas">;
   gravar: () => Promise<string | null>;
+  /** A foto nova, quando a gravação é troca de foto: a pendência de licença é a dela (16/12/2026). */
+  foto?: AssetVisual;
 }): Promise<DesfechoDaManutencao> {
   const { projeto, ramo, pecaId, deps } = args;
   const decisao = decidirManutencaoNaFila(await deps.store.porPeca(projeto.id, ramo, pecaId));
@@ -101,7 +111,7 @@ export async function gravarComAFila(args: {
     const a = decisao.aprovacao;
     const linha = await enfileirar(
       projeto,
-      { ramo, pecaId, hash: peca.hashAtual, publicarEm: a.publicarEm, avisos: a.avisos, resumo: {} },
+      { ramo, pecaId, hash: peca.hashAtual, publicarEm: a.publicarEm, avisos: avisosComAFoto(a.avisos, peca, args.foto), resumo: {} },
       deps as DepsDaFila,
     );
     if (!linha) throw new Error("a fila não devolveu a linha (fila desligada no projeto?)");

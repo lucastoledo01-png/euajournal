@@ -1,3 +1,5 @@
+import { restricaoExplicita, tamanhoServe } from "@/lib/server/visual/direitos";
+
 /*
  * Os quatro níveis da foto (03/12/2026, decisão do dono):
  *
@@ -26,6 +28,8 @@ export type RegistroDoWorker = {
   data_coleta: string;
   largura: number;
   altura: number;
+  /** De onde o coletor tirou a foto ("reuters", "ap"...). */
+  fonte?: string;
 };
 
 export type EstadoDosNiveis = {
@@ -141,9 +145,9 @@ export async function apifyNoWorker(
   return { ok: true, imagens: c.imagens ?? [], gastoHoje: c.gasto_hoje ?? 0, teto: c.teto ?? 0 };
 }
 
-/** A foto serve para publicar: id válido, página da matéria e tamanho mínimo. */
+/** A foto serve para publicar: id válido, página da matéria, tamanho mínimo e nenhuma proibição escrita pela fonte. */
 export function registroPublicavel(r: RegistroDoWorker): boolean {
-  return /^[a-f0-9]{16}$/.test(r.hash_url) && Boolean(r.url_materia) && r.largura >= 1200 && r.altura >= 800;
+  return /^[a-f0-9]{16}$/.test(r.hash_url) && Boolean(r.url_materia) && tamanhoServe(r.largura, r.altura) && !restricaoExplicita(r.legenda_completa, r.credito);
 }
 
 /** O texto que a tarefa da foto mostra ao Claude, e a regra da descida. */

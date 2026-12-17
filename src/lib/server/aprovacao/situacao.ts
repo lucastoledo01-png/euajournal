@@ -84,7 +84,10 @@ export function acoesDaPeca(
   a: Pick<Aprovacao, "estado" | "liberadoEm">,
   situacao: SituacaoDaPeca,
   modo: string,
+  faltaFoto = false,
 ): AcoesDaPeca {
+  // Sem arte não há o que aprovar, e o texto editado aqui se perderia: o post é montado de novo quando a foto chega.
+  if (faltaFoto && situacao === "aguardando") return { ...NENHUMA, cancelar: true, nota: "Escolha uma foto candidata abaixo da legenda, ou cancele a peça." };
   if (situacao === "publicada") {
     if (modo !== "enforce" && a.estado === "aguardando") {
       return {

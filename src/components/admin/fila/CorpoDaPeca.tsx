@@ -4,6 +4,7 @@ import Image from "next/image";
 import { useState } from "react";
 import type { Aprovacao } from "@/lib/server/aprovacao/contrato";
 import type { PreviaDaNewsletter, PreviaDoArtigo, PreviaDoPlano, PreviaDoPost } from "@/lib/server/aprovacao/previa";
+import { FotosCandidatas } from "./FotosCandidatas";
 import { MolduraDePrevia } from "./MolduraDePrevia";
 
 /**
@@ -164,11 +165,13 @@ export function CorpoDoArtigo({
   previa,
   slug,
   edicao,
+  aoTrocar,
 }: {
   a: Aprovacao;
   previa: PreviaDoArtigo;
   slug: string;
   edicao: Edicao;
+  aoTrocar: () => void;
 }) {
   const enderecoDaPrevia = `/admin/${encodeURIComponent(slug)}/aprovacao/previa/${encodeURIComponent(a.id)}`;
   return (
@@ -204,6 +207,7 @@ export function CorpoDoArtigo({
         alturaRecolhida={900}
         rotuloDeAbrir="Ler a matéria inteira"
       />
+      <FotosCandidatas slug={slug} id={a.id} pode={a.estado === "aguardando" && !previa.noAr} aoTrocar={aoTrocar} />
       <PacoteFactual a={a} />
     </div>
   );
@@ -269,10 +273,12 @@ function VideoDoReel({ url }: { url?: string }) {
   );
 }
 
-export function CorpoDoPost({ a, previa, edicao }: { a: Aprovacao; previa: PreviaDoPost; edicao: Edicao }) {
+export function CorpoDoPost({ a, previa, slug, edicao, aoTrocar }: { a: Aprovacao; previa: PreviaDoPost; slug: string; edicao: Edicao; aoTrocar: () => void }) {
   return (
     <div className="space-y-3">
-      {previa.formato === "reel" ? (
+      {previa.faltaFoto ? (
+        <p className="rounded-lg bg-[#FEF3C7] p-5 text-center text-[14px] font-semibold text-[#78350F]">Falta a foto</p>
+      ) : previa.formato === "reel" ? (
         <VideoDoReel url={previa.telas[0]} />
       ) : (
         <TelasDoPost telas={previa.telas} titulo={previa.manchete} />
@@ -284,6 +290,9 @@ export function CorpoDoPost({ a, previa, edicao }: { a: Aprovacao; previa: Previ
           <span className="whitespace-pre-line">{previa.legenda}</span>
         </div>
       </TextoEditavel>
+      {previa.formato === "reel" ? null : (
+        <FotosCandidatas slug={slug} id={a.id} pode={a.estado === "aguardando" && !previa.noAr} abertas={previa.faltaFoto} aoTrocar={aoTrocar} />
+      )}
       <PacoteFactual a={a} />
     </div>
   );

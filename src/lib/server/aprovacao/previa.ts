@@ -1,3 +1,4 @@
+import { rascunhoEmAberto } from "./falta-a-foto";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Aprovacao, Ramo } from "./contrato";
 import { hashDaNewsletter, hashDoArtigo, hashDoPlano, hashDoPostDaLinha } from "./hash";
@@ -60,6 +61,8 @@ export type PreviaDoPost = {
   mensagem: string | null;
   noAr: boolean;
   hashConfere: boolean;
+  /** Rascunho guardado sem foto: não se aprova até ela chegar (16/12/2026). */
+  faltaFoto: boolean;
 };
 
 /** O plano do dia (29/10/2026): os itens por canal, com o título de cada pauta e o porquê do Claude. */
@@ -132,7 +135,8 @@ export function previaDoPost(linha: Linha, a: Pick<Aprovacao, "hashArtefato">): 
     statusNaTabela: status,
     mensagem: s(linha.error_message) || null,
     noAr: status === "published",
-    hashConfere: hashDoPostDaLinha(linha) === a.hashArtefato,
+    hashConfere: rascunhoEmAberto(linha) || hashDoPostDaLinha(linha) === a.hashArtefato,
+    faltaFoto: rascunhoEmAberto(linha),
   };
 }
 

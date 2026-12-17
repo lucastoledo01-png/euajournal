@@ -4153,6 +4153,6 @@ rodada, e "aprovação automática da newsletter e conteúdo". Quem produz é o 
   `automatico_desde`. Sem a data, nada é aprovado sozinho: ligar não pode soltar a peça velha da fila.
 - **Isto muda "aprovação só no painel" do motor Claude (27/10/2026), e não afrouxa nenhum portão.** A
   peça entra na fila antes de o revisor olhar, então quem aprova é o relógio da fila
-  (`aprovarPelosRevisores`): só sem aviso nenhum e com o revisor de arte (ou de vídeo) tendo aprovado
+  (`aprovarPelosRevisores`): só sem aviso que peça o dono (o já resolvido, como assunto descartado, não retém) e com o revisor de arte (ou de vídeo) tendo aprovado
   ESTA versão. Foto sem licença, notícia velha e arte reprovada ficam retidas, com um aviso no Telegram.
 - **Para voltar ao manual:** trocar o ramo no painel da fila.

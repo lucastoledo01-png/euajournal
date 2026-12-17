@@ -1,6 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Aprovacao } from "@/lib/server/aprovacao/contrato";
 import { DECISOR_AUTOMATICO } from "@/lib/server/aprovacao/contrato";
+import { traduzirAviso } from "@/lib/server/aprovacao/avisos-legiveis";
 import { aprovar, type DepsDaFila, type ProjetoDaFila } from "@/lib/server/aprovacao/fila";
 import { automaticoDesde, modoDaFila, modoDoRamo } from "@/lib/server/aprovacao/modo";
 import { ehMotorClaude } from "../motor";
@@ -11,7 +12,7 @@ import { TIPO_DA_REVISAO_DO_REEL } from "../reels/revisor";
 /**
  * A aprovação automática no motor Claude (17/12/2026, decisão do dono).
  *
- * Aprova sozinha a peça que não tem NENHUM aviso e que o revisor aprovou NESTA
+ * Aprova sozinha a peça que não tem aviso a conferir e que o revisor aprovou NESTA
  * versão. A peça entra na fila antes de o revisor olhar, então aprovar na
  * entrada publicaria arte sem revisão. Sem prova, espera: revisão aberta,
  * versão trocada depois da revisão, leitura que falhou. Com aviso (foto sem
@@ -80,6 +81,17 @@ export function provaDosRevisores(client: SupabaseClient, projectId: string): Pr
   };
 }
 
+/**
+ * Pura: este aviso precisa do dono? O que a plataforma já resolveu (trecho
+ * apagado, assunto descartado) não precisa. "Nome não conferido" de UMA palavra
+ * também não: em 12 dias foram quase só palavras comuns em começo de frase
+ * ("Quanto", "Foram", "Item"), e ele retinha quase toda matéria.
+ */
+export function avisoRetem(v: Aprovacao["avisos"][number], ramo: Aprovacao["ramo"]): boolean {
+  if (/^nome não conferido:\s*"[^\s"]+"$/.test(v.detalhe.trim())) return false;
+  return traduzirAviso(v, ramo).gravidade === "confira";
+}
+
 export type DesfechoAutomatico = { aprovadas: string[]; esperando: Array<{ id: string; motivo: string }> };
 
 export async function aprovarPelosRevisores(projeto: ProjetoDaFila, deps: DepsDaFila, prova: ProvaDosRevisores): Promise<DesfechoAutomatico> {
@@ -99,8 +111,9 @@ export async function aprovarPelosRevisores(projeto: ProjetoDaFila, deps: DepsDa
     if (a.estado !== "aguardando" || modoDoRamo(projeto, a.ramo) !== "automatico" || !(Date.parse(a.createdAt) >= desde)) continue;
     // Sem prova o Claude ainda pode estar revisando: só vira aviso quando a hora de sair chegou.
     const naHora = Boolean(a.publicarEm) && Date.parse(a.publicarEm!) <= agora;
-    if (a.avisos.length > 0) {
-      await reter(a, a.avisos.map((v) => v.codigo).join(", "), true);
+    const retem = a.avisos.filter((v) => avisoRetem(v, a.ramo));
+    if (retem.length > 0) {
+      await reter(a, retem.map((v) => traduzirAviso(v, a.ramo).frase).join(" "), true);
       continue;
     }
     try {

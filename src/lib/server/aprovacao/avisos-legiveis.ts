@@ -150,7 +150,7 @@ export function traduzirAviso(aviso: AvisoDaPeca, ramo?: Ramo): AvisoLegivel {
     case "QA_APONTAMENTO":
       return { ...base, gravidade: "confira", frase: `A revisão automática apontou: ${d}` };
     case "FALTA_A_FOTO":
-      return { ...base, gravidade: "confira", frase: "Falta a foto: nenhuma candidata serviu. O texto está pronto, e o post só é montado e publicado com uma imagem." };
+      return { ...base, gravidade: "confira", frase: "Falta foto para o carrossel: nenhuma candidata serviu. O texto está pronto, e o post só é montado e publicado com uma imagem." };
     case "LICENCA_PENDENTE":
       return { ...base, gravidade: "confira", frase: `Foto sem licença cadastrada (${d}). Aprovar é decidir que ela pode ser usada.` };
     case "NOTICIA_VELHA":

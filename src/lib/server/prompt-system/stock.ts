@@ -79,6 +79,9 @@ export type CreditoDaFoto = {
 export type FotoDeBanco = {
   imagemUrl: string;
   credito: CreditoDaFoto;
+  /** A medida do arquivo, como o provedor declara. */
+  largura?: number;
+  altura?: number;
 };
 
 type Opts = {
@@ -185,7 +188,9 @@ async function listarNoPexels(consulta: string, quantas: number, { env = process
      * 15/09/2026, quatro posts com a mesma imagem.
      */
     const candidatas = (Array.isArray(json?.photos) ? json.photos : []) as Array<{
-      src?: { large2x?: string };
+      src?: { original?: string; large2x?: string };
+      width?: number;
+      height?: number;
       photographer?: string;
       photographer_url?: string;
       url?: string;
@@ -193,7 +198,8 @@ async function listarNoPexels(consulta: string, quantas: number, { env = process
     const vistas = new Set<string>();
     const fotos: FotoDeBanco[] = [];
     for (const foto of candidatas) {
-      const src = foto?.src?.large2x;
+      // A maior versão que a fonte oferece (17/12/2026): a `large2x` tem 650 px de base e não enche o slide.
+      const src = foto?.src?.original || foto?.src?.large2x;
       if (typeof src !== "string" || !src) continue;
       const id = identidadeDaFoto(src);
       if (jaSaiu.has(id) || vistas.has(id)) continue;
@@ -208,6 +214,7 @@ async function listarNoPexels(consulta: string, quantas: number, { env = process
           // A licença do Pexels não pede crédito, e a decisão é não creditar.
           atribuicao: null,
         },
+        ...(foto.src?.original && foto.width && foto.height ? { largura: foto.width, altura: foto.height } : {}),
       });
       if (fotos.length >= quantas) break;
     }
@@ -249,7 +256,7 @@ async function listarNoUnsplash(
 
     const json = await res.json();
     const candidatas = (Array.isArray(json?.results) ? json.results : []) as Array<{
-      urls?: { regular?: string };
+      urls?: { full?: string; regular?: string };
       links?: { download_location?: string; html?: string };
       user?: { name?: string; links?: { html?: string } };
     }>;
@@ -257,7 +264,7 @@ async function listarNoUnsplash(
     const vistas = new Set<string>();
     const fotos: FotoDeBanco[] = [];
     for (const foto of candidatas) {
-      const src = foto?.urls?.regular;
+      const src = foto?.urls?.full || foto?.urls?.regular;
       if (typeof src !== "string" || !src) continue;
       const id = identidadeDaFoto(src);
       if (jaSaiu.has(id) || vistas.has(id)) continue;

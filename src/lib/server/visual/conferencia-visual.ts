@@ -216,6 +216,8 @@ function naoDeuParaConferir(motivo: string): VeredictoVisual {
  * e publicada continua sendo a original.
  */
 export function paraConferir(url: string): string {
+  // O original do Pexels passa de 5 MB: quem só vai olhar recebe 1280 px.
+  if (/^https:\/\/images\.pexels\.com\//.test(url)) return `${url.split("?")[0]}?auto=compress&cs=tinysrgb&w=1280`;
   const m = url.match(/^(https:\/\/upload\.wikimedia\.org\/wikipedia\/[a-z]+)\/([0-9a-f])\/([0-9a-f]{2})\/([^/?#]+)$/i);
   if (!m) return url;
   const [, base, a, ab, arquivo] = m;

@@ -152,7 +152,7 @@ describe("o desenho da bolha na posição", () => {
 
   it("com posição, o círculo leva o lugar dela", () => {
     const h = html(slide("media_esquerda_baixa"));
-    expect(h).toContain('data-posicao="media_esquerda_baixa" style="left:4%;top:36%;width:36%;"');
+    expect(h).toContain('data-posicao="media_esquerda_baixa" style="left:4%;top:34.5%;width:36%;"');
   });
 
   it("estilo da padrão é vazio, e o das outras é em porcentagem", () => {

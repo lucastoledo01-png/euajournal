@@ -18,11 +18,11 @@
  */
 
 /**
- * O canvas do feed, 3:4. É o padrão dos tokens (`tokens.ts`), e é contra ele
+ * O canvas do feed, 4:5. É o padrão dos tokens (`tokens.ts`), e é contra ele
  * que a posição é decidida antes do render; o render confere de novo com o
  * canvas que os tokens do banco trouxerem.
  */
-export const CANVAS_DO_FEED = { width: 1080, height: 1440 } as const;
+export const CANVAS_DO_FEED = { width: 1080, height: 1350 } as const;
 
 /** Um retângulo em fração do canvas: 0 é a borda de cima ou da esquerda, 1 a oposta. */
 export type CaixaNormalizada = { x: number; y: number; largura: number; altura: number };
@@ -70,15 +70,15 @@ export const POSICOES_DA_BOLHA: readonly PosicaoDaBolha[] = [
   { chave: "padrao", esquerda: 0.04, topo: 0.19, diametro: 0.44 },
   { chave: "direita", esquerda: 0.52, topo: 0.19, diametro: 0.44 },
   { chave: "direita_alta", esquerda: 0.52, topo: 0.05, diametro: 0.44 },
-  { chave: "esquerda_baixa", esquerda: 0.04, topo: 0.3, diametro: 0.44 },
-  { chave: "direita_baixa", esquerda: 0.52, topo: 0.3, diametro: 0.44 },
+  { chave: "esquerda_baixa", esquerda: 0.04, topo: 0.28, diametro: 0.44 },
+  { chave: "direita_baixa", esquerda: 0.52, topo: 0.28, diametro: 0.44 },
   { chave: "media_direita_alta", esquerda: 0.6, topo: 0.05, diametro: 0.36 },
-  { chave: "media_esquerda_baixa", esquerda: 0.04, topo: 0.36, diametro: 0.36 },
-  { chave: "media_direita_baixa", esquerda: 0.6, topo: 0.36, diametro: 0.36 },
+  { chave: "media_esquerda_baixa", esquerda: 0.04, topo: 0.345, diametro: 0.36 },
+  { chave: "media_direita_baixa", esquerda: 0.6, topo: 0.345, diametro: 0.36 },
   { chave: "pequena_direita_alta", esquerda: 0.66, topo: 0.04, diametro: 0.3 },
   { chave: "pequena_esquerda_alta", esquerda: 0.04, topo: 0.15, diametro: 0.3 },
-  { chave: "pequena_esquerda_baixa", esquerda: 0.04, topo: 0.405, diametro: 0.3 },
-  { chave: "pequena_direita_baixa", esquerda: 0.66, topo: 0.405, diametro: 0.3 },
+  { chave: "pequena_esquerda_baixa", esquerda: 0.04, topo: 0.39, diametro: 0.3 },
+  { chave: "pequena_direita_baixa", esquerda: 0.66, topo: 0.39, diametro: 0.3 },
 ];
 
 export const POSICAO_PADRAO = POSICOES_DA_BOLHA[0];
@@ -97,8 +97,8 @@ export const TOPO_DA_FAIXA_DO_TEXTO_DO_MIOLO = 0.5;
 export const POSICOES_DA_BOLHA_DO_MIOLO: readonly PosicaoDaBolha[] = [
   { chave: "miolo_direita", esquerda: 0.63, topo: 0.15, diametro: 0.3 },
   { chave: "miolo_esquerda", esquerda: 0.07, topo: 0.15, diametro: 0.3 },
-  { chave: "miolo_direita_baixa", esquerda: 0.63, topo: 0.26, diametro: 0.3 },
-  { chave: "miolo_esquerda_baixa", esquerda: 0.07, topo: 0.26, diametro: 0.3 },
+  { chave: "miolo_direita_baixa", esquerda: 0.63, topo: 0.25, diametro: 0.3 },
+  { chave: "miolo_esquerda_baixa", esquerda: 0.07, topo: 0.25, diametro: 0.3 },
   { chave: "miolo_pequena_direita_alta", esquerda: 0.7, topo: 0.05, diametro: 0.24 },
   { chave: "miolo_pequena_direita_baixa", esquerda: 0.7, topo: 0.3, diametro: 0.24 },
   { chave: "miolo_pequena_esquerda_baixa", esquerda: 0.07, topo: 0.3, diametro: 0.24 },

@@ -1675,14 +1675,14 @@ export function assetDoBanco(
     rightsStatus: "verified",
     rightsCheckedAt: agora,
     sourceLastCheckedAt: agora,
-    width: 1200,
-    height: 800,
+    width: foto.largura ?? 1200,
+    height: foto.altura ?? 800,
     mimeType: "image/jpeg",
     storagePath: null,
     perceptualHash: null,
     imageRelevanceScore: 0,
     imageContextType: "conceptual",
-    metadata: { provedor: foto.credito.provedor, conceitual: true },
+    metadata: { provedor: foto.credito.provedor, conceitual: true, ...(foto.largura ? { medidaReal: true } : {}) },
   };
 }
 

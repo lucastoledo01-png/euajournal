@@ -92,7 +92,7 @@ export type ImagemDaRevisao = {
 export type AmpliacaoDaFoto = { rotulo: string; fator: number };
 
 /** Acima disto a foto estoura no feed: a capa reprova mesmo que o revisor aprove. */
-export const AMPLIACAO_MAXIMA = 2;
+export const AMPLIACAO_MAXIMA = 1;
 
 /**
  * Pura: o fator de ampliação de uma foto de `largura` x `altura` posta em
@@ -100,7 +100,7 @@ export const AMPLIACAO_MAXIMA = 2;
  * cover: a maior das duas razões. 1 é a foto no tamanho natural; 2, cada pixel
  * do arquivo vira quatro na tela.
  */
-export function fatorDeAmpliacao(largura: number, altura: number, telaLargura = 1080, telaAltura = 1440): number | null {
+export function fatorDeAmpliacao(largura: number, altura: number, telaLargura = 1080, telaAltura = 1350): number | null {
   if (!(largura > 0) || !(altura > 0)) return null;
   return Math.round(Math.max(telaLargura / largura, telaAltura / altura) * 100) / 100;
 }
@@ -257,7 +257,7 @@ export async function entregarRevisao(tarefa: Tarefa, resultado: unknown, quem: 
       aprovada: false,
       acao: "trocar_foto",
       problemas: [...r.problemas, `capa: a foto é esticada ${capaEstourada.fator}x para encher a tela e estoura no feed (máximo ${AMPLIACAO_MAXIMA}x)`],
-      foto_nova_precisa: r.foto_nova_precisa ?? "a mesma história numa foto de resolução maior (pelo menos 540 px de largura útil na capa 3:4)",
+      foto_nova_precisa: r.foto_nova_precisa ?? "a mesma história numa foto de resolução maior (recorte 4:5 de pelo menos 1080x1350 px, sem ampliar)",
     };
   }
   const aprovada = r.aprovada && r.acao === "ok";
@@ -287,7 +287,7 @@ export async function entregarRevisao(tarefa: Tarefa, resultado: unknown, quem: 
     erro = await deps.pedirFotoNova(tarefa.projectId, tarefa.editionDate, m.storyId, [
       `O revisor de enquadramento do canal ${m.canal} reprovou a foto: ${problemas.join("; ")}.`,
       ...pedido,
-      "Escolha outra foto que sirva no post (3:4, texto embaixo), no card do portal (16:9) e no e-mail (600x360): a mesma foto vai para os três.",
+      "Escolha outra foto que sirva no post (4:5, recorte de pelo menos 1080x1350 px, texto embaixo), no card do portal (16:9) e no e-mail (600x360): a mesma foto vai para os três.",
     ]);
   }
   if (erro) {

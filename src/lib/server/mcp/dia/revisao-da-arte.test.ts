@@ -114,7 +114,7 @@ describe("a entrega do revisor de arte", () => {
     expect(d.devolverAAguardando).toHaveBeenCalledWith("p1", DIA, "s1", "artigo", expect.stringContaining("o rosto sai do card"));
     const motivos = d.pedirFotoNova.mock.calls[0][3] as string[];
     expect(motivos.join(" ")).toContain("Trump de perto");
-    expect(motivos.join(" ")).toMatch(/3:4.*16:9.*600x360/);
+    expect(motivos.join(" ")).toMatch(/4:5.*1080x1350.*16:9.*600x360/);
   });
 
   it("mover_recorte no post move o foco, sem pedir foto nova", async () => {
@@ -159,8 +159,8 @@ describe("a entrega do revisor de arte", () => {
  */
 describe("a mesa do carrossel no revisor de arte", () => {
   it("mede a ampliação como o object-fit cover: a maior das duas escalas", () => {
-    expect(fatorDeAmpliacao(2160, 2880)).toBe(0.5);
-    expect(fatorDeAmpliacao(640, 427)).toBe(3.37); // a foto deitada pequena: a altura manda
+    expect(fatorDeAmpliacao(2160, 2700)).toBe(0.5);
+    expect(fatorDeAmpliacao(640, 427)).toBe(3.16); // a foto deitada pequena: a altura manda
     expect(fatorDeAmpliacao(0, 100)).toBeNull();
   });
 

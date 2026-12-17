@@ -21,6 +21,7 @@ import { gravarImagemDaPauta } from "@/lib/server/visual/acervo/imagem-da-pauta"
 import type { DepsDaFila, ProjetoDaFila } from "@/lib/server/aprovacao/fila";
 import { gravarMantendoAprovacao, pecasDaPautaNoBanco, propagarFotoDaPauta, type DepsDaPropagacao } from "./propagar-foto";
 import type { AcessoDoMcp } from "./tokens";
+import { medirFoto, motivoDoTamanho } from "@/lib/server/social/foto-do-carrossel";
 import { rascunhoEmAberto } from "@/lib/server/aprovacao/falta-a-foto";
 import { agenciaDaFoto, agenciaLicenciada, avisosDeLicenca, direitosDaWeb, direitosDoAsset, LARGURA_MINIMA_DA_FOTO, trocarAvisosDeLicenca } from "@/lib/server/visual/direitos";
 
@@ -290,10 +291,10 @@ async function assetDaWeb(
     largura = meta.width ?? 0;
     altura = meta.height ?? 0;
     if (largura < LARGURA_MINIMA_DA_FOTO) return `a imagem tem ${largura}px de largura; o mínimo é ${LARGURA_MINIMA_DA_FOTO}px (procure uma versão maior)`;
-    let out = await sharp(baixada.buffer).rotate().resize({ width: 2160, withoutEnlargement: true }).jpeg({ quality: 85 }).toBuffer({ resolveWithObject: true });
+    let out = await sharp(baixada.buffer).rotate().resize({ width: 2160, height: 1440, fit: "outside", withoutEnlargement: true }).jpeg({ quality: 85 }).toBuffer({ resolveWithObject: true });
     // O bucket aceita até 10 MB: a foto muito detalhada desce de qualidade antes de virar erro (02/12/2026).
     if (out.data.byteLength > 9_000_000) {
-      out = await sharp(baixada.buffer).rotate().resize({ width: 2160, withoutEnlargement: true }).jpeg({ quality: 70 }).toBuffer({ resolveWithObject: true });
+      out = await sharp(baixada.buffer).rotate().resize({ width: 2160, height: 1440, fit: "outside", withoutEnlargement: true }).jpeg({ quality: 70 }).toBuffer({ resolveWithObject: true });
     }
     jpeg = out.data;
     largura = out.info.width;
@@ -596,6 +597,13 @@ export async function trocarNoPost(a: Aprovacao, asset: AssetVisual, client: Sup
   // A foto já está num slide: as duas trocam de lugar, e nenhuma se repete (16/12/2026).
   const troca = trocarCapaComSlide(linha?.content_json, asset.imageUrl);
   const foco = focoValido(asset.metadata?.foco) ?? troca?.foco ?? null;
+  // Antes de gravar: foto que não enche o slide deixaria a linha nova com a arte velha (17/12/2026).
+  const doSlide = (troca?.fotos ?? ((linha?.content_json as { carrossel?: { fotos?: FotoDoCarrossel[] } } | null)?.carrossel?.fotos ?? [])) as FotoDoCarrossel[];
+  const todas = [{ onde: "capa", url: asset.imageUrl }, ...doSlide.map((f, i) => ({ onde: `slide ${i + 2}`, url: f?.imageUrl ?? "" }))].filter((f) => f.url);
+  for (const f of todas) {
+    const pequena = motivoDoTamanho(await medirFoto(f.url));
+    if (pequena) return `a foto (${f.onde}) não serve para o carrossel: ${pequena}. Ela continua valendo para o portal e a newsletter`;
+  }
   const storyId = typeof linha?.story_id === "string" && linha.story_id ? linha.story_id : a.pecaId;
   const ganchos = criarGanchosDeProducao({ ...mundoDeProducao(), imagem: async () => resultadoFixo(storyId, asset) });
   const motivo = "foto trocada pelo Claude no MCP";

@@ -22,7 +22,7 @@ const FontKeySchema = z.enum(FONT_KEYS as [FontKey, ...FontKey[]]);
 
 export const TokensSchema = z.object({
   /**
-   * Proporção da arte. Os designs aprovados são 1080×1440 (3:4); o viewport do
+   * Proporção da arte: 1080×1350 (4:5) desde 17/12/2026, era 1080×1440 (3:4); o viewport do
    * Playwright é derivado daqui, então mudar a altura muda a renderização real,
    * não só o preview.
    */
@@ -75,7 +75,7 @@ export const TokensSchema = z.object({
 export type CarouselTokens = z.infer<typeof TokensSchema>;
 
 export const DEFAULT_TOKENS: CarouselTokens = {
-  canvas: { width: 1080, height: 1440 },
+  canvas: { width: 1080, height: 1350 },
   chrome: "editorial",
   fonts: { display: "epilogue", body: "epilogue", accent: "playfair", mono: "jetbrains" },
   colors: {

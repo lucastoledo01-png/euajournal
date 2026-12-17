@@ -82,7 +82,7 @@ describe("tokens em camadas", () => {
     expect(mergeTokens({ fonts: { display: "Bespoke Serif" } })).toEqual(DEFAULT_TOKENS);
   });
 
-  it("a arte padrão é 1080×1440, a proporção dos designs aprovados", () => {
-    expect(DEFAULT_TOKENS.canvas).toEqual({ width: 1080, height: 1440 });
+  it("a arte padrão é 1080×1350, 4:5 (17/12/2026)", () => {
+    expect(DEFAULT_TOKENS.canvas).toEqual({ width: 1080, height: 1350 });
   });
 });

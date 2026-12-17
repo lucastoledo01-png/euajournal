@@ -52,7 +52,7 @@ type LayoutSalvo = {
   enabled: boolean;
 };
 
-const CANVAS_PADRAO = { width: 1080, height: 1440 };
+const CANVAS_PADRAO = { width: 1080, height: 1350 };
 
 /** Largura do canvas na tela. A altura sai da proporção. */
 const LARGURA_NA_TELA = 340;

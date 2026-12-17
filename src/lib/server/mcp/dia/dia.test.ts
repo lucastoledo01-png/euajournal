@@ -502,7 +502,7 @@ describe("o diretor do dia", () => {
     for (let i = 0; i < 2; i += 1) {
       passo = await proximoPassoDoDia(projeto, "2026-11-07", comRascunho);
       expect(passo.tipo).toBe("pronto");
-      expect(passo.avisos?.join(" ")).toContain("FALTA A FOTO");
+      expect(passo.avisos?.join(" ")).toContain("FALTA FOTO PARA O CARROSSEL");
     }
     expect(guardado).toBe(true);
   });

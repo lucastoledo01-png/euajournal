@@ -243,6 +243,7 @@ export async function entregarDoDia(
     desfecho = await entregarFoto(tarefa, resultado, quem, {
       tarefas,
       fotoDaWeb: fotoIndicadaPeloClaude(projeto.id),
+      medir: (await import("@/lib/server/social/foto-do-carrossel")).medirFoto,
       gravarFoto: async (projectId, r) => {
         // Foto NOVA numa pauta que já tem peças (o revisor de arte pediu outra): vai para todos os canais (08/12/2026).
         const { lerImagemDaPauta } = await import("@/lib/server/visual/acervo/imagem-da-pauta");
@@ -459,6 +460,11 @@ async function trocarFotosDosSlidesDoPost(
   // O carrossel tem um número fixo de slides: só troca quem tem foto nova, na mesma posição.
   const novas = forma.fotos.map((f, i) => (fotos[i] ? fotos[i] : f));
   if (novas.every((f, i) => identidadeDaImagem(f?.imageUrl ?? "") === antes[i])) return null;
+  const { medirFoto, motivoDoTamanho } = await import("@/lib/server/social/foto-do-carrossel");
+  for (const url of [(cj.visual as { imageUrl?: string } | null)?.imageUrl, ...novas.map((f) => f?.imageUrl)]) {
+    const pequena = url ? motivoDoTamanho(await medirFoto(url)) : null;
+    if (pequena) return `o carrossel não foi redesenhado: ${pequena}`;
+  }
   const { linhaDeCredito, legendaDoInstagram } = await import("@/lib/server/social/legenda-final");
   const capa = (cj.visual ?? null) as { author?: string; license?: string; attribution?: string } | null;
   const credito = linhaDeCredito([capa, ...novas.map((f) => (f ? { attribution: (f as { attribution?: string }).attribution ?? "" } : null))]);

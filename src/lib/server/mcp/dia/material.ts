@@ -42,7 +42,7 @@ export function materialDaPauta(
   opcoes: { semFoto?: boolean } = {},
 ): { ok: true; material: MaterialDoPost } | { ok: false; motivo: string } {
   if (!candidata.factualPackage) return { ok: false, motivo: `a pauta ${candidata.storyId} ainda não tem pacote factual (extrair_pacote)` };
-  const semFoto = !(foto?.status === "SELECTED" && foto.asset?.imageUrl);
+  const semFoto = opcoes.semFoto === true || !(foto?.status === "SELECTED" && foto.asset?.imageUrl);
   if (semFoto && !opcoes.semFoto) return { ok: false, motivo: `a pauta ${candidata.storyId} não tem foto aprovada, e pauta sem foto não vira conteúdo` };
   return {
     ok: true,

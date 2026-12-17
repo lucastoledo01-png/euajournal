@@ -589,9 +589,36 @@ export function pautaDoPlano(
   };
 }
 
-export function volumesDoProjeto(projeto: Pick<Project, "settings" | "timezone">): MaterialDoPlano["volumes"] {
+/**
+ * As rodadas do dia (17/12/2026, pedido do dono): `settings.rodadas` diz a
+ * partir de que hora quantas peças entram, para o dia ser feito aos poucos com
+ * a notícia mais nova. Devolve quantas peças o dia deve ter ATÉ agora e quantas
+ * rodadas já começaram; null sem rodadas, ou quando o dia pedido não é hoje.
+ */
+export function alvoAteAgora(
+  projeto: Pick<Project, "settings" | "timezone">,
+  data?: string,
+  agora: Date = new Date(),
+): { pecas: number; rodadas: number } | null {
+  const bruto = (projeto.settings as Record<string, unknown> | null | undefined)?.rodadas;
+  if (!Array.isArray(bruto) || !data) return null;
+  const rodadas = bruto
+    .filter((r): r is { hora: string; pecas: number } => /^([01]\d|2[0-3]):[0-5]\d$/.test(r?.hora ?? "") && Number.isInteger(r?.pecas) && r.pecas > 0)
+    .sort((a, b) => a.hora.localeCompare(b.hora));
+  if (!rodadas.length) return null;
+  const f = new Intl.DateTimeFormat("sv-SE", { timeZone: projeto.timezone, dateStyle: "short", timeStyle: "short" }).format(agora);
+  const [hoje, hora] = f.split(" ");
+  if (hoje !== data) return null;
+  // Antes da primeira rodada vale a primeira: quem pediu o dia mais cedo não recebe alvo zero.
+  const comecadas = Math.max(1, rodadas.filter((r) => r.hora <= hora).length);
+  return { pecas: rodadas.slice(0, comecadas).reduce((s, r) => s + r.pecas, 0), rodadas: comecadas };
+}
+
+export function volumesDoProjeto(projeto: Pick<Project, "settings" | "timezone">, data?: string, agora?: Date): MaterialDoPlano["volumes"] {
   const c = cadenciaDoProjeto(projeto);
-  return { newsletter: c.newsletter.volume, artigos: c.portal.volume.maximo, instagram: c.instagram.volume.maximo };
+  const alvo = alvoAteAgora(projeto, data, agora);
+  const instagram = alvo ? Math.min(alvo.pecas, c.instagram.volume.maximo) : c.instagram.volume.maximo;
+  return { newsletter: c.newsletter.volume, artigos: alvo ? Math.min(instagram, c.portal.volume.maximo) : c.portal.volume.maximo, instagram };
 }
 
 /** Pura: as regras que não dependem de gosto. Devolve os motivos de recusa, vazio quando passa. */

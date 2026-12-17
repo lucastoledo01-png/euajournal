@@ -15,6 +15,7 @@ import { conferirEdicao, type ProblemaDaEdicao } from "./guarda-da-edicao";
 import { proporRegrasDaEtapa } from "./memoria-de-reprovacao";
 import { detalhesDaReprovacao, type ExtrasDaPeca } from "../aprendizado/detalhes";
 import { horariosDaNewsletter, modoDaFila, modoDoRamo } from "./modo";
+import { ehMotorClaude } from "../mcp/motor";
 import { decidirPublicacao, type DecisaoDoPortao } from "./portao";
 import { etapaSemGancho, MOTIVO_SEM_REGENERACAO, type GanchosDeRefazer } from "./refazer";
 
@@ -184,7 +185,8 @@ export async function enfileirar(
 
   if (!linha) return null;
 
-  if (modoDoRamo(projeto, peca.ramo) === "automatico" && peca.avisos.length === 0) {
+  // No motor Claude quem aprova é `aprovarPelosRevisores`, depois de a arte ser revista (17/12/2026).
+  if (!ehMotorClaude(projeto) && modoDoRamo(projeto, peca.ramo) === "automatico" && peca.avisos.length === 0) {
     const r = await aprovar(projeto, linha.id, DECISOR_AUTOMATICO, deps, { automatica: true });
     return r.ok ? r.aprovacao : linha;
   }

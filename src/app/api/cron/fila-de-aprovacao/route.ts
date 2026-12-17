@@ -8,6 +8,7 @@ import { cicloDaFila } from "@/lib/server/aprovacao/fila";
 import { processarRefacoes } from "@/lib/server/aprovacao/refacao-assincrona";
 import { depsDaFila } from "@/lib/server/aprovacao/integracao";
 import { modoDaFila } from "@/lib/server/aprovacao/modo";
+import { aprovarPelosRevisores, provaDosRevisores } from "@/lib/server/mcp/dia/aprovacao-automatica";
 import { comoProjetoDaFila } from "@/lib/server/aprovacao/rotas";
 
 /**
@@ -35,7 +36,9 @@ async function handle(req: NextRequest) {
       if (modoDaFila(projeto) !== "enforce") continue;
       const p = comoProjetoDaFila(projeto);
       const deps = depsDaFila(client, p);
-      resultados[projeto.slug] = await cicloDaFila(p, deps);
+      // A peça que os revisores aprovaram é aprovada antes de o ciclo liberar o que está na hora (17/12/2026).
+      const automaticas = await aprovarPelosRevisores(p, deps, provaDosRevisores(client, projeto.id));
+      resultados[projeto.slug] = { ...(await cicloDaFila(p, deps)), automaticas };
       /*
        * As refações pendentes (06/10/2026), depois da resposta: uma seleção
        * refeita leva minutos, e o cron de um minuto não pode esperar. A

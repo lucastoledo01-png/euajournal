@@ -4139,3 +4139,20 @@ fontes só eram lidas quando alguém pedia o dia no Claude. Agora o relógio da 
   republicada. O caminho é licença da Reuters.
 - **Fila de fotos:** cada rodada põe nela até seis nomes citados por dois veículos ou mais nas últimas
   6 horas, e o servidor os atende com foto livre.
+
+## O dia em três rodadas, com aprovação automática (17/12/2026)
+
+Decisão do dono, para as férias: "roda de manhãzinha, roda meio-dia, roda às 17h", duas peças por
+rodada, e "aprovação automática da newsletter e conteúdo". Quem produz é o Claude na nuvem, sem o Mac.
+
+- **`settings.rodadas`** (`alvoAteAgora`, em `mcp/dia/plano.ts`): às 4h, 2 peças mais a newsletter; às
+  12h15, mais 2; às 17h, mais 2. O alvo do dia é o acumulado até agora, e só no dia de hoje. Cada
+  rodada só chama `fazer_o_dia`. Triagem com mais de 3 horas é refeita antes do complemento, senão o
+  meio-dia escolheria das sobras da manhã. Sem o campo, o dia é de uma vez só, como era.
+- **`settings.aprovacao`** por ramo (`newsletter`, `post`, `artigo`, `plano`) em `automatico`, mais
+  `automatico_desde`. Sem a data, nada é aprovado sozinho: ligar não pode soltar a peça velha da fila.
+- **Isto muda "aprovação só no painel" do motor Claude (27/10/2026), e não afrouxa nenhum portão.** A
+  peça entra na fila antes de o revisor olhar, então quem aprova é o relógio da fila
+  (`aprovarPelosRevisores`): só sem aviso nenhum e com o revisor de arte (ou de vídeo) tendo aprovado
+  ESTA versão. Foto sem licença, notícia velha e arte reprovada ficam retidas, com um aviso no Telegram.
+- **Para voltar ao manual:** trocar o ramo no painel da fila.

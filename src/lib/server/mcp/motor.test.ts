@@ -2,15 +2,18 @@ import { describe, expect, it } from "vitest";
 import { modoDoRamo } from "../aprovacao/modo";
 import { ehMotorClaude, motorDoProjeto } from "./motor";
 
-describe("no motor Claude a aprovação é sempre manual", () => {
-  it("o automático declarado é ignorado no motor Claude, e vale no motor openai", () => {
+describe("o modo de aprovação por motor (17/12/2026)", () => {
+  it("o automático declarado vale nos dois motores; ausente é manual; o plano só no Claude", () => {
     const automatico = { post: "automatico", artigo: "automatico", newsletter: "automatico" };
     const claude = { settings: { motor: "claude_mcp", aprovacao: automatico } };
     const openai = { settings: { aprovacao: automatico } };
     for (const ramo of ["post", "artigo", "newsletter"] as const) {
-      expect(modoDoRamo(claude, ramo)).toBe("manual");
+      expect(modoDoRamo(claude, ramo)).toBe("automatico");
+      expect(modoDoRamo({ settings: { motor: "claude_mcp" } }, ramo)).toBe("manual");
       expect(modoDoRamo(openai, ramo)).toBe("automatico");
     }
+    expect(modoDoRamo({ settings: { motor: "claude_mcp", aprovacao: { plano: "automatico" } } }, "plano")).toBe("automatico");
+    expect(modoDoRamo({ settings: { aprovacao: { plano: "automatico" } } }, "plano")).toBe("manual");
   });
 });
 

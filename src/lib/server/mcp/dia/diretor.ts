@@ -503,10 +503,11 @@ export async function proximoPassoDoDia(projeto: Project, data: string, deps: De
   const alvo = volumesDoProjeto(projeto, data).instagram;
   const vivas = await deps.pecasDoInstagram(projeto, data, itens.reels);
   if (vivas < alvo) {
-    const complementos = doDia.filter((t) => t.tipo === TIPO_DO_COMPLEMENTO).length;
+    const abertosHoje = doDia.filter((t) => t.tipo === TIPO_DO_COMPLEMENTO);
+    const complementos = abertosHoje.filter((t) => t.estado !== "cancelada").length;
     // Com o dia em rodadas, cada rodada que começou traz as suas tentativas (17/12/2026).
     if (complementos < Math.min(COMPLEMENTOS_POR_DIA, COMPLEMENTOS_AUTOMATICOS * (alvoAteAgora(projeto, data)?.rodadas ?? 1))) {
-      const c = await abrirOComplemento(projeto, plano, doDia, deps, complementos + 1, alvo - vivas);
+      const c = await abrirOComplemento(projeto, plano, doDia, deps, abertosHoje.length + 1, alvo - vivas);
       if (c) return comAvisos(c);
     }
     avisos.push(`o Instagram do dia tem ${vivas} de ${alvo} peças: chame complementar_o_dia para pedir mais pautas, ou pauta_do_link com uma notícia`);
@@ -583,11 +584,13 @@ export async function pedirComplemento(
   const doDia = await deps.tarefas.doDia(projeto.id, data);
   const aberto = doDia.find((t) => t.tipo === TIPO_DO_COMPLEMENTO && (t.estado === "aberta" || t.estado === "reparar"));
   if (aberto) return { tipo: "tarefa", etapa: plano.etapa, tarefa: aberto, resumo: "complemento do dia já aberto: entregue este" };
-  const rodadas = doDia.filter((t) => t.tipo === TIPO_DO_COMPLEMENTO).length;
+  const todos = doDia.filter((t) => t.tipo === TIPO_DO_COMPLEMENTO);
+  // O cancelado não gasta a vez; a chave continua contando todos, porque ela é única no dia.
+  const rodadas = todos.filter((t) => t.estado !== "cancelada").length;
   if (rodadas >= COMPLEMENTOS_POR_DIA) return { erro: `o dia ${data} já teve ${rodadas} complementos: mande a notícia com pauta_do_link` };
   const alvo = volumesDoProjeto(projeto, data).instagram;
   const vivas = await deps.pecasDoInstagram(projeto, data, plano.itens.reels);
   const faltam = Math.max(1, Math.min(alvo, pedido.quantas ?? alvo - vivas));
-  const passo = await abrirOComplemento(projeto, plano, doDia, deps, rodadas + 1, faltam, pedido.texto);
+  const passo = await abrirOComplemento(projeto, plano, doDia, deps, todos.length + 1, faltam, pedido.texto);
   return passo ?? { erro: "não há pauta nova aprovada na triagem para este dia: mande a notícia com pauta_do_link, ou peça um vídeo com produzir_reel e o link" };
 }

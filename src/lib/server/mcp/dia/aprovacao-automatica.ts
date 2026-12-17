@@ -55,7 +55,7 @@ export function provaDosRevisores(client: SupabaseClient, projectId: string): Pr
     return ((data ?? [])[0] as LinhaDeTarefa | undefined) ?? null;
   };
   const arte = async (storyId: string, canal: CanalDaRevisao, data: string) => {
-    const peca = await pecaParaRevisar(client, projectId, data, storyId, canal);
+    const peca = await pecaParaRevisar(client, projectId, data, storyId, canal, true);
     return peca ? faltaNaArte(await ultima(TIPO_DA_REVISAO, `${storyId}#arte-${canal}#%`), peca.versao) : "não há arte para conferir";
   };
 

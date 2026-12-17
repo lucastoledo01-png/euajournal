@@ -37,7 +37,11 @@ async function handle(req: NextRequest) {
       const p = comoProjetoDaFila(projeto);
       const deps = depsDaFila(client, p);
       // A peça que os revisores aprovaram é aprovada antes de o ciclo liberar o que está na hora (17/12/2026).
-      const automaticas = await aprovarPelosRevisores(p, deps, provaDosRevisores(client, projeto.id));
+      // Falha aqui não pode segurar o ciclo: a newsletter das 06:07 sai por ele.
+      const automaticas = await aprovarPelosRevisores(p, deps, provaDosRevisores(client, projeto.id)).catch((e) => {
+        console.error(`[CRON FILA] ${projeto.slug} aprovação automática falhou:`, e);
+        return { erro: e instanceof Error ? e.message : String(e) };
+      });
       resultados[projeto.slug] = { ...(await cicloDaFila(p, deps)), automaticas };
       /*
        * As refações pendentes (06/10/2026), depois da resposta: uma seleção

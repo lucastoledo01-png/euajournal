@@ -682,6 +682,8 @@ export async function pecaParaRevisar(
   data: string,
   storyId: string,
   canal: CanalDaRevisao,
+  /** O relógio da fila pergunta a cada minuto só pela versão: não baixa as fotos para medir. */
+  semMedir = false,
 ): Promise<PecaParaRevisar | null> {
   if (canal === "post") {
     const { data: linhas } = await client
@@ -729,7 +731,7 @@ export async function pecaParaRevisar(
     // O último slide do carrossel é a arte fixa da newsletter: não há o que revisar nele.
     const revistas = (telas.length > 1 ? telas.slice(0, -1) : telas).slice(0, 5);
     const fotosDosSlides = (((l.content_json?.carrossel as { fotos?: Array<{ imageUrl?: string } | null> } | undefined)?.fotos) ?? []).map((f) => f?.imageUrl ?? "");
-    const ampliacoes = await ampliacoesDoPost(original ?? "", fotosDosSlides);
+    const ampliacoes = semMedir ? [] : await ampliacoesDoPost(original ?? "", fotosDosSlides);
     return {
       ...(ampliacoes.length ? { ampliacoes } : {}),
       manchete: l.title ?? "",

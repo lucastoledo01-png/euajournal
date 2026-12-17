@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { enfileirar, type AdaptadorDePecas, type DepsDaFila, type ProjetoDaFila } from "@/lib/server/aprovacao/fila";
 import { criarFilaEmMemoria } from "@/lib/server/aprovacao/fila-memoria";
-import { aprovarPelosRevisores, faltaNaArte, faltaNoReel } from "./aprovacao-automatica";
+import { aprovarPelosRevisores, avisoRetem, faltaNaArte, faltaNoReel } from "./aprovacao-automatica";
 
 const AGORA = Date.parse("2026-12-18T08:00:00Z");
 const projeto = (aprovacao: Record<string, unknown>): ProjetoDaFila => ({
@@ -51,6 +51,18 @@ describe("aprovação automática no motor Claude (17/12/2026)", () => {
       await m.por(projeto(c));
       await aprovarPelosRevisores(projeto(c), m.deps, async () => null);
       expect(await m.estado()).toBe("aguardando");
+    }
+  });
+
+  it("só retém o aviso que pede o dono (os reais da matéria de 17/12)", () => {
+    const ramo = (detalhe: string) => avisoRetem({ codigo: "AVISO_DO_RAMO", detalhe }, "artigo");
+    expect(ramo('nome não conferido: "Foram"')).toBe(false);
+    expect(ramo("APAGADO pergunta.1: resposta fora do corpo: só 55% das palavras da resposta estão no corpo")).toBe(false);
+    expect(ramo('ASSUNTO DESCARTADO "Labor Department": fora da lista')).toBe(false);
+    expect(ramo('nome não conferido: "John Smith"')).toBe(true);
+    expect(ramo("auditoria de conclusões não rodou")).toBe(true);
+    for (const codigo of ["LICENCA_PENDENTE", "NOTICIA_VELHA", "REVISAO_DA_ARTE", "REJECT_EDITORIAL_QA"]) {
+      expect(avisoRetem({ codigo, detalhe: "x" }, "post")).toBe(true);
     }
   });
 

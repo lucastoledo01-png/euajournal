@@ -185,7 +185,7 @@ export function instrucaoDaRevisao(m: MaterialDaRevisao, naoRepetir: string): Re
     "7. Quando a manchete nomeia um PRODUTO, um objeto ou uma marca (os óculos, o carro, o chip, o logotipo), ele aparece INTEIRO e reconhecível na peça, grande o bastante para se ver na miniatura do celular; um pedaço, um detalhe ou o produto pequeno no canto reprova. LOGOTIPO OU NOME DE EMPRESA CORTADO REPROVA SEMPRE (\"OpenA\", \"azon\" no lugar do nome da empresa da manchete): leia as letras que sobraram no recorte.\n" +
     "8. Nenhuma foto estourada: pixelada, borrada ou ampliada a ponto de perder a nitidez, nem tão fechada que o leitor não entende o que está vendo.\n" +
     (m.canal === "post"
-      ? "9. Em CADA slide, a foto mostra quem ou o que aquele slide nomeia, inteiro, com o rosto acima do texto; nunca a mesma pessoa cortada, nunca um detalhe sem contexto.\n"
+      ? "9. Em CADA slide, a foto mostra quem ou o que aquele slide nomeia, inteiro, com o rosto acima do texto; nunca a mesma pessoa cortada, nunca um detalhe sem contexto. Cada slide mostra uma cena DIFERENTE: o mesmo lugar ou prédio em dois slides reprova o segundo, e cenário que nada tem a ver com o texto do slide também (trocar_foto_do_slide).\n"
       : "") +
     (m.ampliacoes?.length
       ? `AMPLIAÇÃO MEDIDA NO ARQUIVO (quantas vezes a foto é esticada para encher a tela; acima de ${AMPLIACAO_MAXIMA} ela estoura e reprova):\n` +

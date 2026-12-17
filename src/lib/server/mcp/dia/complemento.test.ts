@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { CandidataPersistida } from "@/lib/server/editorial/candidatos-store";
 import type { Project } from "@/lib/server/projects";
 import { tarefasEmMemoria } from "../tarefas-store";
@@ -6,7 +6,7 @@ import { idDoYoutube, videoDoLink } from "../reels/servico";
 import { conferirComplemento, entregarComplemento, itensComComplemento, type MaterialDoComplemento } from "./complemento";
 import { pedirComplemento, proximoPassoDoDia, type DepsDoDiretor } from "./diretor";
 import { etapaDepoisDoLink, itensComLink, lerPedidoDoLink } from "./link";
-import { comExtrasDe } from "./plano";
+import { comExtrasDe, volumesDoProjeto } from "./plano";
 import { artigosDoPlano, newsletterDoPlano, planosEmMemoria, PLANO_VAZIO, postsDoPlano } from "./plano-store";
 
 /*
@@ -165,6 +165,30 @@ describe("o complemento do dia", () => {
     await tarefas.entregar((passo as { tarefa: { id: string } }).tarefa.id, {}, "claude");
     passo = await proximoPassoDoDia(projeto, "2026-11-10", d);
     expect(passo.tipo).toBe("pronto");
+  });
+
+  it("em rodadas, a do meio-dia pede só as peças dela e refaz a triagem da manhã (17/12/2026)", async () => {
+    vi.useFakeTimers({ now: new Date("2026-12-18T07:10:00Z"), toFake: ["Date"] });
+    try {
+      const emRodadas = { ...projeto, settings: { rodadas: [{ hora: "04:00", pecas: 2 }, { hora: "12:15", pecas: 2 }, { hora: "17:00", pecas: 2 }], cadencia: { instagram: { volume: { minimo: 1, maximo: 6 } } } } } as unknown as Project;
+      expect(volumesDoProjeto(emRodadas, "2026-12-18").instagram).toBe(2);
+      expect(volumesDoProjeto(emRodadas, "2026-12-19").instagram).toBe(6);
+      const { d, tarefas, planos, agendados } = deps();
+      const plano = await planos.doDia("p1", "2026-12-18");
+      const manha = await tarefas.abrir({ projectId: "p1", editionDate: "2026-12-18", tipo: "classificar", chave: "triagem-1", instrucao: {}, material: {}, esquema: {} });
+      await tarefas.entregar(manha.id, {}, "claude");
+      await planos.atualizar(plano.id, { estado: "aprovado", etapa: "pronto", itens: { ...PLANO_VAZIO, posts: ["s1", "s2"] } });
+      agendados.add("s1").add("s2");
+      expect((await proximoPassoDoDia(emRodadas, "2026-12-18", d)).tipo).toBe("pronto");
+      vi.setSystemTime(new Date("2026-12-18T15:16:00Z"));
+      let passo = await proximoPassoDoDia(emRodadas, "2026-12-18", d);
+      expect(passo.tipo === "tarefa" && passo.tarefa.chave).toBe("triagem-c1-1");
+      await tarefas.entregar((passo as { tarefa: { id: string } }).tarefa.id, {}, "claude");
+      passo = await proximoPassoDoDia(emRodadas, "2026-12-18", d);
+      expect(passo.tipo === "tarefa" && (passo.tarefa.material as { faltam: number }).faltam).toBe(2);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("complementar_o_dia: recusa dia sem plano aprovado, e abre num dia fechado", async () => {

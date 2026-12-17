@@ -42,15 +42,22 @@ function configDaAprovacao(projeto: ProjetoComCapacidades | null | undefined): R
  * O erro de digitação cai no lado que ESPERA, e não no que publica: é a mesma
  * regra das capacidades, onde valor torto vira `off` e nunca `enforce`.
  *
- * No motor Claude via MCP (27/10/2026) é sempre manual, por decisão do dono:
- * o que o Claude Desktop entrega só vai ao ar depois de alguém aprovar no
- * painel, nem a peça sem aviso sai sozinha. Ver `mcp/motor.ts`.
+ * No motor Claude o automático existe desde 17/12/2026, por decisão do dono
+ * (férias, produção na nuvem), e NÃO aprova na entrada da fila: a peça entra
+ * antes de o revisor de arte olhar. Quem aprova é `aprovarPelosRevisores`
+ * (`mcp/dia/aprovacao-automatica.ts`). O plano entra na mesma escolha.
  */
 export function modoDoRamo(projeto: ProjetoComCapacidades | null | undefined, ramo: Ramo): ModoDoRamo {
-  // O plano do dia é sempre do dono (29/10/2026): aprová-lo é decidir o que o Claude produz.
-  if (ehMotorClaude(projeto) || ramo === "plano") return "manual";
+  if (ramo === "plano" && !ehMotorClaude(projeto)) return "manual";
   const valor = configDaAprovacao(projeto)[ramo];
   return valor === "automatico" ? "automatico" : "manual";
+}
+
+/** A peça criada antes deste instante espera o dono mesmo no automático. Ausente ou torto: nenhuma é aprovada sozinha. */
+export function automaticoDesde(projeto: ProjetoComCapacidades | null | undefined): number {
+  const valor = configDaAprovacao(projeto).automatico_desde;
+  const ms = typeof valor === "string" ? Date.parse(valor) : NaN;
+  return Number.isFinite(ms) ? ms : Number.POSITIVE_INFINITY;
 }
 
 export type HorariosDaNewsletter = {

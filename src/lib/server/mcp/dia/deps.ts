@@ -376,7 +376,7 @@ export function depsDoDiretor(client: SupabaseClient): DepsDoDiretor {
         data: plano.data,
         // A fundação aprovada em 11/12/2026: os antiexemplos do perfil, fixos e marcados no painel.
         antiexemplos: blocoDosAntiexemplos(await lerAntiexemplos(client, projeto.id)),
-        volumes: volumesDoProjeto(projeto),
+        volumes: volumesDoProjeto(projeto, plano.data),
         pautas: pautasDoPlano,
         reels: await (async () => {
           const fortes = janela
@@ -441,7 +441,7 @@ export function depsDoDiretor(client: SupabaseClient): DepsDoDiretor {
         reels: sugeridos,
         noDia,
         jaUsadasNoInstagram: jaUsadas,
-        tetoDeCarrosseis: tetoDeCarrosseisDoDia(volumesDoProjeto(projeto).instagram),
+        tetoDeCarrosseis: tetoDeCarrosseisDoDia(volumesDoProjeto(projeto, plano.data).instagram),
         carrosseisNoDia: await carrosseisVivos(client, projeto.id, plano.data, noDia),
         assuntosDoDia: await assuntosDoDia(client, projeto.id, plano.data),
         noPerfil: await manchetesDoPerfil(client, projeto.id, new Date(agora - DIAS_DO_PERFIL_NO_PLANO * 86_400_000).toISOString().slice(0, 10)),
@@ -676,12 +676,14 @@ const ESTADOS_SEM_REVISAO = ["cancelada", "descartada", "reprovada"];
  * A peça do canal como o leitor vai vê-la, ou null quando não há o que
  * revisar: ainda não gravada, já publicada ou fora da fila (08/12/2026).
  */
-async function pecaParaRevisar(
+export async function pecaParaRevisar(
   client: SupabaseClient,
   projectId: string,
   data: string,
   storyId: string,
   canal: CanalDaRevisao,
+  /** O relógio da fila pergunta a cada minuto só pela versão: não baixa as fotos para medir. */
+  semMedir = false,
 ): Promise<PecaParaRevisar | null> {
   if (canal === "post") {
     const { data: linhas } = await client
@@ -729,7 +731,7 @@ async function pecaParaRevisar(
     // O último slide do carrossel é a arte fixa da newsletter: não há o que revisar nele.
     const revistas = (telas.length > 1 ? telas.slice(0, -1) : telas).slice(0, 5);
     const fotosDosSlides = (((l.content_json?.carrossel as { fotos?: Array<{ imageUrl?: string } | null> } | undefined)?.fotos) ?? []).map((f) => f?.imageUrl ?? "");
-    const ampliacoes = await ampliacoesDoPost(original ?? "", fotosDosSlides);
+    const ampliacoes = semMedir ? [] : await ampliacoesDoPost(original ?? "", fotosDosSlides);
     return {
       ...(ampliacoes.length ? { ampliacoes } : {}),
       manchete: l.title ?? "",

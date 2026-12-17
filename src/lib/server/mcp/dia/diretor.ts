@@ -7,7 +7,7 @@ import type { Tarefa, TarefasStore } from "../tarefas-store";
 import { abrirComPrazo } from "./triagem-com-prazo";
 import type { CanalDaRevisao } from "./revisao-da-arte";
 import { COMPLEMENTOS_AUTOMATICOS, COMPLEMENTOS_POR_DIA, TIPO_DO_COMPLEMENTO } from "./complemento";
-import { volumesDoProjeto } from "./plano";
+import { alvoAteAgora, volumesDoProjeto } from "./plano";
 import {
   artigosDoPlano,
   newsletterDoPlano,
@@ -500,12 +500,14 @@ export async function proximoPassoDoDia(projeto: Project, data: string, deps: De
   }
 
   // O alvo do Instagram (10/11/2026): abaixo dele, o complemento abre sozinho, até duas vezes no dia.
-  const alvo = volumesDoProjeto(projeto).instagram;
+  const alvo = volumesDoProjeto(projeto, data).instagram;
   const vivas = await deps.pecasDoInstagram(projeto, data, itens.reels);
   if (vivas < alvo) {
-    const complementos = doDia.filter((t) => t.tipo === TIPO_DO_COMPLEMENTO).length;
-    if (complementos < COMPLEMENTOS_AUTOMATICOS) {
-      const c = await abrirOComplemento(projeto, plano, doDia, deps, complementos + 1, alvo - vivas);
+    const abertosHoje = doDia.filter((t) => t.tipo === TIPO_DO_COMPLEMENTO);
+    const complementos = abertosHoje.filter((t) => t.estado !== "cancelada").length;
+    // Com o dia em rodadas, cada rodada que começou traz as suas tentativas (17/12/2026).
+    if (complementos < Math.min(COMPLEMENTOS_POR_DIA, COMPLEMENTOS_AUTOMATICOS * (alvoAteAgora(projeto, data)?.rodadas ?? 1))) {
+      const c = await abrirOComplemento(projeto, plano, doDia, deps, abertosHoje.length + 1, alvo - vivas);
       if (c) return comAvisos(c);
     }
     avisos.push(`o Instagram do dia tem ${vivas} de ${alvo} peças: chame complementar_o_dia para pedir mais pautas, ou pauta_do_link com uma notícia`);
@@ -527,6 +529,9 @@ export async function proximoPassoDoDia(projeto: Project, data: string, deps: De
   });
 }
 
+/** Com o dia em rodadas, triagem mais antiga que isto é refeita antes do complemento. */
+const HORAS_DA_TRIAGEM_FRESCA = 3;
+
 /**
  * Abre o complemento da rodada; com o pool seco, uma triagem nova (uma vez por
  * rodada), e o complemento abre na volta. Null: nada novo a oferecer.
@@ -540,15 +545,25 @@ async function abrirOComplemento(
   faltam: number,
   pedido?: string,
 ): Promise<PassoDoDia | null> {
-  const t = await deps.abrirComplemento(projeto, plano, rodada, faltam, pedido);
-  if (t) return { tipo: "tarefa", etapa: plano.etapa, tarefa: t, resumo: `complemento do dia: faltam ${faltam} peça(s) no Instagram` };
+  const complemento = async (): Promise<PassoDoDia | null> => {
+    const t = await deps.abrirComplemento(projeto, plano, rodada, faltam, pedido);
+    return t ? { tipo: "tarefa", etapa: plano.etapa, tarefa: t, resumo: `complemento do dia: faltam ${faltam} peça(s) no Instagram` } : null;
+  };
   const prefixo = `c${rodada}`;
-  if (doDia.some((x) => x.tipo === "classificar" && x.chave.startsWith(`triagem-${prefixo}-`))) return null;
+  const triagens = doDia.filter((x) => x.tipo === "classificar");
+  const jaTriou = triagens.some((x) => x.chave.startsWith(`triagem-${prefixo}-`));
+  // A rodada do meio-dia lê a notícia do meio-dia (17/12/2026): sobra da triagem da manhã não a impede.
+  const ultima = Math.max(0, ...triagens.map((x) => Date.parse(x.criadaEm) || 0));
+  const triagemVelha = !jaTriou && alvoAteAgora(projeto, plano.data) !== null && Date.now() - ultima > HORAS_DA_TRIAGEM_FRESCA * 3_600_000;
+  if (!triagemVelha) {
+    const c = await complemento();
+    if (c || jaTriou) return c;
+  }
   const novas = await abrirComPrazo(`${projeto.id}:${plano.data}:${prefixo}`, () => deps.abrirTriagem(projeto, plano.data, prefixo), deps.prazoDaTriagemMs);
   if (novas === "andando") {
     return { tipo: "aguardar", etapa: plano.etapa, motivo: "a plataforma está lendo as notícias novas para o complemento: chame aguardar em seguida" };
   }
-  if (!novas.length) return null;
+  if (!novas.length) return triagemVelha ? complemento() : null;
   return { tipo: "tarefa", etapa: plano.etapa, tarefa: novas[0], resumo: `triagem nova para o complemento: ${novas.length} lote(s) de notícias para classificar` };
 }
 
@@ -569,11 +584,13 @@ export async function pedirComplemento(
   const doDia = await deps.tarefas.doDia(projeto.id, data);
   const aberto = doDia.find((t) => t.tipo === TIPO_DO_COMPLEMENTO && (t.estado === "aberta" || t.estado === "reparar"));
   if (aberto) return { tipo: "tarefa", etapa: plano.etapa, tarefa: aberto, resumo: "complemento do dia já aberto: entregue este" };
-  const rodadas = doDia.filter((t) => t.tipo === TIPO_DO_COMPLEMENTO).length;
+  const todos = doDia.filter((t) => t.tipo === TIPO_DO_COMPLEMENTO);
+  // O cancelado não gasta a vez; a chave continua contando todos, porque ela é única no dia.
+  const rodadas = todos.filter((t) => t.estado !== "cancelada").length;
   if (rodadas >= COMPLEMENTOS_POR_DIA) return { erro: `o dia ${data} já teve ${rodadas} complementos: mande a notícia com pauta_do_link` };
-  const alvo = volumesDoProjeto(projeto).instagram;
+  const alvo = volumesDoProjeto(projeto, data).instagram;
   const vivas = await deps.pecasDoInstagram(projeto, data, plano.itens.reels);
   const faltam = Math.max(1, Math.min(alvo, pedido.quantas ?? alvo - vivas));
-  const passo = await abrirOComplemento(projeto, plano, doDia, deps, rodadas + 1, faltam, pedido.texto);
+  const passo = await abrirOComplemento(projeto, plano, doDia, deps, todos.length + 1, faltam, pedido.texto);
   return passo ?? { erro: "não há pauta nova aprovada na triagem para este dia: mande a notícia com pauta_do_link, ou peça um vídeo com produzir_reel e o link" };
 }

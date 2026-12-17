@@ -1,4 +1,4 @@
-import { DIAS_PARA_ACHAR_VAGA, somarDias } from "@/lib/server/social/proxima-vaga";
+import { DIAS_PARA_ACHAR_VAGA, somarDias, vagasRestantesDoDia } from "@/lib/server/social/proxima-vaga";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { blocoDosAntiexemplos } from "@/lib/server/editorial/fundacao";
 import { lerAntiexemplos } from "@/lib/server/aprendizado/antiexemplos";
@@ -449,6 +449,7 @@ export function depsDoDiretor(client: SupabaseClient): DepsDoDiretor {
       };
       return abrirTarefaDoComplemento(projeto, plano, material, noDia.map((id) => ({ id, titulo: titulos.get(id)?.title ?? id })), tarefas);
     },
+    vagasRestantes: (projeto, data) => vagasRestantesDoDia(projeto, data, client),
     async pecasDoInstagram(projeto, data, ids) {
       const { data: linhas, error } = await client
         .from("social_posts")

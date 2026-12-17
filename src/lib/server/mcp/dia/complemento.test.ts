@@ -189,6 +189,22 @@ describe("o complemento do dia", () => {
       await tarefas.entregar((passo as { tarefa: { id: string } }).tarefa.id, {}, "claude");
       passo = await proximoPassoDoDia(emRodadas, "2026-12-18", d);
       expect(passo.tipo === "tarefa" && (passo.tarefa.material as { faltam: number }).faltam).toBe(2);
+      // Rodada da manhã perdida: às 17h faltam 4, e só há dois horários livres; sem horário, nada.
+      vi.setSystemTime(new Date("2026-12-18T20:05:00Z"));
+      for (const [livres, pedidas] of [[2, 2], [0, null]] as const) {
+        const tarde = deps({ vagasRestantes: async () => livres });
+        const proj = { ...emRodadas, id: `tarde-${livres}` } as Project;
+        const p2 = await tarde.planos.doDia(proj.id, "2026-12-18");
+        await tarde.planos.atualizar(p2.id, { estado: "aprovado", etapa: "pronto", itens: { ...PLANO_VAZIO, posts: ["s1", "s2"] } });
+        tarde.agendados.add("s1").add("s2");
+        const t1 = await proximoPassoDoDia(proj, "2026-12-18", tarde.d);
+        if (pedidas === null) expect(t1.tipo).toBe("pronto");
+        else {
+          await tarde.tarefas.entregar((t1 as { tarefa: { id: string } }).tarefa.id, {}, "claude");
+          const t2 = await proximoPassoDoDia(proj, "2026-12-18", tarde.d);
+          expect(t2.tipo === "tarefa" && (t2.tarefa.material as { faltam: number }).faltam).toBe(pedidas);
+        }
+      }
     } finally {
       vi.useRealTimers();
     }

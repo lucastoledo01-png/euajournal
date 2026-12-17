@@ -62,6 +62,8 @@ export type DepsDoDiretor = {
   abrirComplemento: (projeto: Project, plano: PlanoDoDia, rodada: number, faltam: number, pedido?: string) => Promise<Tarefa | null>;
   /** Peças do Instagram do dia que contam para o alvo: posts não cancelados e Reels do plano ainda com o worker. */
   pecasDoInstagram: (projeto: Project, data: string, reels: string[]) => Promise<number>;
+  /** Horários ainda livres hoje. Com o dia em rodadas, o complemento automático não passa deles. Ausente, não limita. */
+  vagasRestantes?: (projeto: Project, data: string) => Promise<number>;
   candidatas: (projeto: Project, storyIds: string[]) => Promise<Map<string, CandidataPersistida>>;
   foto: (projeto: Project, storyId: string) => Promise<ResultadoVisual | null>;
   /** Abre `escolher_foto`; sem candidata nenhuma, grava a pauta sem foto e devolve null. */
@@ -502,12 +504,14 @@ export async function proximoPassoDoDia(projeto: Project, data: string, deps: De
   // O alvo do Instagram (10/11/2026): abaixo dele, o complemento abre sozinho, até duas vezes no dia.
   const alvo = volumesDoProjeto(projeto, data).instagram;
   const vivas = await deps.pecasDoInstagram(projeto, data, itens.reels);
-  if (vivas < alvo) {
+  const vagas = alvoAteAgora(projeto, data) && deps.vagasRestantes ? await deps.vagasRestantes(projeto, data) : alvo;
+  const faltam = Math.min(alvo - vivas, vagas);
+  if (faltam > 0) {
     const abertosHoje = doDia.filter((t) => t.tipo === TIPO_DO_COMPLEMENTO);
     const complementos = abertosHoje.filter((t) => t.estado !== "cancelada").length;
     // Com o dia em rodadas, cada rodada que começou traz as suas tentativas (17/12/2026).
     if (complementos < Math.min(COMPLEMENTOS_POR_DIA, COMPLEMENTOS_AUTOMATICOS * (alvoAteAgora(projeto, data)?.rodadas ?? 1))) {
-      const c = await abrirOComplemento(projeto, plano, doDia, deps, abertosHoje.length + 1, alvo - vivas);
+      const c = await abrirOComplemento(projeto, plano, doDia, deps, abertosHoje.length + 1, faltam);
       if (c) return comAvisos(c);
     }
     avisos.push(`o Instagram do dia tem ${vivas} de ${alvo} peças: chame complementar_o_dia para pedir mais pautas, ou pauta_do_link com uma notícia`);

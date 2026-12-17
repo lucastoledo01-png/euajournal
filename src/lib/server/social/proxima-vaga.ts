@@ -23,6 +23,27 @@ export function somarDias(dataIso: string, dias: number): string {
 
 export type Vaga = { data: string; horaLocal: string; quandoIso: string };
 
+/** Quantos horários livres o dia ainda tem a partir de agora (17/12/2026): a rodada não produz o que sairia só amanhã. */
+export async function vagasRestantesDoDia(projeto: Project, data: string, client: SupabaseClient, agora = new Date()): Promise<number> {
+  const { instagram } = cadenciaDoProjeto(projeto);
+  const { data: linhas, error } = await client
+    .from("social_posts")
+    .select("status, scheduled_at, error_message, dry_run")
+    .eq("project_id", projeto.id)
+    .eq("edition_date", data)
+    .eq("platform", "instagram");
+  if (error) throw new Error(`os posts de ${data} não puderam ser lidos: ${error.message}`);
+  return vagasDaTarde({
+    horarios: instagram.horarios,
+    dataIso: data,
+    timezone: projeto.timezone,
+    agoraMs: agora.getTime(),
+    postsDoDia: (linhas ?? []) as PostDoDia[],
+    maximoDoDia: instagram.volume.maximo,
+    maximoDoCiclo: instagram.volume.maximo,
+  }).teto;
+}
+
 export async function proximaVagaDoInstagram(
   projeto: Project,
   dataPedida: string,

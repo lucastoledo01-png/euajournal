@@ -366,8 +366,9 @@ function paraLinha(projectId: string, c: CandidataParaGravar): Linha {
     canonical_url: c.canonicalUrl ?? null,
     source_domain: c.sourceDomain ?? null,
     source_key: c.sourceKey ?? null,
-    title: c.title.slice(0, 500),
-    summary: (c.summary ?? "").slice(0, 4000),
+    title: c.title.slice(0, 500).toWellFormed(),
+    // O corte no meio de um emoji deixa meio caractere, e o Postgres recusa o LOTE inteiro (17/12/2026).
+    summary: (c.summary ?? "").slice(0, 4000).toWellFormed(),
     source_name: c.sourceDomain ?? "desconhecida",
     published_at: c.publishedAt,
     status: garantirStatusIntrinseco(c.status),

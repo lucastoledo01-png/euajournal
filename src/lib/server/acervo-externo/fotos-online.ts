@@ -35,7 +35,7 @@ const NOME_COMPLETO: Record<string, string> = {
   musk: "Elon Musk", bezos: "Jeff Bezos", huang: "Jensen Huang", altman: "Sam Altman", zuckerberg: "Mark Zuckerberg", amodei: "Dario Amodei",
   nadella: "Satya Nadella", pichai: "Sundar Pichai", buffett: "Warren Buffett", dimon: "Jamie Dimon", gates: "Bill Gates",
   lula: "Luiz Inácio Lula da Silva", moraes: "Alexandre de Moraes", haddad: "Fernando Haddad", galipolo: "Gabriel Galípolo",
-  putin: "Vladimir Putin", zelenskiy: "Volodymyr Zelenskyy", zelensky: "Volodymyr Zelenskyy", netanyahu: "Benjamin Netanyahu",
+  "wall street": "New York Stock Exchange", putin: "Vladimir Putin", zelenskiy: "Volodymyr Zelenskyy", zelensky: "Volodymyr Zelenskyy", netanyahu: "Benjamin Netanyahu",
 };
 
 export function nomeParaBuscar(termo: string): string {
@@ -43,7 +43,7 @@ export function nomeParaBuscar(termo: string): string {
 }
 
 /** Desenho, peça, mapa e captura de tela não ilustram notícia. */
-const NAO_E_FOTO = /caricatur|cartoon|drawing|painting|sculptur|escultura|\blogo\b|\bmap\b|screenshot|signature|assinatura|\bicon\b|\bflag\b|\bthumb\b|\bbanner\b|\bposter\b|billboard|\bmural\b|graffiti|protest|\bkill\b|\blist of\b|\bdiagram|\bchart\b|\bgraph\b|\brates?\b/i;
+const NAO_E_FOTO = /caricatur|cartoon|drawing|painting|sculptur|escultura|\blogo\b|\bmap\b|screenshot|signature|assinatura|\bicon\b|\bflag\b|\bthumb\b|\bbanner\b|\bposter\b|billboard|\bmural\b|graffiti|protest|\bkill\b|\blist of\b|\bdiagram|\bchart\b|\bpatch\b|textile|newspaper|\bgraph\b|\brates?\b/i;
 
 type ItemDaFila = { termo: string; estado?: string; criada?: string; atualizada?: string };
 
@@ -66,6 +66,11 @@ export function citaOTermo(termo: string, texto: string): boolean {
   const palavras = semAcento(termo).match(/[a-z0-9]{3,}/g) ?? [];
   const t = semAcento(texto);
   return palavras.length > 0 && palavras.every((p) => new RegExp(`\\b${p}`).test(t));
+}
+
+function comMaiuscula(termo: string, texto: string): boolean {
+  const primeira = semAcento(termo).match(/[a-z0-9]{3,}/)?.[0] ?? "";
+  return (texto.match(new RegExp(`\\b${primeira}`, "gi")) ?? []).some((m) => /^[A-Z0-9]/.test(m));
 }
 
 function ano(data: string): number {
@@ -103,8 +108,10 @@ export function doCommons(termo: string, candidatos: CandidatoDoCommons[], entid
     // A imagem que o Wikidata declara é da entidade mesmo sem o nome no arquivo, e o título diz de onde vem a certeza.
     // O nome tem que estar no ARQUIVO: só na legenda, "Trump" trouxe o cartaz de uma manifestante e "Federal Reserve", uma nota de dois dólares.
     const sobrenome = ehPessoa(entidade.tipo) ? (nomeParaBuscar(termo).split(/\s+/).filter((p) => !/^(da|de|do|silva)$/i.test(p)).pop() ?? termo) : termo;
-    const titulo = citaOTermo(sobrenome, nome) ? nome : declarada ? `${termo}: imagem declarada no Wikidata` : "";
+    const titulo = citaOTermo(sobrenome, nome) || citaOTermo(nomeParaBuscar(termo), nome) ? nome : declarada ? `${termo}: imagem declarada no Wikidata` : "";
     if (!titulo) continue;
+    // "the anthropic figure of Anthousa" não é a Anthropic: nome de empresa e de órgão começa com maiúscula.
+    if (!declarada && !ehPessoa(entidade.tipo) && !comMaiuscula(termo, nome) && !comMaiuscula(nomeParaBuscar(termo), nome)) continue;
     if (!declarada && ehPessoa(entidade.tipo) && !ehDaPessoa(nome, c.descricao, entidade, grafias(termo, nomeParaBuscar(termo)))) continue;
     fotos.push({
       fonte: "wikimedia_commons",

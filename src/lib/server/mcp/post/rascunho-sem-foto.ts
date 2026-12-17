@@ -14,6 +14,7 @@ export type RascunhoSemFoto = {
   copy: unknown;
   manchete: string;
   legenda: string;
+  motivo?: string;
   contexto: ContextoDeProducao;
 };
 
@@ -58,7 +59,7 @@ export async function guardarRascunhoSemFoto(client: SupabaseClient, projeto: Pr
       story_id: r.storyId,
       candidate_id: r.candidateId,
       generation_version: "social-v2",
-      error_message: `${FALTA_A_FOTO}: nenhuma candidata serviu`,
+      error_message: `${FALTA_A_FOTO}: ${r.motivo ?? "nenhuma candidata serviu"}`,
       content_json: { format: "noticia", falta_a_foto: true, copy: r.copy, contexto_da_refacao: r.contexto },
       updated_at: new Date().toISOString(),
     })
@@ -73,7 +74,7 @@ export async function guardarRascunhoSemFoto(client: SupabaseClient, projeto: Pr
       pecaId: postId,
       hash: hashDoRascunhoSemFoto(r.legenda),
       publicarEm: null,
-      avisos: [{ codigo: "FALTA_A_FOTO", detalhe: "nenhuma candidata serviu" }],
+      avisos: [{ codigo: "FALTA_A_FOTO", detalhe: r.motivo ?? "nenhuma candidata serviu" }],
       resumo: { titulo: r.manchete, texto: r.legenda, imagens: [], contexto: r.contexto } as never,
     },
     depsDaFila(client, p),

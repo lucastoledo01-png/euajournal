@@ -150,6 +150,9 @@ const PROJETO = {
   settings: { motor: "claude_mcp", capacidades: { social: "enforce", aprovacao: "enforce" } },
 } as unknown as Project;
 const DIA = "2026-12-17";
+/** A medida do arquivo de cada foto: a da agência é 1080x720, a do Commons 3000x2000. */
+const medir = async (url: string) => (url === COMMONS.imageUrl ? { largura: 3000, altura: 2000 } : { largura: 1080, altura: medidaDaAgencia });
+let medidaDaAgencia = 720;
 
 async function cenario() {
   const banco = bancoEmMemoria();
@@ -163,7 +166,7 @@ async function cenario() {
   } as unknown as MaterialDaEscrita;
   const escrita = await tarefas.abrir({ projectId: "p1", editionDate: DIA, tipo: "escrever_post", chave: "s1", instrucao: {}, material: material as never, esquema: {} });
   await tarefas.entregar(escrita.id, { copy: COPY, reparos: 0, pronto: { auditoria: "a", em: "agora" } }, "x");
-  const artefato = (i: number) => ({ index: i, url: `https://db.euajournal.com/${i}.jpg`, path: "", filename: `${i}.jpg`, mime: "image/jpeg", sha256: String(i).repeat(64), bytes: 1, largura: 1080, altura: 1440, otimizado: false });
+  const artefato = (i: number) => ({ index: i, url: `https://db.euajournal.com/${i}.jpg`, path: "", filename: `${i}.jpg`, mime: "image/jpeg", sha256: String(i).repeat(64), bytes: 1, largura: 1080, altura: 1350, otimizado: false });
   const deps: DepsDoAgendamento = {
     client: banco.client,
     tarefas,
@@ -171,14 +174,15 @@ async function cenario() {
     fotoDaPauta: async () => foto,
     env: { VISUAL_RESOLVER_V2: "enforce", SOCIAL_V2_ENFORCE_LIBERADO: "true" },
     agora: () => new Date("2026-12-16T15:00:00Z"),
+    medir,
     congelarCarrossel: (async (e: { slides: unknown[] }) => ({ ok: true, artefatos: e.slides.map((_, i) => artefato(i + 1)) })) as never,
   };
   return { banco, tarefas, deps, usarFoto: (r: ResultadoVisual) => (foto = r) };
 }
 
 /** A busca da esteira, com a foto da agência e a do Commons. */
-async function abrirComAsDuas(tarefas: ReturnType<typeof tarefasEmMemoria>) {
-  const daAgencia = assetDoRegistro(REGISTRO, "USCIS", ENV)!;
+async function abrirComAsDuas(tarefas: ReturnType<typeof tarefasEmMemoria>, registro = REGISTRO) {
+  const daAgencia = assetDoRegistro(registro, "USCIS", ENV)!;
   const lista = await candidatasDaFoto(
     { storyId: "s1", titulo: "USCIS amplia prazo do EAD", resumo: "", categoria: "politica" },
     { consulta: "", objeto: "", falhou: false, motivo: "", custoUsd: 0 },
@@ -194,7 +198,45 @@ describe("uma pauta com a foto da agência e outra opção", () => {
   beforeEach(() => {
     vi.stubEnv("NEXT_PUBLIC_SITE_URL", "https://euajournal.com");
   });
-  afterEach(() => vi.unstubAllEnvs());
+  afterEach(() => {
+    medidaDaAgencia = 720;
+    vi.unstubAllEnvs();
+  });
+
+  const escolha = (capa: number, slide: number, mais = {}) => ({
+    escolha: capa, descricao: "a sede", confianca: 90, foco: { x: 0.5, y: 0.3 }, extras: [{ escolha: slide, descricao: "outra", foco: { x: 0.5, y: 0.3 } }], ...mais,
+  });
+
+  it("a foto pequena volta para a próxima candidata, na capa e no slide (17/12/2026)", async () => {
+    const { tarefas, usarFoto } = await cenario();
+    const t = await abrirComAsDuas(tarefas);
+    const gravadas: ResultadoVisual[] = [];
+    const deps = { tarefas, medir, gravarFoto: async (_p: string, r: ResultadoVisual) => void (gravadas.push(r), usarFoto(r)) };
+    const capa = await entregarFoto(t, escolha(0, 1), "claude", deps);
+    expect(capa).toMatchObject({ desfecho: "reparar", motivos: [expect.stringMatching(/1080x720.*com tamanho para o slide: 1/)] });
+    const slide = await entregarFoto(t, escolha(1, 0), "claude", deps);
+    expect(slide).toMatchObject({ desfecho: "reparar", motivos: [expect.stringMatching(/foto 1 do carrossel: FOTO_PEQUENA/), expect.anything()] });
+    expect(gravadas).toHaveLength(0);
+  });
+
+  it("nenhuma serve ao carrossel: a foto fica para a matéria e o post vira rascunho", async () => {
+    const { banco, tarefas, deps, usarFoto } = await cenario();
+    const t = await abrirComAsDuas(tarefas);
+    const d = await entregarFoto(t, escolha(0, 1, { so_portal_e_newsletter: true }), "claude", { tarefas, medir, gravarFoto: async (_p, r) => void usarFoto(r) });
+    expect(d).toMatchObject({ desfecho: "foto", comFoto: true });
+    const r = await agendarPost(PROJETO, { storyId: "s1", data: DIA }, deps);
+    expect(r).toMatchObject({ ok: true, semFoto: true });
+    expect(banco.tabelas.social_posts).toMatchObject([{ status: "draft", content_json: { falta_a_foto: true } }]);
+  });
+
+  it("capa boa e nenhum slide com tamanho: rascunho, e não foto ampliada", async () => {
+    const { banco, tarefas, deps, usarFoto } = await cenario();
+    const t = await abrirComAsDuas(tarefas);
+    // Sem medidor na entrega, como uma foto escolhida antes desta regra.
+    await entregarFoto(t, escolha(1, 0), "claude", { tarefas, gravarFoto: async (_p, r) => void usarFoto(r) });
+    expect(await agendarPost(PROJETO, { storyId: "s1", data: DIA }, deps)).toMatchObject({ ok: true, semFoto: true });
+    expect(banco.tabelas.social_posts[0]).toMatchObject({ status: "draft", error_message: expect.stringMatching(/^FALTA A FOTO: sem foto para os slides/) });
+  });
 
   it("as duas aparecem, com origem, medida, crédito e o estado da licença", async () => {
     const t = await abrirComAsDuas(tarefasEmMemoria());
@@ -202,33 +244,34 @@ describe("uma pauta com a foto da agência e outra opção", () => {
     expect(noPainel).toHaveLength(2);
     expect(noPainel[0]).toMatchObject({
       agencia: "AP", fotografo: "Jacquelyn Martin", creditoOriginal: "AP Photo/Jacquelyn Martin",
-      pagina: REGISTRO.url_materia, largura: 1080, altura: 720, licencaPendente: true, emUso: false,
+      pagina: REGISTRO.url_materia, largura: 1080, altura: 720, licencaPendente: true, foraDoCarrossel: true, emUso: false,
     });
     expect(noPainel[1]).toMatchObject({ fotografo: "Gage Skidmore", licenca: "CC BY-SA 4.0", licencaPendente: false, emUso: true });
     // O Claude lê o mesmo, e é avisado de que a pendência não é motivo de recusa.
-    expect(String((t.instrucao as { user?: string }).user)).toMatch(/AP · AP Photo\/Jacquelyn Martin · 1080x720 · licença pendente/);
+    expect(String((t.instrucao as { user?: string }).user)).toMatch(/AP · AP Photo\/Jacquelyn Martin · 1080x720 · PEQUENA PARA O CARROSSEL \(só portal e newsletter\) · licença pendente/);
   });
 
-  it("nenhuma serviu: o rascunho entra na revisão com 'falta a foto' e não se aprova", async () => {
+  it("nenhuma serviu: o rascunho entra na revisão com 'falta foto para o carrossel' e não se aprova", async () => {
     const { banco, deps } = await cenario();
     const r = await agendarPost(PROJETO, { storyId: "s1", data: DIA }, deps);
-    expect(r).toMatchObject({ ok: true, nota: expect.stringMatching(/falta a foto/) });
+    expect(r).toMatchObject({ ok: true, nota: expect.stringMatching(/falta foto para o carrossel/) });
     const [post] = banco.tabelas.social_posts;
     const [linha] = banco.tabelas.aprovacoes;
     expect(post).toMatchObject({ status: "draft", scheduled_at: null, asset_paths: [], title: COPY.headline });
     expect(String(linha.hash_artefato)).toMatch(/^[0-9a-f]{64}$/);
     expect(previaDoPost(post, { hashArtefato: String(linha.hash_artefato) })).toMatchObject({ faltaFoto: true, hashConfere: true, telas: [] });
     const p = projetoDaFila(PROJETO, "p1")!;
-    expect(await aprovar(p, String(linha.id), "dono", depsDaFila(banco.client, p))).toMatchObject({ ok: false, motivo: expect.stringMatching(/falta a foto/) });
+    expect(await aprovar(p, String(linha.id), "dono", depsDaFila(banco.client, p))).toMatchObject({ ok: false, motivo: expect.stringMatching(/falta foto para o carrossel/) });
     // Rodar o dia de novo não cria outro rascunho.
     await agendarPost(PROJETO, { storyId: "s1", data: DIA }, deps);
     expect(banco.tabelas.social_posts).toHaveLength(1);
   });
 
   it("escolhida a da agência: o post nasce, o crédito é dela, a licença fica pendente e o rascunho sai", async () => {
+    medidaDaAgencia = 1400;
     const { banco, tarefas, deps, usarFoto } = await cenario();
     await agendarPost(PROJETO, { storyId: "s1", data: DIA }, deps);
-    const t = await abrirComAsDuas(tarefas);
+    const t = await abrirComAsDuas(tarefas, { ...REGISTRO, altura: 1400 });
     const d = await entregarFoto(
       t,
       { escolha: 0, descricao: "a sede", confianca: 90, foco: { x: 0.5, y: 0.3 }, extras: [{ escolha: 1, descricao: "outra", foco: { x: 0.5, y: 0.3 } }] },
@@ -242,7 +285,7 @@ describe("uma pauta com a foto da agência e outra opção", () => {
     const [rascunho, post] = banco.tabelas.social_posts;
     expect(banco.tabelas.social_posts).toHaveLength(2);
     expect(String(post.caption)).toMatch(/Fotos: Jacquelyn Martin e Gage Skidmore$/);
-    expect((post.content_json as { visual: Linha }).visual).toMatchObject({ agencia: "AP", creditoOriginal: "AP Photo/Jacquelyn Martin", rightsStatus: "needs_review", largura: 1080, altura: 720, sourcePageUrl: REGISTRO.url_materia });
+    expect((post.content_json as { visual: Linha }).visual).toMatchObject({ agencia: "AP", creditoOriginal: "AP Photo/Jacquelyn Martin", rightsStatus: "needs_review", largura: 1080, altura: 1400, sourcePageUrl: REGISTRO.url_materia });
     expect(String(rascunho.error_message)).toMatch(/^CANCELADO/);
 
     const linha = banco.tabelas.aprovacoes.find((a) => a.peca_id === post.id)!;

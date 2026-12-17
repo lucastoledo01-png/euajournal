@@ -223,7 +223,7 @@ export async function aprovar(
 
   const peca = await deps.pecas.ler(atual.ramo, atual.pecaId);
   if (!peca) return { ok: false, motivo: "a peça não existe mais" };
-  if (!peca.hashAtual) return { ok: false, motivo: "falta a foto: escolha uma para o post ser montado, e aprove a peça pronta" };
+  if (!peca.hashAtual) return { ok: false, motivo: "falta foto para o carrossel: escolha uma para o post ser montado, e aprove a peça pronta" };
   if (peca.hashAtual !== atual.hashArtefato) {
     return {
       ok: false,

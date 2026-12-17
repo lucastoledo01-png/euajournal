@@ -177,7 +177,7 @@ async function perguntar(url: string, opcoes: OpcoesDaDeteccao): Promise<Detecca
   const config = getAIProviderConfig(env);
   if (!config.isConfigured) return falhou("sem credencial de modelo para localizar rostos");
 
-  const canvas = opcoes.canvas ?? { width: 1080, height: 1440 };
+  const canvas = opcoes.canvas ?? { width: 1080, height: 1350 };
   const fetcher = opcoes.fetcher ?? fetch;
   const modelo = opcoes.modelo || env.OPENAI_MODEL_VISUAL || config.triageModel;
 
@@ -229,7 +229,7 @@ export async function detectarRostos(url: string, opcoes: OpcoesDaDeteccao = {})
   const alvo = (url ?? "").trim();
   if (!alvo) return falhou("foto sem endereço");
 
-  const canvas = opcoes.canvas ?? { width: 1080, height: 1440 };
+  const canvas = opcoes.canvas ?? { width: 1080, height: 1350 };
   const chave = `${canvas.width}x${canvas.height}|${alvo}`;
   const guardada = memoria.get(chave);
   if (guardada) {

@@ -157,7 +157,12 @@ export async function congelarArtefato(
   const renderizar = entrada.renderizar ?? renderizarCapas;
   const subir = entrada.subir ?? subirPngParaStorage;
 
-  const artes = await renderizar([entrada.capa], { fetcher: entrada.fetcher ?? fetch });
+  let artes: Awaited<ReturnType<typeof renderizarCapas>>;
+  try {
+    artes = await renderizar([entrada.capa], { fetcher: entrada.fetcher ?? fetch });
+  } catch (erro) {
+    return { ok: false, motivo: `o render falhou: ${(erro as Error).message}` };
+  }
   if (artes.length === 0) return { ok: false, motivo: "o renderizador não devolveu arte" };
 
   const arte = artes[0];

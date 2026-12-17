@@ -4070,3 +4070,22 @@ nenhuma cadastrada, e a pauta em que nenhuma foto servia sumia. A régua mora em
   volta ao Claude, o post completo nasce e o rascunho é cancelado. Matéria e newsletter sem foto
   continuam não saindo.
 
+## O carrossel é 1080x1350, e foto em tela cheia não se amplia (17/12/2026)
+
+Decisão do dono, depois de ver a mesma foto em quatro tamanhos no template: a de 1000x560 saía
+ampliada 2,41x, com o rosto borrado. A régua mora em `social/foto-do-carrossel.ts`.
+
+- **O canvas do feed passou de 3:4 (1080x1440) para 4:5 (1080x1350)**, e o arquivo sai nesse
+  tamanho, não mais em 2x: em 2x a foto era ampliada dentro do arquivo. O molde "recorte" segue desligado.
+- **O recorte da foto precisa de 1080x1350 px do arquivo**, na capa e em cada slide. Foto 3:2
+  deitada precisa de 2025x1350. Quem mede: a entrega da foto, a troca pelo painel, o agendamento e o
+  render, que confere os bytes que baixou. Foto sem medida legível não passa.
+- **A pequena volta para a próxima candidata.** Se nenhuma serve, o Claude entrega a melhor com
+  `so_portal_e_newsletter`: ela vale para a matéria e o e-mail, e o post vira o rascunho "Falta foto
+  para o carrossel". O mesmo rascunho nasce quando a capa serve e os slides não.
+- **O acervo aceita 1000x560**, que é menos que o carrossel de propósito: a mesma foto serve ao
+  card 16:9 do portal, ao e-mail ou a um layout parcial.
+- **Do Pexels e do Unsplash vem o original.** A versão pedida antes tinha 1300 px de altura, e
+  nenhuma das 62 fotos deles dos dez dias anteriores enchia o slide. Quem só olha a foto recebe 1280 px.
+- **A foto da web guardada por nós** era reduzida a 2160 de largura, o que deixava a 16:9 com 1215 de
+  altura; agora a redução respeita também 1440 de altura.

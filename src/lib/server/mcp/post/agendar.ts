@@ -28,6 +28,7 @@ import { chaveDeIdempotencia, criarSocialPostsStore, resolverOrigem } from "@/li
 import type { TarefasStore } from "../tarefas-store";
 import type { MaterialDaEscrita, ResultadoDaEscrita } from "./fluxo";
 import { visualDoMaterial } from "./material";
+import { FOTO_PEQUENA, medirFoto, motivoDoTamanho, type Medidor } from "@/lib/server/social/foto-do-carrossel";
 
 /**
  * Montar e agendar o post do Claude (27/10/2026).
@@ -65,6 +66,7 @@ export type DepsDoAgendamento = {
   congelarReelDoCarrossel?: typeof congelarReelDoCarrossel;
   subir?: (buffer: Buffer, caminho: string, mime: string) => Promise<string | null>;
   fetcher?: typeof fetch;
+  medir?: Medidor;
 };
 
 /**
@@ -79,7 +81,8 @@ const BUCKET_DOS_REELS = "reels";
 
 export type PedidoDoPost = { storyId: string; data: string; formato?: FormatoDaPeca; foco?: Partial<Foco> };
 
-type Falha = { ok: false; error: string };
+/** `semFotoNoCarrossel`: o texto está pronto, e o que falta é foto com tamanho; o post vira rascunho. */
+type Falha = { ok: false; error: string; semFotoNoCarrossel?: true };
 
 function falha(error: string): Falha {
   return { ok: false, error };
@@ -95,9 +98,11 @@ async function postPronto(projeto: Project, storyId: string, data: string, deps:
     return falha("o post ainda não passou pela auditoria e pela guarda: peça a próxima tarefa e entregue");
   }
   let material = escrita.material as MaterialDaEscrita;
-  if (!material.visual.imageUrl && deps.fotoDaPauta) {
+  const medir = deps.medir ?? medirFoto;
+  const serve = async (url: string) => motivoDoTamanho(await medir(url).catch(() => null)) === null;
+  if (deps.fotoDaPauta && !(material.visual.imageUrl && (await serve(String(material.visual.imageUrl))))) {
     const foto = await deps.fotoDaPauta(projeto.id, storyId);
-    if (foto?.status === "SELECTED" && foto.asset) material = { ...material, visual: visualGravavel(foto) };
+    if (foto?.status === "SELECTED" && foto.asset && (await serve(foto.asset.imageUrl))) material = { ...material, visual: visualGravavel(foto) };
   }
   const candidata = await deps.candidata(material.origem.projectId, storyId);
   const pauta = pautaAvaliadaDoContexto(material.pauta, candidata);
@@ -215,13 +220,19 @@ async function pecasDoCarrossel(projeto: Project, pronto: Pronto, pedido: Pedido
   if (!forma || !Array.isArray(copy.slides) || copy.slides.length === 0) {
     return falha("a escrita desta pauta não foi feita como carrossel");
   }
-  const fotos = await fotosDosSlidesGravadas(projeto, pedido, deps);
+  const medir = deps.medir ?? medirFoto;
+  const doTamanho = async (url: string) => motivoDoTamanho(await medir(url).catch(() => null));
+  const daCapa = await doTamanho(visualDoMaterial(pronto.material).asset?.imageUrl ?? "");
+  if (daCapa) return { ...falha(`a foto da capa não serve: ${daCapa}`), semFotoNoCarrossel: true };
+  // A foto pequena sai do slide dela, e não é ampliada (17/12/2026).
+  const gravadas = await fotosDosSlidesGravadas(projeto, pedido, deps);
+  const fotos = await Promise.all(gravadas.map(async (f) => ((await doTamanho(f.imageUrl)) ? null : f)));
   const podado = podarMioloSemFoto({
     papeis: forma.papeis,
     slides: copy.slides,
     fotos: papeisDoModelo(forma.papeis).map((_, i) => fotos[i] ?? null),
   });
-  if (podado.formato === "static") return falha(`sem foto para os slides: ${podado.motivo}`);
+  if (podado.formato === "static") return { ...falha(`sem foto para os slides: ${podado.motivo}`), semFotoNoCarrossel: true };
   const capa = capaDo(pronto);
   const comSlides: CopyDoCarrossel = { ...copy, slides: podado.slides };
   const entradas = entradasDoCarrossel(comSlides, podado.papeis, {
@@ -252,7 +263,7 @@ export async function montarPost(
 ): Promise<{ ok: true; png: Buffer; telas?: Buffer[]; manchete: string; legenda: string; formato: FormatoDaPeca; nota?: string } | Falha> {
   const pronto = await postPronto(projeto, pedido.storyId, pedido.data, deps);
   if (!pronto.ok) return pronto;
-  if (!pronto.material.visual.imageUrl) return falha("falta a foto: o texto está pronto, e a peça é montada quando a foto for escolhida");
+  if (!pronto.material.visual.imageUrl) return falha("falta foto para o carrossel: o texto está pronto, e a peça é montada quando a foto for escolhida");
   let credito = linhaDeCredito([visualDoMaterial(pronto.material).asset]);
   /*
    * O post de notícia é publicado como carrossel, slides separados (09/12/2026,
@@ -305,7 +316,7 @@ export async function agendarPost(
   projeto: Project,
   pedido: PedidoDoPost,
   deps: DepsDoAgendamento,
-): Promise<{ ok: true; postId: string | null; quando: string; legenda: string; formato: FormatoDaPeca; quadro?: Buffer; nota?: string } | Falha> {
+): Promise<{ ok: true; postId: string | null; quando: string; legenda: string; formato: FormatoDaPeca; quadro?: Buffer; nota?: string; semFoto?: boolean } | Falha> {
   const env = deps.env ?? process.env;
   if (modoDaFila(projeto) !== "enforce") {
     return falha("a fila de aprovação do projeto não está em enforce: nada do Claude é agendado sem aprovação no painel");
@@ -319,8 +330,8 @@ export async function agendarPost(
   const pronto = await postPronto(projeto, pedido.storyId, pedido.data, deps);
   if (!pronto.ok) return pronto;
 
-  // Nenhuma candidata serviu: o rascunho entra na revisão com "falta a foto", sem arte e sem vaga (16/12/2026).
-  if (!pronto.material.visual.imageUrl) {
+  // Nenhuma candidata serviu: o rascunho entra na revisão com "falta foto para o carrossel", sem arte e sem vaga (16/12/2026).
+  const guardarRascunho = async (motivo: string) => {
     const { guardarRascunhoSemFoto } = await import("./rascunho-sem-foto");
     const legenda = legendaDoInstagram(pronto.veredicto.legendaFinal, { hashtags: "manter", credito: "" });
     const r = await guardarRascunhoSemFoto(deps.client, projeto, {
@@ -330,11 +341,13 @@ export async function agendarPost(
       copy: pronto.copy,
       manchete: pronto.copy.headline,
       legenda,
+      motivo,
       contexto: montarContexto({ data: pedido.data, pautas: [pronto.pauta], pacotes: new Map([[pedido.storyId, pronto.material.pacote]]) }),
     });
     if (!r.ok) return falha(r.error);
-    return { ok: true, postId: r.postId, quando: "", legenda, formato: "carrossel", nota: "rascunho guardado: falta a foto" };
-  }
+    return { ok: true as const, postId: r.postId, quando: "", legenda, formato: "carrossel" as const, semFoto: true, nota: `rascunho guardado: falta foto para o carrossel (${motivo})` };
+  };
+  if (!pronto.material.visual.imageUrl) return guardarRascunho("nenhuma candidata serviu");
 
   // Sem vaga no dia do plano, o próximo dia com horário livre (10/11/2026), como no Reel de vídeo.
   const achada = await proximaVagaDoInstagram(projeto, pedido.data, deps);
@@ -376,6 +389,8 @@ export async function agendarPost(
     if (c.ok && congelado?.ok) {
       carrossel = c;
       artefatos = congelado.artefatos;
+    } else if ((!c.ok && c.semFotoNoCarrossel) || (congelado && !congelado.ok && congelado.motivo.includes(FOTO_PEQUENA))) {
+      return guardarRascunho(!c.ok ? c.error : congelado && !congelado.ok ? congelado.motivo : "foto pequena");
     } else {
       /*
        * Até 10/12/2026 o carrossel que não fechava virava o Reel de foto da

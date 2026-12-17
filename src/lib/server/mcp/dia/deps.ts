@@ -22,6 +22,7 @@ import type { DepsDoDiretor } from "./diretor";
 import { errosRecentesDaEtapa } from "@/lib/server/aprovacao/memoria-de-reprovacao";
 import { abrirRevisao, decidirRevisao, fatorDeAmpliacao, revisoesDaPeca, type AmpliacaoDaFoto, type CanalDaRevisao, type MaterialDaRevisao } from "./revisao-da-arte";
 import { abrirFoto, candidatasDaFoto } from "./fotos";
+import { medirFoto, motivoDoTamanho } from "@/lib/server/social/foto-do-carrossel";
 import { termoDaPauta } from "@/lib/server/acervo-externo/consultas";
 import { coletorAindaBuscando, niveisDoWorker, textoDosNiveis, workerConfigurado } from "@/lib/server/acervo-externo/worker";
 import { abrirPacote } from "./pacotes";
@@ -482,11 +483,16 @@ export function depsDoDiretor(client: SupabaseClient): DepsDoDiretor {
     },
     async abrirFoto(projeto, plano, c) {
       const cena = plano.itens.cenas[c.storyId];
+      const ehCarrossel = postsDoPlano(plano.itens).includes(c.storyId) && postEscritoEmSlides(plano.itens, c.storyId);
       const lista = await candidatasDaFoto(
         paraImagemDaCandidata(c),
         { consulta: cena?.consulta ?? "", objeto: cena?.objeto ?? "", falhou: !cena, motivo: cena ? "cena do Claude, no plano" : "sem cena no plano", custoUsd: 0 },
         // A foto que já saiu nos últimos 30 dias nem é oferecida (08/12/2026).
         { env: process.env, client, bancosOficiais: true, jaUsadasRecentemente: await fotosDosUltimosDias(client, projeto.id, plano.data, c.storyId) },
+        undefined,
+        undefined,
+        undefined,
+        ehCarrossel ? medirFoto : undefined,
       );
       // Os quatro níveis (03/12/2026): o Claude lê o estado e decide a descida.
       const termoDoAcervo = termoDaPauta({ storyId: c.storyId, atores: (c.classificacao?.atores ?? []).map(String), cena: cena?.consulta, titulo: c.title });
@@ -504,7 +510,7 @@ export function depsDoDiretor(client: SupabaseClient): DepsDoDiretor {
           assets: lista.map((x) => x.asset),
           ...(niveis ? { termoDoAcervo, niveis } : {}),
           // O post em carrossel pede as fotos dos slides junto com a da capa (09/11/2026).
-          ...(postsDoPlano(plano.itens).includes(c.storyId) && postEscritoEmSlides(plano.itens, c.storyId) ? { fotosDoCarrossel: 4 } : {}),
+          ...(ehCarrossel ? { fotosDoCarrossel: 4 } : {}),
         },
         tarefas,
       );
@@ -575,6 +581,7 @@ export function depsDoDiretor(client: SupabaseClient): DepsDoDiretor {
       // O rascunho que espera a foto não é o post pronto (16/12/2026).
       return ((linhas ?? []) as Array<{ falta_a_foto?: unknown }>).some((l) => l.falta_a_foto !== true);
     },
+    fotoServeNoCarrossel: async (url) => motivoDoTamanho(await medirFoto(url)) === null,
     rascunhoSemFoto: async (projeto, storyId) => Boolean(await (await import("../post/rascunho-sem-foto")).rascunhoDaPauta(client, projeto.id, storyId)),
     async iniciarPost(projeto, data, storyId, opcoes) {
       const plano = await planos.doDia(projeto.id, data);
@@ -589,7 +596,7 @@ export function depsDoDiretor(client: SupabaseClient): DepsDoDiretor {
       const plano = await planos.doDia(projeto.id, data);
       const formato = formatoDoPost(plano.itens, storyId);
       const r = await agendarPost(projeto, { storyId, data, formato }, post);
-      return r.ok ? { ok: true } : { ok: false, error: r.error };
+      return r.ok ? { ok: true, semFoto: r.semFoto === true } : { ok: false, error: r.error };
     },
     async artigoGravado(projeto, data, storyId) {
       const t = (await tarefas.doDia(projeto.id, data)).find((x) => x.tipo === "escrever_artigo" && x.chave === storyId);
@@ -643,7 +650,7 @@ const RECORTE_DO_EMAIL = { largura: 600, altura: 360, posX: 0.5, posY: 0.25 };
 type PecaParaRevisar = Pick<MaterialDaRevisao, "manchete" | "versao" | "imagens" | "ampliacoes">;
 
 /**
- * Quanto a capa e cada foto de slide são esticadas na tela 1080x1440 (14/12/2026),
+ * Quanto a capa e cada foto de slide são esticadas na tela 1080x1350 (14/12/2026),
  * pela medida lida no cabeçalho do JPEG. Arquivo sem medida legível fica de fora:
  * não saber não é reprovar.
  */

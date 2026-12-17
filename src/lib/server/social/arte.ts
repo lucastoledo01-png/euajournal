@@ -1,3 +1,4 @@
+import { medidaDoArquivo, motivoDoTamanho } from "./foto-do-carrossel";
 import type { CarouselFormat, InstagramSlide } from "@/lib/carousel-templates/types";
 import { disfarcarPalavrasPesadas } from "./palavras-pesadas";
 import type { Layout } from "@/lib/carousel-templates/layout";
@@ -782,7 +783,8 @@ export async function renderizarCapas(
   try {
     const page = await browser.newPage({
       viewport: { width: tokens.canvas.width, height: tokens.canvas.height },
-      deviceScaleFactor: 2,
+      // O arquivo sai no tamanho do slide: em 2x a foto era ampliada no arquivo (17/12/2026).
+      deviceScaleFactor: 1,
     });
 
     for (const entrada of entradas) {
@@ -796,6 +798,12 @@ export async function renderizarCapas(
       if (capa.comFoto) {
         const dataUrl = await baixarComoDataUrl(capa.slide.bg_image_url, fetcher);
         if (dataUrl) {
+          // A foto em tela cheia não é ampliada: mede os bytes que vão para a peça (17/12/2026).
+          if (entrada.gramatica !== "recorte" || entrada.slidePronto) {
+            const medida = await medidaDoArquivo(Buffer.from(dataUrl.slice(dataUrl.indexOf(",") + 1), "base64"));
+            const pequena = motivoDoTamanho(medida, tokens.canvas);
+            if (pequena) throw new Error(`${pequena} (${(entrada.posicao ?? 1) === 1 ? "capa" : `slide ${entrada.posicao}`})`);
+          }
           capa = { ...capa, slide: { ...capa.slide, bg_image_url: dataUrl } };
         } else if (entrada.exigeFoto) {
           throw new Error(`a foto do slide ${entrada.posicao ?? "?"} não baixou, e o slide não sai sem ela`);
@@ -958,7 +966,7 @@ export async function renderizarCapas(
       const png = await page.screenshot({ type: "png", fullPage: false });
       const jpeg = await page.screenshot({ type: "jpeg", quality: 70, fullPage: false, scale: "css" });
       /*
-       * O mesmo desenho em 2x, em JPEG de qualidade fixa.
+       * O mesmo desenho, em JPEG de qualidade fixa.
        *
        * É a alternativa determinística quando o PNG passa do limite: mesma
        * resolução, mesma peça, e um arquivo várias vezes menor. Qualidade
@@ -973,8 +981,8 @@ export async function renderizarCapas(
         png,
         jpeg,
         jpegPublicavel,
-        largura: tokens.canvas.width * 2,
-        altura: tokens.canvas.height * 2,
+        largura: tokens.canvas.width,
+        altura: tokens.canvas.height,
         fontesQueFaltaram,
         temaDegradado: tema.degradado ? tema.motivo : "",
         usouLayoutDesenhado: usaDesenho,

@@ -89,9 +89,11 @@ export type DepsDoDiretor = {
   /** O post desta pauta já está gravado na fila? */
   postAgendado: (projeto: Project, data: string, storyId: string) => Promise<boolean>;
   /** A pauta sem foto que já tem rascunho esperando por ela. Ausente, pauta sem foto fica só no aviso, como antes. */
+  /** A foto da pauta enche o slide sem ampliar (17/12/2026)? Ausente, vale a foto aprovada. */
+  fotoServeNoCarrossel?: (imageUrl: string) => Promise<boolean>;
   rascunhoSemFoto?: (projeto: Project, storyId: string) => Promise<boolean>;
   iniciarPost: (projeto: Project, data: string, storyId: string, opcoes?: { semFoto?: boolean }) => Promise<Tarefa | { erro: string }>;
-  agendarPost: (projeto: Project, data: string, storyId: string) => Promise<{ ok: true } | { ok: false; error: string }>;
+  agendarPost: (projeto: Project, data: string, storyId: string) => Promise<{ ok: true; semFoto?: boolean } | { ok: false; error: string }>;
   artigoGravado: (projeto: Project, data: string, storyId: string) => Promise<boolean>;
   iniciarArtigo: (projeto: Project, plano: PlanoDoDia, storyId: string) => Promise<Tarefa | { erro: string }>;
   newsletterGravada: (projeto: Project, data: string) => Promise<boolean>;
@@ -268,7 +270,11 @@ export async function proximoPassoDoDia(projeto: Project, data: string, deps: De
           if (r) return r;
           continue;
         }
-        const semFoto = !(await fotoOk(id));
+        // A foto que só serve à matéria e à newsletter deixa o post sem foto (17/12/2026).
+        const daPauta = await deps.foto(projeto, id);
+        const pequena =
+          daPauta?.status === "SELECTED" && deps.fotoServeNoCarrossel ? !(await deps.fotoServeNoCarrossel(daPauta.asset?.imageUrl ?? "")) : false;
+        const semFoto = daPauta?.status !== "SELECTED" || pequena;
         if (semFoto) {
           /*
            * Recusar todas as candidatas derrubava o post (06/11/2026). A
@@ -283,7 +289,8 @@ export async function proximoPassoDoDia(projeto: Project, data: string, deps: De
               daFoto.id,
               daFoto.resultado,
               [
-                "O post desta pauta precisa de foto. Procure na web (site ou sala de imprensa, agência, Wikipedia, Flickr) ou com buscar_imagens, " +
+                (pequena ? "A foto aprovada é pequena para o carrossel (o recorte 4:5 precisa de 1080x1350 px sem ampliar) e fica valendo para a matéria e a newsletter. " : "") +
+                  "O post desta pauta precisa de foto. Procure na web (site ou sala de imprensa, agência, Wikipedia, Flickr) ou com buscar_imagens, " +
                   "confira com ver_imagem e entregue escolha null com imagem_url, autor e fonte (ou imagem_id). Uma cena real aceitável é melhor que nenhuma.",
               ],
               "plataforma",
@@ -301,7 +308,7 @@ export async function proximoPassoDoDia(projeto: Project, data: string, deps: De
           }
           // Nenhuma candidata serviu (16/12/2026): o texto é escrito e o rascunho espera a foto na revisão.
           if (await deps.rascunhoSemFoto(projeto, id)) {
-            avisos.push(`${nome(id)}: rascunho guardado, FALTA A FOTO; ele só é publicado com uma imagem (o dono escolhe uma candidata no painel)`);
+            avisos.push(`${nome(id)}: rascunho guardado, FALTA FOTO PARA O CARROSSEL; ele só é publicado com uma imagem (o dono escolhe uma candidata no painel)`);
             continue;
           }
         }
@@ -331,7 +338,7 @@ export async function proximoPassoDoDia(projeto: Project, data: string, deps: De
         if (postPronto(escrita)) {
           const r = await deps.agendarPost(projeto, data, id);
           if (!r.ok) avisos.push(`${nome(id)}: o post ficou pronto mas não entrou na fila (${r.error})`);
-          else if (semFoto) avisos.push(`${nome(id)}: rascunho guardado, FALTA A FOTO`);
+          else if (semFoto || r.semFoto) avisos.push(`${nome(id)}: rascunho guardado, FALTA FOTO PARA O CARROSSEL`);
           else {
             const rev = await revisar(id, "post");
             if (rev) return rev;

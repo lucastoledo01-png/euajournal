@@ -8,7 +8,7 @@ import type { CandidataNoPainel } from "@/lib/server/mcp/fotos-da-peca";
  * crédito. A da agência sem licença cadastrada aparece como pendente, e usá-la
  * pede confirmação: a decisão é do dono, e não da plataforma.
  */
-export function FotosCandidatas({ slug, id, pode, abertas = false, aoTrocar }: { slug: string; id: string; pode: boolean; abertas?: boolean; aoTrocar: () => void }) {
+export function FotosCandidatas({ slug, id, pode, carrossel = false, abertas = false, aoTrocar }: { slug: string; id: string; pode: boolean; carrossel?: boolean; abertas?: boolean; aoTrocar: () => void }) {
   const [fotos, setFotos] = useState<CandidataNoPainel[] | null>(null);
   const [erro, setErro] = useState("");
   const [recado, setRecado] = useState("");
@@ -83,6 +83,9 @@ export function FotosCandidatas({ slug, id, pode, abertas = false, aoTrocar }: {
               </p>
               <p>Crédito da fonte: {f.creditoOriginal || "não informado"}</p>
               <p>{f.largura && f.altura ? `${f.largura} x ${f.altura} px` : "Medida não informada"}</p>
+              {f.foraDoCarrossel ? (
+                <p className="font-medium text-[#92400E]">Pequena para o carrossel. Serve para o portal e a newsletter.</p>
+              ) : null}
               {f.licencaPendente ? (
                 <p className="font-medium text-[#92400E]">Licença pendente: não há licença cadastrada.</p>
               ) : (
@@ -96,7 +99,7 @@ export function FotosCandidatas({ slug, id, pode, abertas = false, aoTrocar }: {
               ) : null}
               {f.emUso ? (
                 <p className="font-semibold text-[#14532D]">Em uso na capa</p>
-              ) : pode ? (
+              ) : pode && !(carrossel && f.foraDoCarrossel) ? (
                 <button type="button" className="admin-botao-secundario w-full" disabled={ocupado} onClick={() => void usar(f)}>
                   {ocupado ? "Trocando..." : confirmar === f.indice ? "Confirmo que posso usar esta foto" : "Usar esta foto"}
                 </button>

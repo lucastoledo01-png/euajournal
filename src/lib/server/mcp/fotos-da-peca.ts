@@ -66,6 +66,7 @@ export async function usarFotoCandidata(
   const guardado = p.material?.assets?.[indice];
   if (!guardado?.imageUrl) return { ok: false, motivo: "essa candidata não existe mais" };
   const asset = comDireitosDeAgora(guardado);
+  if (p.a.ramo === "post" && fichaDaFoto(asset).foraDoCarrossel) return { ok: false, motivo: "essa foto é pequena para o carrossel: o recorte 4:5 precisa de 1080x1350 px sem ampliar. Ela serve para o portal e a newsletter" };
   const reaberta = await reabrirFotoDoRascunho(client, p.a, `a candidata de índice ${indice}`, quem);
   if (reaberta) return { ok: true, detalhe: "Foto anotada. O Claude monta o post com ela no próximo \"faça o dia\"." };
   const r = await aplicarFotoNaPeca(projeto, p.a, asset, "", deps, client);

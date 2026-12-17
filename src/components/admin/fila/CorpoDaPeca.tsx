@@ -277,7 +277,7 @@ export function CorpoDoPost({ a, previa, slug, edicao, aoTrocar }: { a: Aprovaca
   return (
     <div className="space-y-3">
       {previa.faltaFoto ? (
-        <p className="rounded-lg bg-[#FEF3C7] p-5 text-center text-[14px] font-semibold text-[#78350F]">Falta a foto</p>
+        <p className="rounded-lg bg-[#FEF3C7] p-5 text-center text-[14px] font-semibold text-[#78350F]">Falta foto para o carrossel</p>
       ) : previa.formato === "reel" ? (
         <VideoDoReel url={previa.telas[0]} />
       ) : (
@@ -291,7 +291,7 @@ export function CorpoDoPost({ a, previa, slug, edicao, aoTrocar }: { a: Aprovaca
         </div>
       </TextoEditavel>
       {previa.formato === "reel" ? null : (
-        <FotosCandidatas slug={slug} id={a.id} pode={a.estado === "aguardando" && !previa.noAr} abertas={previa.faltaFoto} aoTrocar={aoTrocar} />
+        <FotosCandidatas slug={slug} id={a.id} pode={a.estado === "aguardando" && !previa.noAr} carrossel abertas={previa.faltaFoto} aoTrocar={aoTrocar} />
       )}
       <PacoteFactual a={a} />
     </div>

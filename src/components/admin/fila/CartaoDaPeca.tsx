@@ -451,7 +451,7 @@ export function CartaoDaPeca({
   );
 
   const detalhesDoPost =
-    real?.ramo === "post" ? real.faltaFoto ? "Rascunho, falta a foto" : real.formato === "reel" ? "Reel" : real.formato === "carrossel" ? `Carrossel, ${real.telas.length} telas` : "Post único" : null;
+    real?.ramo === "post" ? real.faltaFoto ? "Rascunho, falta foto para o carrossel" : real.formato === "reel" ? "Reel" : real.formato === "carrossel" ? `Carrossel, ${real.telas.length} telas` : "Post único" : null;
 
   const identidade = !real
     ? { titulo: a.resumo.texto?.split("\n")[0] || NOME_DO_CANAL[a.ramo], linha: "" }

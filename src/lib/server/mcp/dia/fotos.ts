@@ -8,6 +8,7 @@ import type { AssetVisual, ResultadoVisual } from "@/lib/server/visual/tipos";
 import { fotosDoWorker, imagemDoWorker } from "@/lib/server/visual/acervo/worker-remoto";
 import { autorDaFoto } from "@/lib/server/social/legenda-final";
 import { direitosDoAsset, licencaPendente } from "@/lib/server/visual/direitos";
+import { cabeNaTelaCheia, motivoDoTamanho, type Medidor } from "@/lib/server/social/foto-do-carrossel";
 import type { Tarefa, TarefasStore } from "../tarefas-store";
 import { errosRecentesDaEtapa } from "@/lib/server/aprovacao/memoria-de-reprovacao";
 
@@ -50,20 +51,23 @@ export type CandidataDeFoto = {
   creditoOriginal?: string;
   licenca?: string;
   licencaPendente?: boolean;
+  /** O recorte 4:5 dela é menor que o slide: serve ao portal e à newsletter, e não ao carrossel (17/12/2026). */
+  foraDoCarrossel?: boolean;
   asset: AssetVisual;
 };
 
 /** Pura: o que a revisão mostra de cada candidata, lido do asset. */
-export function fichaDaFoto(a: AssetVisual): Pick<CandidataDeFoto, "pagina" | "largura" | "altura" | "agencia" | "fotografo" | "creditoOriginal" | "licenca" | "licencaPendente"> {
+export function fichaDaFoto(a: AssetVisual): Pick<CandidataDeFoto, "pagina" | "largura" | "altura" | "agencia" | "fotografo" | "creditoOriginal" | "licenca" | "licencaPendente" | "foraDoCarrossel"> {
   const m = (a.metadata ?? {}) as Record<string, unknown>;
-  // O banco conceitual (Pexels, Unsplash) grava 1200x800 fixo, que não é a medida da foto.
-  const medida = !m.provedor && a.width && a.height ? { largura: a.width, altura: a.height } : {};
+  // O banco conceitual (Pexels, Unsplash) gravava 1200x800 fixo, que não é a medida da foto.
+  const medida = (!m.provedor || m.medidaReal) && a.width && a.height ? { largura: a.width, altura: a.height } : {};
   const agencia = String(m.agencia ?? m.banco_nome ?? "");
   const creditoOriginal = String(m.creditoOriginal ?? "") || a.attribution || "";
   const fotografo = autorDaFoto(a);
   return {
     ...(a.sourcePageUrl ? { pagina: a.sourcePageUrl } : {}),
     ...medida,
+    ...(medida.largura && !cabeNaTelaCheia(medida) ? { foraDoCarrossel: true } : {}),
     ...(agencia ? { agencia } : {}),
     ...(fotografo && fotografo !== agencia ? { fotografo } : {}),
     ...(creditoOriginal ? { creditoOriginal } : {}),
@@ -95,6 +99,8 @@ export async function candidatasDaFoto(
   resolver: typeof resolveVisualAsset = resolveVisualAsset,
   doWorker: typeof imagemDoWorker = imagemDoWorker,
   doBancoVarias: typeof fotosDoWorker = fotosDoWorker,
+  /** O post é carrossel: mede os arquivos e põe na frente os que enchem o slide sem ampliar (17/12/2026). */
+  medir?: Medidor,
 ): Promise<CandidataDeFoto[]> {
   const { conferente, anotadas } = conferenteQueAnota();
   /*
@@ -126,7 +132,20 @@ export async function candidatasDaFoto(
   const ordem = (papelEFonte: { asset: AssetVisual; papel: string }) =>
     papelEFonte.papel === "acervo_worker" ? 0 : papelEFonte.asset.source === "banco_oficial" ? 1 : 2;
   const ordenadas = anotadas.map((a, i) => ({ a, i })).sort((x, y) => ordem(x.a) - ordem(y.a) || x.i - y.i).map((x) => x.a);
-  return ordenadas.slice(0, MAXIMO_DE_CANDIDATAS).map(({ asset, papel }, i) => ({
+  let lista = ordenadas;
+  if (medir) {
+    const medidas = await Promise.all(
+      ordenadas.slice(0, MAXIMO_DE_CANDIDATAS * 2).map(async (o) => {
+        const m = await medir(o.asset.imageUrl).catch(() => null);
+        const asset = m ? { ...o.asset, width: m.largura, height: m.altura, metadata: { ...o.asset.metadata, medidaReal: true } } : o.asset;
+        // O site não respondeu: na LISTA vale a medida que a fonte declara; na entrega e no render o arquivo é medido.
+        const declarada = !m && !o.asset.metadata?.provedor && o.asset.width && o.asset.height ? { largura: o.asset.width, altura: o.asset.height } : null;
+        return { papel: o.papel, asset, serve: motivoDoTamanho(m ?? declarada) === null };
+      }),
+    );
+    lista = [...medidas.filter((m) => m.serve), ...medidas.filter((m) => !m.serve)];
+  }
+  return lista.slice(0, MAXIMO_DE_CANDIDATAS).map(({ asset, papel }, i) => ({
     indice: i,
     papel,
     imageUrl: asset.imageUrl,
@@ -157,6 +176,10 @@ export const EscolhaDaFotoSchema = z.object({
   autor: z.string().optional().describe("Com imagem_url: quem fotografou, ou a instituição dona da foto."),
   fonte: z.string().optional().describe("Com imagem_url: o site ou a agência de onde ela veio."),
   pagina: z.string().optional().describe("Com imagem_url: a página onde a foto está publicada."),
+  so_portal_e_newsletter: z
+    .boolean()
+    .optional()
+    .describe("true só quando NENHUMA foto da pauta enche o slide sem ampliar: esta foto vale para a matéria e a newsletter, e o post fica em rascunho com \"Falta foto para o carrossel\"."),
   /*
    * O Reel corta a foto em 9:16 (09/11/2026). Sem detector de rosto no motor
    * Claude, quem diz onde está o assunto é quem olhou a foto.
@@ -245,12 +268,12 @@ export const CAPA_EM_CLOSE =
   "Retrato posado de estúdio ou retrato oficial de fundo liso NUNCA vai para a capa nem para slide, nem como último recurso: " +
   "sem foto da pessoa em ação, use a pessoa em outro evento recente, a marca legível da empresa ou o lugar do acontecimento. " +
   // 08/12/2026, o dono revendo os 20 carrosséis do dia: cada regra abaixo é uma capa que ele devolveu.
-  "Quem a manchete nomeia APARECE na capa, inteiro e no centro do recorte 3:4: o Maduro numa pauta sobre o Maduro, nunca só o soldado ou uma cena sem ele; o Trump centrado, nunca cortado na borda. " +
+  "Quem a manchete nomeia APARECE na capa, inteiro e no centro do recorte 4:5: o Maduro numa pauta sobre o Maduro, nunca só o soldado ou uma cena sem ele; o Trump centrado, nunca cortado na borda. " +
   // 16/12/2026, a doação da MacKenzie Scott, "ex-mulher de Jeff Bezos": a capa só tinha ela.
   "Manchete que nomeia DUAS pessoas pede capa com AS DUAS JUNTAS na mesma foto, rostos inteiros e o meio do par no centro do recorte; procure essa foto antes de aceitar só uma, e só fique com uma se não existir foto boa das duas. " +
   "Empresa nomeada com porta-voz desconhecido do público brasileiro: a capa é o LOGOTIPO legível da empresa (a fachada com o nome, o logo no estande), não o executivo que ninguém reconhece. " +
-  // 16/12/2026: "OpenA" na capa, o nome largo cortado dos dois lados pelo recorte 3:4.
-  "O logotipo aparece INTEIRO no recorte 3:4, com folga dos dois lados. Nome comprido escrito na horizontal (OpenAI, Goldman Sachs, SpaceX) quase nunca cabe: use a foto em que ele aparece menor (a fachada, o celular na mão, o símbolo), nunca o letreiro ocupando a largura toda da foto. " +
+  // 16/12/2026: "OpenA" na capa, o nome largo cortado dos dois lados pelo recorte 4:5.
+  "O logotipo aparece INTEIRO no recorte 4:5, com folga dos dois lados. Nome comprido escrito na horizontal (OpenAI, Goldman Sachs, SpaceX) quase nunca cabe: use a foto em que ele aparece menor (a fachada, o celular na mão, o símbolo), nunca o letreiro ocupando a largura toda da foto. " +
   "Político que não é o assunto da pauta não vai para a capa, mesmo que apareça na matéria. " +
   "Pauta de lugar ou acidente sem pessoa nomeada: o lugar do fato visto de cima ou de longe (o aeroporto, o rio, o prédio), nunca um detalhe que não se reconhece. " +
   "Foto de outro assunto (um lançamento de foguete numa pauta de fusão, um palco genérico) é recusa: a imagem tem que contar a mesma história da manchete. " +
@@ -274,6 +297,7 @@ export async function abrirFoto(projeto: Project, data: string, material: Materi
       (c) =>
         `[${c.indice}] ${c.papel === "cena" ? "CONTEXTO" : "ASSUNTO"} · ${c.agencia ?? c.fonte} · ${c.credito || "sem crédito"}` +
         (c.largura && c.altura ? ` · ${c.largura}x${c.altura}` : "") +
+        (c.foraDoCarrossel ? " · PEQUENA PARA O CARROSSEL (só portal e newsletter)" : "") +
         (c.licencaPendente ? " · licença pendente (o dono decide na revisão; não é motivo para recusar)" : "") +
         (c.legenda ? `\n    legenda: ${c.legenda}` : ""),
     )
@@ -299,10 +323,12 @@ export async function abrirFoto(projeto: Project, data: string, material: Materi
         "ou com a ferramenta buscar_imagens, confira com ver_imagem, e entregue escolha null com imagem_url (link direto do arquivo), autor e fonte, " +
         "ou com imagem_id de buscar_imagens ou de fotos_do_acervo. Pauta sem foto não vira post. " +
         CAPA_EM_CLOSE +
-        "A capa sai em 3:4 (e em Reel 9:16 se o carrossel não fechar): prefira foto em que o assunto caiba num recorte vertical, e diga em `foco` onde está o rosto ou o assunto (x e y de 0 a 1). " +
+        "A capa sai em 4:5: prefira foto em que o assunto caiba num recorte vertical, e diga em `foco` onde está o rosto ou o assunto (x e y de 0 a 1). " +
         (material.fotosDoCarrossel
           ? `ESTE POST É CARROSSEL: além da foto da capa, entregue em \`extras\` ${material.fotosDoCarrossel} fotos DIFERENTES para os slides, na ordem ` +
             "(outro ângulo, outra pessoa citada, o lugar, o produto, o número em contexto), pelo índice de uma candidata ou com imagem_url, autor e fonte. Slide sem foto sai do carrossel. " +
+            "TAMANHO: a foto ocupa o slide inteiro (1080x1350) e não pode ser ampliada. O arquivo da capa e o de cada slide precisam de pelo menos 1080 px de largura E 1350 px de altura; foto deitada 3:2 precisa de 2025x1350. " +
+            "A plataforma mede o arquivo e recusa a menor: passe à próxima candidata, e procure a maior versão na fonte. Se nenhuma da pauta servir, entregue a melhor com so_portal_e_newsletter true. " +
             "Cada foto mostra QUEM o slide nomeia: o protagonista de perto no slide da fala dele, a outra pessoa da história (o cônjuge, o sócio, o rival, quem acusa), " +
             "os dois juntos quando o slide é sobre a relação, o líder do país ou do órgão no slide da reação dele. Foto de imprensa vale quando é a única da pessoa; diga a fonte. " +
             "Nunca prédio, telhado ou fachada genérica no lugar de uma pessoa nomeada, e nunca a mesma pessoa no mesmo ângulo em dois slides. " +
@@ -383,11 +409,13 @@ export async function fotosDosSlides(
   fotoDaWeb?: FotoDaWeb,
   /** As fotos (identidade do arquivo) dos OUTROS posts do mesmo dia (04/12/2026). */
   usadasNoDia: Set<string> = new Set(),
-): Promise<{ fotos: FotoDoSlide[]; recusas: string[] }> {
+  medir?: Medidor,
+): Promise<{ fotos: FotoDoSlide[]; recusas: string[]; pequenas: number }> {
   const lido = EscolhaDaFotoSchema.safeParse(bruto);
   const pedidos = lido.success ? (lido.data.extras ?? []) : [];
   const fotos: FotoDoSlide[] = [];
   const recusas: string[] = [];
+  let pequenas = 0;
   const vistas = new Set([capa]);
   for (const [i, e] of pedidos.entries()) {
     let asset: AssetVisual | string | null = null;
@@ -420,6 +448,12 @@ export async function fotosDosSlides(
       recusas.push(`foto ${i + 1} do carrossel: o rosto está na metade de baixo da foto (y ${e.foco.y}) e ficaria atrás do texto; escolha uma foto com o rosto no alto`);
       continue;
     }
+    const pequena = medir ? motivoDoTamanho(await medir(asset.imageUrl).catch(() => null)) : null;
+    if (pequena) {
+      pequenas += 1;
+      recusas.push(`foto ${i + 1} do carrossel: ${pequena}`);
+      continue;
+    }
     vistas.add(asset.imageUrl);
     const m = asset.metadata ?? {};
     fotos.push({
@@ -431,11 +465,13 @@ export async function fotosDosSlides(
       ...(m.creditoOriginal ? { creditoOriginal: String(m.creditoOriginal) } : {}),
     });
   }
-  return { fotos, recusas };
+  return { fotos, recusas, pequenas };
 }
 
 export type DepsDaFoto = {
   fotoDaWeb?: FotoDaWeb;
+  /** Mede o arquivo da foto. Ausente, o tamanho só é conferido no render. */
+  medir?: Medidor;
   /** As fotos dos outros posts e matérias dos últimos 30 dias (era só o dia até 08/12/2026), pela identidade do arquivo. Ausente, não confere. */
   fotosDoDia?: (projectId: string, data: string, storyId: string) => Promise<Set<string>>;
   tarefas: TarefasStore;
@@ -466,11 +502,29 @@ export async function entregarFoto(
     const motivo = "a foto da capa já saiu em outro post ou matéria nos últimos 30 dias: escolha outra (de preferência do banco, do mesmo acontecimento)";
     return { ok: true, desfecho: "reparar", motivos: [motivo], tarefa: await deps.tarefas.pedirReparo(tarefa.id, resultado, [motivo], quem) };
   }
+  const reparar = async (motivos: string[]) => ({ ok: true as const, desfecho: "reparar" as const, motivos, tarefa: await deps.tarefas.pedirReparo(tarefa.id, resultado, motivos, quem) });
+  const medir = material.fotosDoCarrossel ? deps.medir : undefined;
+  const soPortal = (resultado as { so_portal_e_newsletter?: unknown } | null)?.so_portal_e_newsletter === true;
+  const capaPequena = capa && medir ? motivoDoTamanho(await medir(capa).catch(() => null)) : null;
+  if (capaPequena && !soPortal) {
+    const servem = material.candidatas.filter((c) => !c.foraDoCarrossel && c.largura && c.imageUrl !== capa).map((c) => c.indice);
+    return reparar([
+      `A capa não serve para o carrossel: ${capaPequena}. ` +
+        (servem.length ? `Tente a próxima candidata; com tamanho para o slide: ${servem.join(", ")}. ` : "Nenhuma outra candidata tem tamanho: procure a versão maior na fonte, na web ou em buscar_imagens. ") +
+        "Se nenhuma foto da pauta servir, entregue a melhor com so_portal_e_newsletter true: ela vale para a matéria e a newsletter, e o post fica em rascunho.",
+    ]);
+  }
+  // Os slides são medidos antes de gravar: foto pequena volta uma vez, para a próxima candidata entrar no lugar.
+  const extras = capaPequena
+    ? { fotos: [], recusas: [], pequenas: 0 }
+    : await fotosDosSlides(material, resultado, capa, deps.fotoDaWeb, usadasNoDia, medir);
+  if (extras.pequenas > 0 && extras.fotos.length < (material.fotosDoCarrossel ?? 0) && tarefa.tentativas < 2) {
+    return reparar([...extras.recusas, "Troque só as fotos recusadas pela próxima que sirva; mantenha a capa e as outras."]);
+  }
   // O foco vai com a foto (16/12/2026): a capa trocada herdava o enquadramento da foto anterior e cortava o rosto.
   const focoDaCapa = (resultado as { foco?: { x?: number; y?: number } } | null)?.foco;
   if (r.resultado.asset && focoDaCapa) r.resultado.asset.metadata = { ...r.resultado.asset.metadata, foco: focoDaCapa };
   await deps.gravarFoto(tarefa.projectId, r.resultado);
-  const extras = await fotosDosSlides(material, resultado, capa, deps.fotoDaWeb, usadasNoDia);
   const entregue =
     extras.fotos.length || extras.recusas.length
       ? { ...(resultado as Record<string, unknown>), extras_resolvidas: extras.fotos, extras_recusadas: extras.recusas }

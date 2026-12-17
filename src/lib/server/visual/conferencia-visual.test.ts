@@ -379,9 +379,12 @@ describe("o arquivo que a conferência abre", () => {
     );
   });
 
+  it("o original do Pexels vai em 1280 px para quem só olha", () => {
+    expect(paraConferir("https://images.pexels.com/photos/1/pexels-photo-1.jpeg")).toBe("https://images.pexels.com/photos/1/pexels-photo-1.jpeg?auto=compress&cs=tinysrgb&w=1280");
+  });
+
   it("o resto fica como está", () => {
     for (const u of [
-      "https://images.pexels.com/photos/1/pexels-photo-1.jpeg?w=940",
       "https://upload.wikimedia.org/wikipedia/commons/thumb/7/74/A.jpg/1280px-A.jpg",
       "https://upload.wikimedia.org/wikipedia/commons/7/74/Documento.pdf",
     ]) {

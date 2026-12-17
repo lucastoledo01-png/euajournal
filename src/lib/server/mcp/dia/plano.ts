@@ -618,7 +618,9 @@ export function volumesDoProjeto(projeto: Pick<Project, "settings" | "timezone">
   const c = cadenciaDoProjeto(projeto);
   const alvo = alvoAteAgora(projeto, data, agora);
   const instagram = alvo ? Math.min(alvo.pecas, c.instagram.volume.maximo) : c.instagram.volume.maximo;
-  return { newsletter: c.newsletter.volume, artigos: alvo ? Math.min(instagram, c.portal.volume.maximo) : c.portal.volume.maximo, instagram };
+  // Com aprovação automática ninguém segura a newsletter de sábado: fora dos dias dela, o plano não a faz.
+  const semNewsletter = alvo && data && !(c.newsletter.dias as number[]).includes(new Date(`${data}T12:00:00Z`).getUTCDay());
+  return { newsletter: semNewsletter ? { minimo: 0, maximo: 0 } : c.newsletter.volume, artigos: alvo ? Math.min(instagram, c.portal.volume.maximo) : c.portal.volume.maximo, instagram };
 }
 
 /** Pura: as regras que não dependem de gosto. Devolve os motivos de recusa, vazio quando passa. */

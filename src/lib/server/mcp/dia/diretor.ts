@@ -486,7 +486,7 @@ export async function proximoPassoDoDia(projeto: Project, data: string, deps: De
   }
 
   // "pronto" é relido (10/11/2026): o dia que ganhou extra ou perdeu peça volta a produzir.
-  const maximoDaNewsletter = volumesDoProjeto(projeto).newsletter.maximo;
+  const maximoDaNewsletter = volumesDoProjeto(projeto, data).newsletter.maximo;
   const alvosDoDia = { posts: postsDoPlano(itens), artigos: artigosDoPlano(itens), newsletter: newsletterDoPlano(itens, maximoDaNewsletter) };
   // Post e matéria primeiro; a newsletter depois do complemento (02/12/2026).
   const p = await produzir(alvosDoDia, false);

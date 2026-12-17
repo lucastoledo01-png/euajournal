@@ -289,7 +289,7 @@ export function depsDaNewsletter(client: SupabaseClient, tarefas: TarefasStore):
     async pautas(projeto, data) {
       const plano = await planos.doDia(projeto.id, data);
       // Todo post do dia entra na newsletter até o teto (10/11/2026); o que passa fica de fora.
-      const ids = newsletterDoPlano(plano.itens, volumesDoProjeto(projeto).newsletter.maximo);
+      const ids = newsletterDoPlano(plano.itens, volumesDoProjeto(projeto, data).newsletter.maximo);
       const mapa = await candidatos.buscarPorStoryIds(projeto.id, ids);
       const saida = [];
       for (const id of ids) {

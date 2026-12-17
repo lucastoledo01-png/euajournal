@@ -173,6 +173,9 @@ describe("o complemento do dia", () => {
       const emRodadas = { ...projeto, settings: { rodadas: [{ hora: "04:00", pecas: 2 }, { hora: "12:15", pecas: 2 }, { hora: "17:00", pecas: 2 }], cadencia: { instagram: { volume: { minimo: 1, maximo: 6 } } } } } as unknown as Project;
       expect(volumesDoProjeto(emRodadas, "2026-12-18").instagram).toBe(2);
       expect(volumesDoProjeto(emRodadas, "2026-12-19").instagram).toBe(6);
+      expect(volumesDoProjeto(emRodadas, "2026-12-18").newsletter.maximo).toBe(4);
+      expect(volumesDoProjeto(emRodadas, "2026-12-19", new Date("2026-12-19T08:00:00Z")).newsletter).toEqual({ minimo: 0, maximo: 0 });
+      expect(newsletterDoPlano({ ...PLANO_VAZIO, posts: ["p1"] }, 0)).toEqual([]);
       const { d, tarefas, planos, agendados } = deps();
       const plano = await planos.doDia("p1", "2026-12-18");
       const manha = await tarefas.abrir({ projectId: "p1", editionDate: "2026-12-18", tipo: "classificar", chave: "triagem-1", instrucao: {}, material: {}, esquema: {} });

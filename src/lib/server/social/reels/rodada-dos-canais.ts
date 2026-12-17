@@ -4,6 +4,7 @@ import { modoDosReels, configDosReels, escolherComPrioridade } from "./descobert
 import { canalDoCandidato, videosDosCanais, type CanalDoYoutube } from "./canais";
 import { ordenarVideos, type VideoOrdenado } from "./ordem";
 import { depsDeProducao, rankingGravado } from "./producao";
+import { rodarNaVaga } from "@/lib/server/rodada-agendada";
 
 /**
  * A rodada agendada dos canais oficiais (17/12/2026), sem computador ligado.
@@ -14,39 +15,14 @@ import { depsDeProducao, rankingGravado } from "./producao";
  * acontecia dentro do "faça o dia". Agora roda sozinha a cada 3 horas.
  *
  * Só os canais, e não a busca por termo: canal custa cerca de 1 unidade da
- * cota do YouTube, e a busca, 101.
- *
- * Quem chama é o relógio da publicação, que já roda de minuto em minuto. A
- * linha da rodada em `platform_events` é gravada ANTES da leitura: é ela que
- * impede a segunda chamada de começar a mesma rodada, e é ela que faz a
- * rodada continuar de onde parou depois de um deploy.
+ * cota do YouTube, e a busca, 101. A agenda mora em `rodada-agendada.ts`.
  */
 
 export const EVENTO_DA_RODADA_DOS_CANAIS = "reels_rodada_agendada";
-export const HORAS_ENTRE_RODADAS = 3;
-const MS_DA_RODADA = HORAS_ENTRE_RODADAS * 3_600_000;
-const TENTATIVAS = 3;
-/** Rodada iniciada e sem desfecho depois disto morreu com o processo (deploy no meio). */
-const MS_PARA_REPETIR = 10 * 60_000;
 const HORAS_DE_JANELA = 24;
 const MAXIMO_POR_RODADA = 100;
 /** A AP o coletor da VPS lê no site dela, em maior qualidade: o canal repetiria o mesmo vídeo. */
 const LIDOS_NO_SITE = new Set(["AP"]);
-
-export type LinhaDaRodada = { created_at: string; payload: { vaga?: string; estado?: string } | null };
-
-/** A vaga da rodada: 0h, 3h, 6h... em UTC, que são 21h, 0h, 3h... em Brasília. */
-export function vagaDaRodada(agoraMs: number): string {
-  return new Date(Math.floor(agoraMs / MS_DA_RODADA) * MS_DA_RODADA).toISOString();
-}
-
-/** Pura: a rodada desta vaga deve começar agora? */
-export function deveRodar(linhas: LinhaDaRodada[], agoraMs: number): boolean {
-  const daVaga = linhas.filter((l) => l.payload?.vaga === vagaDaRodada(agoraMs));
-  if (daVaga.some((l) => l.payload?.estado === "ok")) return false;
-  if (daVaga.length >= TENTATIVAS) return false;
-  return daVaga.every((l) => agoraMs - Date.parse(l.created_at) >= MS_PARA_REPETIR);
-}
 
 /** "Nvidia cuts Huang's pay to $1 | Reuters" e "Nvidia cuts Huang’s pay to $1" são o mesmo vídeo. */
 export function chaveDoTitulo(credito: string, titulo: string): string {
@@ -136,38 +112,6 @@ export async function rodadaAgendadaDosCanais(
 ): Promise<"rodou" | "falhou" | "fora da hora" | "desligada"> {
   if (modoDosReels(projeto) !== "enforce" || configDosReels(projeto).canaisYoutube.length === 0) return "desligada";
   const agoraMs = opcoes.agoraMs ?? Date.now();
-  const vaga = vagaDaRodada(agoraMs);
-  try {
-    const { data, error } = await client
-      .from("platform_events")
-      .select("created_at, payload")
-      .eq("event_type", EVENTO_DA_RODADA_DOS_CANAIS)
-      .eq("project_id", projeto.id)
-      .gte("created_at", vaga)
-      .order("created_at", { ascending: false })
-      .limit(10);
-    if (error) throw new Error(error.message);
-    if (!deveRodar((data ?? []) as LinhaDaRodada[], agoraMs)) return "fora da hora";
-
-    const inicio = await client
-      .from("platform_events")
-      .insert({ event_type: EVENTO_DA_RODADA_DOS_CANAIS, project_id: projeto.id, payload: { vaga, estado: "iniciada" } })
-      .select("id")
-      .single();
-    if (inicio.error) throw new Error(inicio.error.message);
-    const fechar = (payload: Record<string, unknown>) =>
-      client.from("platform_events").update({ payload: { vaga, ...payload } }).eq("id", (inicio.data as { id: string }).id);
-    try {
-      const desfecho = await (opcoes.rodar ?? rodarCanais)(projeto, client, agoraMs);
-      const { error: erroAoFechar } = await fechar({ estado: "ok", ...desfecho });
-      if (erroAoFechar) throw new Error(erroAoFechar.message);
-      return "rodou";
-    } catch (e) {
-      await fechar({ estado: "falhou", erro: e instanceof Error ? e.message : String(e) });
-      return "falhou";
-    }
-  } catch (e) {
-    console.error("[REELS] rodada dos canais:", e instanceof Error ? e.message : e);
-    return "falhou";
-  }
+  const rodar = opcoes.rodar ?? rodarCanais;
+  return rodarNaVaga(client, EVENTO_DA_RODADA_DOS_CANAIS, projeto.id, () => rodar(projeto, client, agoraMs), agoraMs);
 }

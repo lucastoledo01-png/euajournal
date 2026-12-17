@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Project } from "@/lib/server/projects";
-import { canaisDaRodada, chaveDoTitulo, deveRodar, rodadaAgendadaDosCanais, semRepetidos, vagaDaRodada } from "./rodada-dos-canais";
+import { canaisDaRodada, chaveDoTitulo, rodadaAgendadaDosCanais, semRepetidos } from "./rodada-dos-canais";
+import { deveRodar, vagaDaRodada } from "@/lib/server/rodada-agendada";
 import type { VideoOrdenado } from "./ordem";
 
 const AGORA = Date.parse("2026-12-17T13:20:00Z");

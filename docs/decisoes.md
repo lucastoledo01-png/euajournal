@@ -4123,3 +4123,19 @@ estado da pauta diz isso. Com o computador ligado, o servidor não toca na fila.
 - **O limite:** é foto da pessoa, da empresa ou do prédio, muitas vezes de outro dia. Foto do fato do dia
   de agência continua dependendo do computador ou de licença.
 - Cada pauta atendida deixa `platform_events` do tipo `fotos_online`.
+
+## A coleta de pautas roda no relógio da VPS, com o texto da Reuters (17/12/2026)
+
+O dono mudou o escopo: o coletor do computador não conta mais, e nenhuma etapa pode depender dele. As
+fontes só eram lidas quando alguém pedia o dia no Claude. Agora o relógio da publicação as lê de 3 em
+3 horas (`newsroom/coleta-agendada.ts`, evento `coleta_agendada`, mesma agenda da rodada de vídeos).
+
+- **Texto da Reuters:** vem da KFGO, rádio de Fargo que assina o fio e publica a matéria inteira
+  assinada "Thomson Reuters" (`newsroom/reuters-assinante.ts`). O robots.txt dela libera; o da
+  reuters.com proíbe coleta automática sem autorização por escrito, e por isso o site não é tentado.
+  O endereço publicado é o da KFGO. Os termos dela proíbem republicar: só os fatos entram, reescritos,
+  como nas outras fontes. `settings.coleta.reuters_assinante = false` desliga.
+- **Foto da Reuters continua pendente.** A da KFGO tem 800 px (o mínimo é 1.000) e não pode ser
+  republicada. O caminho é licença da Reuters.
+- **Fila de fotos:** cada rodada põe nela até seis nomes citados por dois veículos ou mais nas últimas
+  6 horas, e o servidor os atende com foto livre.

@@ -5,6 +5,7 @@ import { publicarOQueVenceu } from "@/lib/server/publicacao-agendada";
 import { DEFAULT_PROJECT_SLUG, listProjects } from "@/lib/server/projects";
 import { atenderFilaDeFotos } from "@/lib/server/acervo-externo/fotos-online";
 import { getSupabaseAdminClient } from "@/lib/server/supabase-admin";
+import { coletaAgendada } from "@/lib/server/newsroom/coleta-agendada";
 import { rodadaAgendadaDosCanais } from "@/lib/server/social/reels/rodada-dos-canais";
 
 export const maxDuration = 60;
@@ -20,7 +21,7 @@ export const maxDuration = 60;
  * Síncrona: são duas consultas por projeto, e a resposta é o próprio relatório.
  *
  * Depois da resposta, confere se venceu a rodada de 3 em 3 horas dos canais
- * oficiais de vídeo (17/12/2026). Mora aqui porque este é o relógio que já roda
+ * oficiais de vídeo e a da coleta de pautas (17/12/2026). Mora aqui porque este é o relógio que já roda
  * em produção, e fica no `after` para nunca atrasar a publicação.
  */
 async function handle(req: NextRequest) {
@@ -40,6 +41,7 @@ async function handle(req: NextRequest) {
         }
       }
       for (const projeto of projetos) await rodadaAgendadaDosCanais(projeto, client);
+      for (const projeto of projetos) await coletaAgendada(projeto, client);
     } catch (err) {
       console.error("[CRON PUBLICACAO] coleta online:", err instanceof Error ? err.message : err);
     }

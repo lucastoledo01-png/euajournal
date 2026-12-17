@@ -56,6 +56,12 @@ it("o sobrenome conhecido vira nome completo, e caricatura não é foto", () => 
   expect(doCommons("Jerome Powell", [candidato({ arquivo: "File:Jerome Powell - Caricature.jpg" })], powell)).toEqual([]);
 });
 
+it("palavra comum não é a empresa de mesmo nome", () => {
+  const anthropic = { nome: "Anthropic", normalizado: "anthropic", tipo: "company", imagemPrincipal: null } as EntidadeVisual;
+  const fotos = doCommons("Anthropic", [candidato({ arquivo: "File:Fragment with the anthropic figure of Anthousa.jpg" }), candidato({ arquivo: "File:Anthropic office.jpg" })], anthropic);
+  expect(fotos.map((f) => f.titulo)).toEqual(["Anthropic office"]);
+});
+
 it("citar a pessoa não basta: faixa contra ela e reunião com dez nomes ficam de fora", () => {
   const trump = { nome: "Donald Trump", normalizado: "donald trump", tipo: "person", imagemPrincipal: null } as EntidadeVisual;
   const fotos = doCommons("Trump", [

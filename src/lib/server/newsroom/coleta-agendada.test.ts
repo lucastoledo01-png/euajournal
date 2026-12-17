@@ -47,3 +47,9 @@ it("os nomes do momento são os que mais de um veículo cita, e palavra de come�
   ]);
   expect(termos.map((x) => [x.termo, x.veiculos])).toEqual([["Trump", 3], ["Boeing", 2]]);
 });
+
+it("o resumo cortado no meio de um emoji não derruba o lote (17/12/2026)", () => {
+  const cortado = `${"a".repeat(9)}😀`.slice(0, 10);
+  expect(cortado.isWellFormed()).toBe(false);
+  expect(cortado.toWellFormed().isWellFormed()).toBe(true);
+});

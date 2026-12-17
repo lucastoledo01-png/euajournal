@@ -2737,3 +2737,22 @@ produzia amanhã terminava sem ver a revisão: a data do plano vai em
 **Lição.** Mover uma peça de dia é mais um jeito de ela sumir de toda leitura
 filtrada por data. E passo lento sem tarefa nova é trabalho refeito: medir por
 dependência do diretor, com as escritas travadas, achou em um minuto.
+
+### 17/12/2026: o 403 da AP na VPS era uma extensão de VPN no Chrome do contêiner
+
+**Sintoma.** A AP respondia 403 de vez em quando ao coletor da VPS, e a mesma
+página abria no Mac. **Causa.** O Chrome do contêiner tinha uma extensão de VPN
+gratuita, instalada à mão em 16/12: o contêiner saía por um IP do Brasil e o
+Chrome, por um IP compartilhado dos EUA, que a AP recusava. **Corrigido** em
+`reuters-scraper` (`vps/supervisor.py`): o Chrome sobe com
+`--disable-extensions`. A extensão continua instalada e tirar a opção a religa.
+
+Três perdas silenciosas saíram na mesma investigação. A plataforma lê 40 vídeos
+por envio, e o coletor marcava todos como enviados: agora cada site tem a sua
+entrega, e só o aceito é marcado. Vídeo velho no topo da lista da AP encerrava a
+rodada: agora ele entra em `_videos_vistos.json` e a rodada segue. E a Reuters
+publica o mesmo vídeo com e sem barra no fim do endereço, o que virava dois
+candidatos.
+
+**Lição.** Bloqueio intermitente por IP se investiga comparando o IP do contêiner
+com o IP que o NAVEGADOR usa: são dois caminhos de rede.

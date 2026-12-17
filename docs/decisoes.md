@@ -4025,7 +4025,21 @@ VPS, com o agente declarado, dentro do robots.txt e com uma tentativa por endere
   BBC só tem o player. A foto que esses sites mostram é quase sempre de agência e pequena
   (de 800 a 1.200 px de largura), abaixo do mínimo do acervo.
 - **Fora:** USA Today (402, pede pagamento), Washington Post (a manchete vem, o texto não),
-  El País Brasil (parado em 2021), Yahoo Tech e Brazilian Times (sem feed). NPR, Folha, BBC
+  El País Brasil (parado em 2021). NPR, Folha, BBC
   Brasil e Not Journal já eram fonte.
 - **A foto da AP não entrou.** A página de assunto tem 30 fotos com legenda e autor, mas a AP
   respondeu 403 à VPS, e recusa não se contorna.
+
+## Yahoo Tech e Brazilian Times entram, só na parte que serve (16/12/2026)
+
+O dono leu o que os dois tinham e pediu só as pautas relevantes. Nenhum tem feed que sirva (o
+Yahoo não tem RSS, o sitemap do Brazilian Times parou em 07/12), então a fonte `type: "html"`
+lê a página da seção e abre cada notícia para pegar a data dela
+(`newsroom/lista-de-noticias.ts`, até 12 por página).
+
+- **Yahoo Tech:** só `breaking-news`, sem oferta, jogo, streaming nem lista de "melhores".
+- **Brazilian Times:** Imigração e Política. Business e Entretenimento parecem divulgação. Na
+  data da medição a Política estava parada (a mais nova era de 11/11), e a fonte fica ligada
+  porque a janela de data já segura a notícia velha.
+- **A linha editorial não mudou**: imigração entra como notícia, até uma por dia, e notícia
+  ruim dos EUA continua fora, o que recusa boa parte do que o Brazilian Times publica.

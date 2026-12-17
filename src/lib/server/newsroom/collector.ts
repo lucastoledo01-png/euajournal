@@ -1,4 +1,5 @@
 import { NewsSourceConfig } from "./news-sources";
+import { noticiasDaLista } from "./lista-de-noticias";
 
 export type NewsCandidate = {
   id: string;
@@ -57,6 +58,7 @@ function decodificarEntidades(texto: string): string {
     .replace(/&#0?39;|&apos;/g, "'")
     .replace(/&nbsp;/g, " ")
     .replace(/&#(\d+);/g, (_, n) => String.fromCharCode(Number(n)))
+    .replace(/&#x([0-9a-f]{1,6});/gi, (_, n) => String.fromCharCode(parseInt(n, 16)))
     // O & fica por último, senão desfaz as próprias entidades acima.
     .replace(/&amp;/g, "&");
 }
@@ -375,21 +377,30 @@ export async function collectFromSource(
       source.type === "instagram_profile"
         ? await fetchInstagramProfilePosts(source, fetcher)
         : await (async () => {
-            const res = await fetcher(source.url, {
-              headers: {
-                "User-Agent": "NewsroomBot/1.0 (+https://casaloti.ia.br)",
-                Accept: "application/rss+xml, application/xml, text/xml, application/atom+xml, text/html",
-              },
-              signal: AbortSignal.timeout(10000),
-            });
+            const pedir = (url: string) =>
+              fetcher(url, {
+                headers: {
+                  "User-Agent": "NewsroomBot/1.0 (+https://euajournal.com)",
+                  Accept: "application/rss+xml, application/xml, text/xml, application/atom+xml, text/html",
+                },
+                signal: AbortSignal.timeout(10000),
+              });
+            const res = await pedir(source.url);
 
             if (!res.ok) {
               console.warn(`[NEWSROOM] Falha ao coletar fonte ${source.name} (${res.status})`);
               return [];
             }
 
-            const xmlText = textoDoFeed(new Uint8Array(await res.arrayBuffer()), res.headers.get("content-type"));
-            return ehSitemapDeNoticias(xmlText) ? lerSitemapDeNoticias(xmlText) : parseRSSItems(xmlText);
+            const texto = textoDoFeed(new Uint8Array(await res.arrayBuffer()), res.headers.get("content-type"));
+            // Site sem feed: a página da seção e, de cada notícia, a data dela (16/12/2026).
+            if (source.type === "html") {
+              return noticiasDaLista(texto, source.url, async (url) => {
+                const r = await pedir(url);
+                return r.ok ? textoDoFeed(new Uint8Array(await r.arrayBuffer()), r.headers.get("content-type")) : null;
+              }, cleanText);
+            }
+            return ehSitemapDeNoticias(texto) ? lerSitemapDeNoticias(texto) : parseRSSItems(texto);
           })();
 
     const filtered = rawItems.filter((item) => matchesKeywords(item, source.keywords));

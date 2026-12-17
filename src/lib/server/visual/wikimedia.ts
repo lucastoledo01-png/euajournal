@@ -153,6 +153,26 @@ export async function arquivoDoCommons(
   return null;
 }
 
+/** As fotos mais novas do Commons que citam o termo (17/12/2026): a categoria vem em ordem alfabética, sem data. */
+export async function recentesNoCommons(
+  termo: string,
+  limite: number,
+  opcoes: { env?: Record<string, string | undefined>; fetcher?: typeof fetch } = {},
+): Promise<CandidatoDoCommons[]> {
+  return consultar(
+    {
+      action: "query",
+      generator: "search",
+      gsrsearch: `"${termo.replace(/"/g, "")}" filetype:bitmap`,
+      gsrnamespace: "6",
+      gsrlimit: String(limite),
+      gsrsort: "create_timestamp_desc",
+    },
+    opcoes.fetcher ?? fetch,
+    opcoes.env ?? process.env,
+  );
+}
+
 export type BuscaNoCommons = {
   candidatos: CandidatoDoCommons[];
   caminhos: string[];

@@ -172,3 +172,11 @@ describe("Casa Branca no Flickr (pedido do dono, 07/10/2026)", () => {
     expect(r.fotos[0]).toMatchObject({ licenca: "United States Government Work", autor: "Daniel Torok", paginaUrl: "https://www.flickr.com/photos/whitehouse/1/" });
   });
 });
+
+it("a inicial do meio não esconde a pessoa (17/12/2026)", async () => {
+  const { legendaCita, protagonistaDaLegenda } = await import("./identidade");
+  const foto = { titulo: "", descricao: "President Donald J. Trump delivers remarks at the FBI National Academy graduation ceremony" };
+  expect(legendaCita(foto, ["Donald Trump"])).toBe(true);
+  expect(protagonistaDaLegenda(foto, ["Donald Trump"])).toBe(true);
+  expect(legendaCita(foto, ["Eric Trump"])).toBe(false);
+});

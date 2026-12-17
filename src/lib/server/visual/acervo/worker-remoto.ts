@@ -3,12 +3,32 @@ import type { AssetVisual, ResultadoVisual } from "../tipos";
 import { termoDaPauta } from "@/lib/server/acervo-externo/consultas";
 import { registroPublicavel, type RegistroDoWorker as Registro } from "@/lib/server/acervo-externo/worker";
 import { agenciaDaFoto, agenciaLicenciada } from "../direitos";
+import { fotoLivre } from "@/lib/server/acervo-externo/foto-livre";
 
 /** O registro do catálogo do worker vira asset, com o crédito da agência. */
 export function assetDoRegistro(imagem: Registro, termo: string, env: Record<string, string | undefined> = process.env): AssetVisual | null {
   const site = (env.NEXT_PUBLIC_SITE_URL || "").replace(/\/$/, "");
   if (!site) return null;
   const agora = new Date().toISOString();
+  const livre = fotoLivre(imagem, env);
+  if (livre) {
+    // Commons e banco oficial (17/12/2026): a licença é a da foto, e não a de uma agência.
+    return {
+      entityName: termo, entityNormalized: termo.toLowerCase(), entityType: "conceptual",
+      source: livre.fonte, sourceAssetId: imagem.hash_url, imageUrl: `${site}/api/acervo-worker/imagem/${imagem.hash_url}`,
+      sourcePageUrl: imagem.url_materia, author: livre.autor, license: livre.licenca, licenseUrl: imagem.url_materia,
+      attribution: livre.fonte === "banco_oficial" ? `Foto: ${livre.autor}/${livre.origem}` : livre.autor,
+      rightsStatement: `${livre.origem}; ${livre.licenca || "sem licença declarada"}`,
+      rightsStatus: livre.aceita ? "verified" : "needs_review", rightsCheckedAt: agora,
+      sourceLastCheckedAt: agora, width: imagem.largura, height: imagem.altura,
+      mimeType: "image/jpeg", storagePath: null, perceptualHash: null,
+      imageRelevanceScore: 70, imageContextType: "conceptual",
+      metadata: {
+        pauta: imagem.pauta, tituloMateria: imagem.titulo_materia, dataColeta: imagem.data_coleta, agencia: livre.origem, creditoOriginal: imagem.credito ?? "",
+        ...(livre.fonte === "banco_oficial" ? { banco_nome: livre.origem } : {}),
+      },
+    } as AssetVisual;
+  }
   const agencia = agenciaDaFoto({ credito: imagem.credito, fonte: imagem.fonte, pagina: imagem.url_materia }) || "Reuters";
   // Sem licença cadastrada a foto segue, e a pendência aparece na revisão (16/12/2026).
   const licenciada = agenciaLicenciada(agencia, env);

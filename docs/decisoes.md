@@ -4104,3 +4104,22 @@ produz sem o coletor do computador, "o vídeo vem do site; o YouTube é reserva"
   gravada antes da leitura, então um deploy no meio não perde nem repete a rodada.
 - **As fotos e as pautas da Reuters continuam no computador.** O robots.txt dela proíbe a coleta
   automática sem autorização por escrito: o caminho online é licença da Reuters.
+
+## Sem o computador, a foto vem do Commons e dos bancos oficiais (17/12/2026)
+
+A fila das pautas aprovadas só era atendida pelo coletor do Mac. Com ele desligado, o servidor atende
+a mesma fila (`acervo-externo/fotos-online.ts`, uma pauta por minuto, no relógio da publicação) com
+Wikimedia Commons e bancos oficiais, e manda a foto ao acervo-worker. Não é foto da Reuters, e o
+estado da pauta diz isso. Com o computador ligado, o servidor não toca na fila.
+
+- **A origem vai com a foto.** `fonte` é `wikimedia_commons` ou `banco_oficial`, e o crédito leva a
+  licença ("Daniel Torok/Casa Branca (PD-USGov)"), porque o registro do worker não tem esse campo.
+  `fotoLivre` lê de volta: a peça sai com autor e licença verificados, sem o aviso de licença pendente.
+- **Citar não basta.** A busca por "Trump" trouxe faixas pedindo a morte dele. A foto do Commons
+  precisa ter o nome no ARQUIVO, e a da pessoa, tê-la como protagonista. Sobrenome solto vira nome
+  completo (`NOME_COMPLETO`), porque o Wikidata devolve a empresa, o irmão ou uma cidade.
+- **A Casa Branca escreve "Donald J. Trump"**, e a inicial do meio fazia o banco recusar toda foto dele.
+  `semInicialDoMeio` vale para toda a escolha de fotos, não só para isto.
+- **O limite:** é foto da pessoa, da empresa ou do prédio, muitas vezes de outro dia. Foto do fato do dia
+  de agência continua dependendo do computador ou de licença.
+- Cada pauta atendida deixa `platform_events` do tipo `fotos_online`.

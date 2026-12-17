@@ -21,6 +21,8 @@ import { gravarImagemDaPauta } from "@/lib/server/visual/acervo/imagem-da-pauta"
 import type { DepsDaFila, ProjetoDaFila } from "@/lib/server/aprovacao/fila";
 import { gravarMantendoAprovacao, pecasDaPautaNoBanco, propagarFotoDaPauta, type DepsDaPropagacao } from "./propagar-foto";
 import type { AcessoDoMcp } from "./tokens";
+import { rascunhoEmAberto } from "@/lib/server/aprovacao/falta-a-foto";
+import { agenciaDaFoto, agenciaLicenciada, avisosDeLicenca, direitosDaWeb, direitosDoAsset, LARGURA_MINIMA_DA_FOTO, trocarAvisosDeLicenca } from "@/lib/server/visual/direitos";
 
 /**
  * O Claude troca a foto de uma peça na fila (06/11/2026).
@@ -73,7 +75,7 @@ export function idDoBanco(asset: AssetVisual): string {
 /** O id da foto do Acervo Worker (03/12/2026): o registro assinado, como no banco. */
 export function idDoWorker(r: RegistroDoWorker, termo: string): string {
   const corpo = Buffer.from(
-    JSON.stringify({ h: r.hash_url, u: r.url_materia, c: r.credito ?? "", w: r.largura, a: r.altura, p: r.pauta, t: termo, d: r.data_coleta }),
+    JSON.stringify({ h: r.hash_url, u: r.url_materia, c: r.credito ?? "", w: r.largura, a: r.altura, p: r.pauta, t: termo, d: r.data_coleta, f: r.fonte ?? "" }),
   ).toString("base64url");
   return `w:${corpo}.${assinar(corpo)}`;
 }
@@ -88,7 +90,7 @@ export function assetDoId(id: string): { tipo: "commons"; arquivo: string } | { 
     try {
       const d = JSON.parse(Buffer.from(corpo, "base64url").toString()) as Record<string, string | number>;
       const asset = assetDoRegistro(
-        { hash_url: String(d.h), url_materia: String(d.u), credito: String(d.c), largura: Number(d.w), altura: Number(d.a), pauta: String(d.p), data_coleta: String(d.d) },
+        { hash_url: String(d.h), url_materia: String(d.u), credito: String(d.c), largura: Number(d.w), altura: Number(d.a), pauta: String(d.p), data_coleta: String(d.d), fonte: String(d.f ?? "") },
         String(d.t),
       );
       return asset ? { tipo: "banco", asset } : null;
@@ -174,7 +176,7 @@ export async function buscarImagens(
         if (candidatas.length >= quantas) break;
         const conv = candidatoParaAsset(c, entidadeDaBusca(consulta));
         if (!conv.ok) continue;
-        if (c.largura && c.largura < 800) continue;
+        if (c.largura && c.largura < LARGURA_MINIMA_DA_FOTO) continue;
         candidatas.push({
           id: `c:${c.arquivo}`,
           fonte: "Wikimedia Commons",
@@ -239,7 +241,6 @@ export async function buscarImagens(
  * informa, e é obrigatório: a regra do dono é crédito em toda foto.
  */
 const MIMES_DA_WEB = new Set(["image/jpeg", "image/png", "image/webp", "image/avif", "image/gif"]);
-const LARGURA_MINIMA_DA_WEB = 600;
 
 async function baixarDaWeb(url: string, pagina: string): Promise<{ buffer: Buffer; mime: string } | string> {
   let alvo: URL;
@@ -274,6 +275,10 @@ async function assetDaWeb(
   projectId: string,
   args: { url: string; autor: string; fonte: string; pagina: string; licenca: string },
 ): Promise<AssetVisual | string> {
+  // A proibição escrita pela fonte recusa; a licença que ninguém informou vira pendência na revisão (16/12/2026).
+  const agencia = agenciaDaFoto({ credito: `${args.autor} ${args.fonte}`, pagina: args.pagina || args.url }) || args.fonte;
+  const direitos = direitosDaWeb(args.licenca, agencia);
+  if (direitos.recusa) return `a fonte ${direitos.recusa}: escolha outra foto`;
   const baixada = await baixarDaWeb(args.url, args.pagina);
   if (typeof baixada === "string") return baixada;
   const sharp = (await import("sharp")).default;
@@ -284,7 +289,7 @@ async function assetDaWeb(
     const meta = await sharp(baixada.buffer).metadata();
     largura = meta.width ?? 0;
     altura = meta.height ?? 0;
-    if (largura < LARGURA_MINIMA_DA_WEB) return `a imagem tem ${largura}px de largura; o mínimo é ${LARGURA_MINIMA_DA_WEB}px (procure uma versão maior)`;
+    if (largura < LARGURA_MINIMA_DA_FOTO) return `a imagem tem ${largura}px de largura; o mínimo é ${LARGURA_MINIMA_DA_FOTO}px (procure uma versão maior)`;
     let out = await sharp(baixada.buffer).rotate().resize({ width: 2160, withoutEnlargement: true }).jpeg({ quality: 85 }).toBuffer({ resolveWithObject: true });
     // O bucket aceita até 10 MB: a foto muito detalhada desce de qualidade antes de virar erro (02/12/2026).
     if (out.data.byteLength > 9_000_000) {
@@ -316,11 +321,11 @@ async function assetDaWeb(
     imageUrl: publica,
     sourcePageUrl: pagina,
     author: args.autor,
-    license: args.licenca || "uso editorial",
+    license: args.licenca,
     licenseUrl: pagina,
     attribution: args.autor,
     rightsStatement: `escolhida pelo Claude na web; crédito informado: ${args.autor} (${args.fonte})`,
-    rightsStatus: "verified",
+    rightsStatus: direitos.status,
     rightsCheckedAt: agora,
     sourceLastCheckedAt: agora,
     width: largura,
@@ -330,7 +335,7 @@ async function assetDaWeb(
     perceptualHash: null,
     imageRelevanceScore: 0,
     imageContextType: "conceptual",
-    metadata: { web: true, origem_web: args.url, fonte_web: args.fonte },
+    metadata: { web: true, origem_web: args.url, fonte_web: args.fonte, agencia, creditoOriginal: `${args.autor}${args.autor.includes(args.fonte) ? "" : ` / ${args.fonte}`}` },
   } as AssetVisual;
 }
 
@@ -368,7 +373,7 @@ export async function verImagem(_acesso: AcessoDoMcp, args: { url?: unknown; url
       resultado.push({ url, erro: p });
       continue;
     }
-    resultado.push({ indice: imagens.length, url, largura: p.largura, altura: p.altura, serve: p.largura >= LARGURA_MINIMA_DA_WEB });
+    resultado.push({ indice: imagens.length, url, largura: p.largura, altura: p.altura, serve: p.largura >= LARGURA_MINIMA_DA_FOTO });
     imagens.push(p.imagem);
   }
   if (imagens.length === 0) return recusa(422, resultado.map((r) => `${r.url}: ${r.erro}`).join("; "));
@@ -432,7 +437,7 @@ export async function imagensDaPagina(_acesso: AcessoDoMcp, args: { url?: unknow
   for (const u of [...achados].slice(0, 30)) {
     if (imagens.length >= quantas) break;
     const p = await previaDaWeb(u, url);
-    if (typeof p === "string" || p.largura < LARGURA_MINIMA_DA_WEB) continue;
+    if (typeof p === "string" || p.largura < LARGURA_MINIMA_DA_FOTO) continue;
     lista.push({ indice: imagens.length, imagem_url: u, largura: p.largura, altura: p.altura });
     imagens.push(p.imagem);
   }
@@ -558,7 +563,7 @@ export function capaRepeteSlide(contentJson: unknown, imageUrl: string): number 
   return i >= 0 ? i + 1 : null;
 }
 
-type FotoDoCarrossel = { imageUrl?: string; attribution?: string; foco?: { x: number; y: number } } | null;
+type FotoDoCarrossel = { imageUrl?: string; attribution?: string; foco?: { x: number; y: number }; rightsStatus?: string; agencia?: string; creditoOriginal?: string } | null;
 
 function focoValido(v: unknown): { x: number; y: number } | null {
   const f = v as { x?: unknown; y?: unknown } | null | undefined;
@@ -663,6 +668,90 @@ export function depsDaPropagacao(client: SupabaseClient, projeto: ProjetoDaFila)
   };
 }
 
+/**
+ * A foto nova na peça e, pela pauta, nos outros canais. O Claude chega aqui por
+ * `trocar_imagem`; o dono, escolhendo uma candidata no painel (16/12/2026).
+ */
+export async function aplicarFotoNaPeca(
+  projeto: ProjetoDaFila,
+  a: Aprovacao,
+  asset: AssetVisual,
+  legenda: string,
+  deps: DepsDaFila,
+  client: SupabaseClient,
+) {
+  const gravar = () => (a.ramo === "artigo" ? trocarNoArtigo(client, a, asset, legenda) : trocarNoPost(a, asset, client));
+  /*
+   * Foto reprovada pelo dono no motor Claude (06/11/2026): a peça espera em
+   * `refazendo` com a refação `com_o_claude`. A troca é a versão nova que ela
+   * espera: grava e reentra pela fila, que a devolve a `aguardando`.
+   */
+  const esperaOClaude = a.estado === "refazendo" && a.resumo?.refacao?.estado === "com_o_claude";
+  const desfecho = esperaOClaude
+    ? await (async () => {
+        const erro = await gravar();
+        if (erro) return { gravou: false as const, motivo: `NÃO GRAVOU: ${erro}` };
+        const peca = await deps.pecas.ler(a.ramo, a.pecaId);
+        if (!peca) return { gravou: true as const, filaAtualizada: false, motivo: "gravou, mas a peça não foi relida para a fila" };
+        const { enfileirar } = await import("@/lib/server/aprovacao/fila");
+        const linha = await enfileirar(projeto, { ramo: a.ramo, pecaId: a.pecaId, hash: peca.hashAtual, publicarEm: a.publicarEm, avisos: trocarAvisosDeLicenca(a.avisos, peca.avisosDeLicenca ?? avisosDeLicenca([{ onde: "capa", foto: direitosDoAsset(asset) }])), resumo: {} }, deps);
+        return { gravou: true as const, filaAtualizada: Boolean(linha), motivo: linha ? `de volta à fila (${linha.estado})` : "gravou, mas a fila não devolveu a linha" };
+      })()
+    : await (async () => {
+        // A troca é pedida pelo dono: a peça aprovada continua aprovada, com a versão nova (08/12/2026).
+        const r = await gravarMantendoAprovacao(projeto, a, deps, gravar, asset);
+        return r.ok ? { gravou: true as const, filaAtualizada: true, motivo: r.motivo } : { gravou: false as const, motivo: r.motivo };
+      })();
+  if (!desfecho.gravou) return { ok: false as const, motivo: desfecho.motivo };
+
+  // Uma foto por pauta (08/12/2026): a mesma foto vai para o post, a matéria e a newsletter da pauta.
+  const storyId = await pautaDaPeca(client, a);
+  const propagada = storyId
+    ? await propagarFotoDaPauta(projeto, storyId, asset, depsDaPropagacao(client, projeto), { ramo: a.ramo, pecaId: a.pecaId }).catch((e: unknown) => [
+        { ramo: a.ramo, pecaId: "", ok: false, motivo: `a foto não foi levada aos outros canais: ${e instanceof Error ? e.message : String(e)}` },
+      ])
+    : [];
+  return { ok: true as const, desfecho, propagada };
+}
+
+/**
+ * O rascunho sem foto não se completa com a capa só: o carrossel precisa das
+ * fotos dos slides. A tarefa `escolher_foto` volta ao Claude com a escolha, e o
+ * caminho de sempre monta o post. Devolve a frase do que aconteceu, ou null
+ * quando a peça não é um rascunho desses.
+ */
+export async function reabrirFotoDoRascunho(client: SupabaseClient, a: Aprovacao, escolha: string, quem: string): Promise<string | null> {
+  if (a.ramo !== "post") return null;
+  const { data } = await client.from("social_posts").select("story_id, status, error_message, content_json").eq("id", a.pecaId).maybeSingle();
+  if (!data || !rascunhoEmAberto(data)) return null;
+  const { tarefasSupabase } = await import("./tarefas-store");
+  const tarefas = tarefasSupabase(client);
+  const tarefa = await tarefaDaFoto(client, a.projectId, String(data.story_id ?? ""));
+  if (!tarefa) return "este rascunho está sem foto e a tarefa da foto não foi encontrada: peça a foto no chat com fazer_o_dia";
+  await tarefas.pedirReparo(
+    tarefa.id,
+    tarefa.resultado,
+    [`A foto da CAPA foi escolhida: ${escolha}. Entregue essa na capa, com o foco, e as fotos dos slides em \`extras\`; o post é montado em seguida.`],
+    quem,
+  );
+  return "este rascunho está sem foto: a tarefa escolher_foto foi reaberta com a escolha. Entregue por ela a capa e as fotos dos slides";
+}
+
+/** A última tarefa de foto da pauta, com as candidatas que a busca achou. */
+export async function tarefaDaFoto(client: SupabaseClient, projectId: string, storyId: string): Promise<{ id: string; resultado: unknown; material: unknown } | null> {
+  if (!storyId) return null;
+  const { data, error } = await client
+    .from("tarefas_do_claude")
+    .select("id, resultado, material")
+    .eq("project_id", projectId)
+    .eq("tipo", "escolher_foto")
+    .eq("chave", storyId)
+    .order("criada_em", { ascending: false })
+    .limit(1);
+  if (error) throw new Error(`a tarefa da foto não pôde ser lida: ${error.message}`);
+  return ((data ?? []) as Array<{ id: string; resultado: unknown; material: unknown }>)[0] ?? null;
+}
+
 export async function trocarImagem(
   acesso: AcessoDoMcp,
   args: {
@@ -709,37 +798,13 @@ export async function trocarImagem(
   const foco = focoValido(args.foco);
   if (foco) asset.metadata = { ...asset.metadata, foco };
 
-  const gravar = () => (a.ramo === "artigo" ? trocarNoArtigo(client, a, asset, legenda) : trocarNoPost(a, asset, client));
-  /*
-   * Foto reprovada pelo dono no motor Claude (06/11/2026): a peça espera em
-   * `refazendo` com a refação `com_o_claude`. A troca é a versão nova que ela
-   * espera: grava e reentra pela fila, que a devolve a `aguardando`.
-   */
-  const esperaOClaude = a.estado === "refazendo" && a.resumo?.refacao?.estado === "com_o_claude";
-  const desfecho = esperaOClaude
-    ? await (async () => {
-        const erro = await gravar();
-        if (erro) return { gravou: false as const, motivo: `NÃO GRAVOU: ${erro}` };
-        const peca = await deps.pecas.ler(a.ramo, a.pecaId);
-        if (!peca) return { gravou: true as const, filaAtualizada: false, motivo: "gravou, mas a peça não foi relida para a fila" };
-        const { enfileirar } = await import("@/lib/server/aprovacao/fila");
-        const linha = await enfileirar(projeto, { ramo: a.ramo, pecaId: a.pecaId, hash: peca.hashAtual, publicarEm: a.publicarEm, avisos: a.avisos, resumo: {} }, deps);
-        return { gravou: true as const, filaAtualizada: Boolean(linha), motivo: linha ? `de volta à fila (${linha.estado})` : "gravou, mas a fila não devolveu a linha" };
-      })()
-    : await (async () => {
-        // A troca é pedida pelo dono: a peça aprovada continua aprovada, com a versão nova (08/12/2026).
-        const r = await gravarMantendoAprovacao(projeto, a, deps, gravar);
-        return r.ok ? { gravou: true as const, filaAtualizada: true, motivo: r.motivo } : { gravou: false as const, motivo: r.motivo };
-      })();
-  if (!desfecho.gravou) return recusa(422, desfecho.motivo);
+  // O rascunho que espera a foto pede também as dos slides: quem as entrega é a tarefa escolher_foto.
+  const pedido = await reabrirFotoDoRascunho(client, a, imagemId ? `imagem_id ${imagemId.slice(0, 60)}` : imagemUrl, acesso.quem);
+  if (pedido) return recusa(422, pedido);
 
-  // Uma foto por pauta (08/12/2026): a mesma foto vai para o post, a matéria e a newsletter da pauta.
-  const storyId = await pautaDaPeca(client, a);
-  const propagada = storyId
-    ? await propagarFotoDaPauta(projeto, storyId, asset, depsDaPropagacao(client, projeto), { ramo: a.ramo, pecaId: a.pecaId }).catch((e: unknown) => [
-        { ramo: a.ramo, pecaId: "", ok: false, motivo: `a foto não foi levada aos outros canais: ${e instanceof Error ? e.message : String(e)}` },
-      ])
-    : [];
+  const aplicada = await aplicarFotoNaPeca(projeto, a, asset, legenda, deps, client);
+  if (!aplicada.ok) return recusa(422, aplicada.motivo);
+  const { desfecho, propagada } = aplicada;
 
   // O Claude confere o resultado vendo: a capa nova da matéria, ou a arte recongelada do post.
   let previa: string | null = previaLeve(asset.imageUrl);
@@ -815,11 +880,13 @@ export async function fotosDoAcervo(
     const img = await previaDoWorker(reg.hash_url);
     if (!img) continue;
     imagens.push(img);
+    const agencia = agenciaDaFoto({ credito: reg.credito, fonte: reg.fonte, pagina: reg.url_materia }) || "Reuters";
     lista.push({
       indice: lista.length,
       id: idDoWorker(reg, termo),
-      fonte: "Reuters (acervo)",
-      autor: reg.credito ?? "Reuters",
+      fonte: `${agencia} (acervo)`,
+      autor: reg.credito || agencia,
+      licenca: agenciaLicenciada(agencia) ? "contratada" : "pendente: o dono decide na revisão",
       pagina: reg.url_materia,
       legenda: (reg.legenda_completa ?? "").slice(0, 240),
       data: reg.data_coleta,

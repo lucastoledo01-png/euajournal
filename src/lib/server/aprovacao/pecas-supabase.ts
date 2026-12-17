@@ -1,3 +1,4 @@
+import { avisosDeLicencaDoPost } from "./resumo-do-post";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { avisarSemEsperar } from "../indexnow";
 import { MARCA } from "@/lib/marca";
@@ -157,6 +158,7 @@ export function criarAdaptadorSupabase(
           texto: s(l.caption),
           titulo: s(l.title),
           material: materialDoPost(conteudo),
+          avisosDeLicenca: avisosDeLicencaDoPost(conteudo),
           keyword,
           // A foto de FUNDO e a decisão de arte, para a reprovação gravar o que a peça tinha.
           extras: { fotos: foto ? [foto] : [], arte: arteDaLinhaDoPost(conteudo.arte as Linha | undefined) },

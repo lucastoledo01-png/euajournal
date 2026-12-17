@@ -373,6 +373,7 @@ export function FilaDeAprovacao({ slug }: { slug: string }) {
                 agoraIso={agoraIso}
                 ocupado={ocupado}
                 agir={agir}
+                aoTrocar={() => void carregar()}
               />
             ))}
           </div>

@@ -1,24 +1,28 @@
 import type { PautaParaImagem, OpcoesDeResolucao } from "../resolver";
 import type { AssetVisual, ResultadoVisual } from "../tipos";
 import { termoDaPauta } from "@/lib/server/acervo-externo/consultas";
-import type { RegistroDoWorker as Registro } from "@/lib/server/acervo-externo/worker";
+import { registroPublicavel, type RegistroDoWorker as Registro } from "@/lib/server/acervo-externo/worker";
+import { agenciaDaFoto, agenciaLicenciada } from "../direitos";
 
 /** O registro do catálogo do worker vira asset, com o crédito da agência. */
 export function assetDoRegistro(imagem: Registro, termo: string, env: Record<string, string | undefined> = process.env): AssetVisual | null {
   const site = (env.NEXT_PUBLIC_SITE_URL || "").replace(/\/$/, "");
   if (!site) return null;
   const agora = new Date().toISOString();
+  const agencia = agenciaDaFoto({ credito: imagem.credito, fonte: imagem.fonte, pagina: imagem.url_materia }) || "Reuters";
+  // Sem licença cadastrada a foto segue, e a pendência aparece na revisão (16/12/2026).
+  const licenciada = agenciaLicenciada(agencia, env);
   return {
     entityName: termo, entityNormalized: termo.toLowerCase(), entityType: "conceptual",
     source: "acervo_worker", sourceAssetId: imagem.hash_url, imageUrl: `${site}/api/acervo-worker/imagem/${imagem.hash_url}`,
-    sourcePageUrl: imagem.url_materia, author: imagem.credito || "Reuters",
-    license: "Reuters editorial", licenseUrl: imagem.url_materia,
-    attribution: imagem.credito || "Reuters", rightsStatement: "Foto Reuters; uso sujeito aos direitos da agência",
-    rightsStatus: "verified", rightsCheckedAt: agora,
+    sourcePageUrl: imagem.url_materia, author: imagem.credito || agencia,
+    license: licenciada ? `${agencia}, licença contratada` : "", licenseUrl: imagem.url_materia,
+    attribution: imagem.credito || agencia, rightsStatement: `Foto ${agencia}; uso sujeito aos direitos da agência`,
+    rightsStatus: licenciada ? "verified" : "needs_review", rightsCheckedAt: agora,
     sourceLastCheckedAt: agora, width: imagem.largura, height: imagem.altura,
     mimeType: "image/jpeg", storagePath: null, perceptualHash: null,
     imageRelevanceScore: 80, imageContextType: "conceptual",
-    metadata: { pauta: imagem.pauta, tituloMateria: imagem.titulo_materia, dataColeta: imagem.data_coleta },
+    metadata: { pauta: imagem.pauta, tituloMateria: imagem.titulo_materia, dataColeta: imagem.data_coleta, agencia, creditoOriginal: imagem.credito ?? "" },
   } as AssetVisual;
 }
 
@@ -107,7 +111,7 @@ export async function fotosDoWorker(
     if (!resposta.ok) return [];
     const dados = (await resposta.json()) as { images?: Registro[] };
     const publicaveis = (dados.images ?? []).filter(
-      (r) => /^[a-f0-9]{16}$/.test(r.hash_url) && r.url_materia && r.largura >= 1200 && r.altura >= 800 && !exclude.includes(r.hash_url),
+      (r) => registroPublicavel(r) && !exclude.includes(r.hash_url),
     );
     return ordenarPeloEvento(publicaveis, pauta, query)
       .slice(0, maximo)
@@ -157,9 +161,7 @@ export async function imagemDoWorker(
     if (!resposta.ok) return null;
     const dados = await resposta.json() as { images?: Registro[] };
     const imagem = ordenarPeloEvento(
-      (dados.images ?? []).filter((r) =>
-        /^[a-f0-9]{16}$/.test(r.hash_url) && Boolean(r.url_materia) && r.largura >= 1200 && r.altura >= 800 &&
-        !exclude.includes(r.hash_url),
+      (dados.images ?? []).filter((r) => registroPublicavel(r) && !exclude.includes(r.hash_url),
       ),
       pauta,
       query,

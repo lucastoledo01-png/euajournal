@@ -1,3 +1,4 @@
+import { avisoDoTexto, direitosDoAsset, licencaEmTexto } from "@/lib/server/visual/direitos";
 import { createHash } from "node:crypto";
 import { z } from "zod";
 import { blocoDoAngulo, type Angulo } from "../dia/angulo";
@@ -173,7 +174,13 @@ export async function avancarNewsletter(projeto: Project, data: string, deps: De
       imagens: new Map(Object.entries(imagens)),
       legendas: new Map(Object.entries(legendas)),
     });
-    return { ok: true, desfecho: "pronto", edicaoId: await deps.gravar(projeto, data, r, contexto) };
+    return { ok: true, desfecho: "pronto", edicaoId: await deps.gravar(
+        projeto,
+        data,
+        { ...r, avisos: [...r.avisos, ...licencaEmTexto(lista.map((p) => ({ onde: `foto de "${p.candidata.title.slice(0, 60)}"`, foto: direitosDoAsset(p.foto?.asset) })))] },
+        contexto,
+      ),
+    };
   } catch (erro) {
     if (!(erro instanceof PedidoAoClaude)) throw erro;
     /*
@@ -307,7 +314,7 @@ export async function gravarNewsletterDoClaude(
       pecaId: id,
       hash: hashDaNewsletter(String(e.subject ?? ""), r.html),
       publicarEm: horario ? zonedTimeToUtc(data, horario, projeto.timezone).toISOString() : null,
-      avisos: r.avisos.map((a) => ({ codigo: "AVISO_DA_REDACAO", detalhe: a })),
+      avisos: r.avisos.map((a) => avisoDoTexto(a, "AVISO_DA_REDACAO")),
       resumo: { titulo: String(e.headline ?? ""), texto: String(e.subject ?? ""), contexto } as never,
     });
   }

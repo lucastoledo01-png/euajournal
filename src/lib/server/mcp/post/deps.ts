@@ -58,7 +58,8 @@ export function depsDoPost(client: SupabaseClient): DepsDoPost & DepsDoAgendamen
     },
     candidata: async (projectIdDaFonte, storyId) =>
       (await candidatos.buscarPorStoryIds(projectIdDaFonte, [storyId])).get(storyId) ?? null,
-    material: async (projeto, storyId, data) => {
+    fotoDaPauta: (projectId, storyId) => lerImagemDaPauta(client, projectId, storyId),
+    material: async (projeto, storyId, data, opcoes) => {
       /*
        * A pauta do plano do dia (29/10/2026): a triagem, o pacote e a foto do
        * próprio Claude. Só sem plano aprovado com a pauta é que vale o caminho
@@ -73,7 +74,7 @@ export function depsDoPost(client: SupabaseClient): DepsDoPost & DepsDoAgendamen
         const candidata = (await candidatos.buscarPorStoryIds(projeto.id, [storyId])).get(storyId);
         if (!candidata) return { ok: false, motivo: `a pauta ${storyId} não está na triagem do projeto` };
         const foto = await lerImagemDaPauta(client, projeto.id, storyId);
-        return materialDaPauta(candidata, foto, data, posts.indexOf(storyId) + 1);
+        return materialDaPauta(candidata, foto, data, posts.indexOf(storyId) + 1, opcoes);
       }
       const fonte = await projetoDaFonte(projeto);
       if (!fonte) return { ok: false, motivo: `o projeto de pautas "${slugDaFonteDasPautas(projeto)}" não existe` };

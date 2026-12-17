@@ -1,7 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Aprovacao, Ramo } from "@/lib/server/aprovacao/contrato";
 import type { DepsDaFila, ProjetoDaFila } from "@/lib/server/aprovacao/fila";
-import { gravarComAFila } from "@/lib/server/aprovacao/manutencao";
+import { avisosComAFoto, gravarComAFila } from "@/lib/server/aprovacao/manutencao";
 import type { AssetVisual } from "@/lib/server/visual/tipos";
 
 /**
@@ -49,6 +49,7 @@ export async function gravarMantendoAprovacao(
   a: Aprovacao,
   fila: Pick<DepsDaFila, "store" | "pecas">,
   gravar: () => Promise<string | null>,
+  foto?: AssetVisual,
 ): Promise<{ ok: boolean; motivo: string }> {
   if (a.estado === "refazendo") return { ok: false, motivo: "a peça está sendo refeita; a foto entra quando a refação voltar" };
   if (a.ramo === "newsletter" && a.liberadoEm) return { ok: false, motivo: "a newsletter já foi enviada" };
@@ -57,12 +58,12 @@ export async function gravarMantendoAprovacao(
     if (erro) return { ok: false, motivo: erro };
     const peca = await fila.pecas.ler(a.ramo, a.pecaId);
     if (!peca) return { ok: true, motivo: "foto trocada, mas a peça não foi relida para a fila" };
-    const linha = await fila.store.atualizar(a.id, { hashArtefato: peca.hashAtual }, ["aprovada"]);
+    const linha = await fila.store.atualizar(a.id, { hashArtefato: peca.hashAtual, avisos: avisosComAFoto(a.avisos, peca, foto) }, ["aprovada"]);
     return linha
       ? { ok: true, motivo: "foto trocada, aprovação mantida (a troca foi pedida pelo dono)" }
       : { ok: true, motivo: "foto trocada; a aprovação mudou de estado no meio, confira no painel" };
   }
-  const d = await gravarComAFila({ projeto, ramo: a.ramo, pecaId: a.pecaId, deps: fila, gravar });
+  const d = await gravarComAFila({ projeto, ramo: a.ramo, pecaId: a.pecaId, deps: fila, gravar, ...(foto ? { foto } : {}) });
   return { ok: d.gravou, motivo: d.motivo };
 }
 
@@ -85,7 +86,7 @@ export async function propagarFotoDaPauta(
     if (a.ramo !== "post" && a.ramo !== "artigo" && a.ramo !== "newsletter") continue;
     if (["cancelada", "descartada", "reprovada"].includes(a.estado)) continue;
     try {
-      const r = await gravarMantendoAprovacao(projeto, a, deps.fila, () => deps.trocarNaPeca(a, storyId, asset));
+      const r = await gravarMantendoAprovacao(projeto, a, deps.fila, () => deps.trocarNaPeca(a, storyId, asset), a.ramo === "newsletter" ? undefined : asset);
       desfechos.push({ ramo: a.ramo, pecaId: a.pecaId, ...r });
     } catch (e) {
       desfechos.push({ ramo: a.ramo, pecaId: a.pecaId, ok: false, motivo: e instanceof Error ? e.message : String(e) });

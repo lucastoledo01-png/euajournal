@@ -1,3 +1,4 @@
+import { registroDaFoto } from "../visual/direitos";
 import type { ContextoDeProducao } from "../aprovacao/contrato";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { RegistroHistorico } from "../editorial/history";
@@ -189,7 +190,7 @@ export type PostParaGravar = {
    * slides que foram ao ar (06/10/2026). A refação recongela as telas com
    * elas: sem isto, o miolo sairia sem foto, que é o slide que não existe.
    */
-  fotosDoCarrossel?: Array<{ imageUrl: string; attribution?: string | null } | null>;
+  fotosDoCarrossel?: Array<{ imageUrl: string; attribution?: string | null; rightsStatus?: string; agencia?: string; creditoOriginal?: string } | null>;
 };
 
 /** O artefato como a linha o registra. Um formato, usado pela capa e por slide. */
@@ -251,13 +252,14 @@ export function criarSocialPostsStore(client: SupabaseClient, fila: OpcoesDaFila
     async doDia(projectId, editionDate) {
       const { data, error } = await client
         .from("social_posts")
-        .select("id, story_id, event_fingerprint, idempotency_key")
+        .select("id, story_id, event_fingerprint, idempotency_key, falta_a_foto:content_json->falta_a_foto")
         .eq("project_id", projectId)
         .eq("edition_date", editionDate)
         .eq("platform", "instagram");
 
       if (error) throw new Error(`social_posts, leitura do dia falhou: ${error.message}`);
-      return (data ?? []) as unknown as LinhaExistente[];
+      // O rascunho que espera a foto não é o post da pauta: quando ela chega, o post nasce no lugar dele.
+      return ((data ?? []) as unknown as Array<LinhaExistente & { falta_a_foto?: unknown }>).filter((l) => l.falta_a_foto !== true);
     },
 
     async ultimasCapas(projectId, limite) {
@@ -559,6 +561,8 @@ export function criarSocialPostsStore(client: SupabaseClient, fila: OpcoesDaFila
                   creditosDasFotos: p.creditosDasFotos ?? [],
                   rightsStatement: asset.rightsStatement,
                   rightsStatus: asset.rightsStatus,
+                  // Medida, agência e crédito como a fonte escreveu (16/12/2026).
+                  ...registroDaFoto(asset),
                   rightsCheckedAt: asset.rightsCheckedAt,
                   imageUrl: asset.imageUrl,
                   imageContextType: asset.imageContextType,

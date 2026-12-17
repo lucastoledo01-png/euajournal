@@ -458,7 +458,7 @@ export function depsDoDiretor(client: SupabaseClient): DepsDoDiretor {
       if (error) throw new Error(`os posts do dia não puderam ser lidos: ${error.message}`);
       // O post cancelado vira rascunho com "CANCELADO" no motivo (a tabela não tem status de cancelado): não conta.
       const posts = (linhas ?? []).filter(
-        (l) => !["cancelled", "failed"].includes(String(l.status)) && !String(l.error_message ?? "").startsWith("CANCELADO"),
+        (l) => !["cancelled", "failed"].includes(String(l.status)) && !/^(CANCELADO|FALTA A FOTO)/.test(String(l.error_message ?? "")),
       ).length;
       const comOWorker = (await Promise.all(ids.map((id) => reels.porId(id)))).filter((r) => r && (r.estado === "escolhida" || r.estado === "renderizando")).length;
       return posts + comOWorker;
@@ -566,20 +566,22 @@ export function depsDoDiretor(client: SupabaseClient): DepsDoDiretor {
        */
       const { data: linhas } = await client
         .from("social_posts")
-        .select("id")
+        .select("id, content_json->falta_a_foto")
         .eq("project_id", projeto.id)
         .gte("edition_date", somarDias(data, -DIAS_DO_POST_MOVIDO))
         .lte("edition_date", somarDias(data, DIAS_PARA_ACHAR_VAGA))
         .eq("story_id", storyId)
-        .limit(1);
-      return (linhas ?? []).length > 0;
+        .limit(20);
+      // O rascunho que espera a foto não é o post pronto (16/12/2026).
+      return ((linhas ?? []) as Array<{ falta_a_foto?: unknown }>).some((l) => l.falta_a_foto !== true);
     },
-    async iniciarPost(projeto, data, storyId) {
+    rascunhoSemFoto: async (projeto, storyId) => Boolean(await (await import("../post/rascunho-sem-foto")).rascunhoDaPauta(client, projeto.id, storyId)),
+    async iniciarPost(projeto, data, storyId, opcoes) {
       const plano = await planos.doDia(projeto.id, data);
       const carrossel = postsDoPlano(plano.itens).includes(storyId) && postEscritoEmSlides(plano.itens, storyId);
       const angulo = plano.itens.angulos?.[storyId];
       const antiexemplos = blocoDosAntiexemplos(await lerAntiexemplos(client, projeto.id));
-      const r = await iniciarPost(projeto, { storyId, data, carrossel, antiexemplos, ...(angulo ? { angulo } : {}) }, post);
+      const r = await iniciarPost(projeto, { storyId, data, carrossel, antiexemplos, ...(angulo ? { angulo } : {}), ...(opcoes?.semFoto ? { semFoto: true } : {}) }, post);
       return r.ok ? r.tarefa : { erro: r.error };
     },
     async agendarPost(projeto, data, storyId) {

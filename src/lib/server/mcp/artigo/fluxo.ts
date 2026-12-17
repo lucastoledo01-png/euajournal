@@ -1,3 +1,4 @@
+import { direitosDoAsset, licencaEmTexto } from "@/lib/server/visual/direitos";
 import { z } from "zod";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { blocoDoAngulo, type Angulo } from "../dia/angulo";
@@ -221,7 +222,7 @@ async function entregarAuditoria(projeto: Project, tarefa: Tarefa, resultado: un
     material.publicarEm,
     linhas,
   );
-  const g = await deps.gravar(projeto, conteudo, r.veredicto.avisos);
+  const g = await deps.gravar(projeto, conteudo, [...r.veredicto.avisos, ...licencaEmTexto([{ onde: "capa", foto: direitosDoAsset(material.foto?.asset) }])]);
   if (!g.ok) throw new Error(`a matéria não foi gravada: ${g.motivo}`);
   await deps.tarefas.anotar(escrita.id, { artigo: r.artigo, slug: g.slug, pronto: true });
   return { ok: true, desfecho: "pronto", storyId: material.storyId, slug: g.slug };

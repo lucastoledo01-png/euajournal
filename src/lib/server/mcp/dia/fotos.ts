@@ -6,6 +6,8 @@ import { SISTEMA_DA_CONFERENCIA, paraConferir } from "@/lib/server/visual/confer
 import { resolveVisualAsset, type Conferente, type OpcoesDeResolucao, type PautaParaImagem } from "@/lib/server/visual/resolver";
 import type { AssetVisual, ResultadoVisual } from "@/lib/server/visual/tipos";
 import { fotosDoWorker, imagemDoWorker } from "@/lib/server/visual/acervo/worker-remoto";
+import { autorDaFoto } from "@/lib/server/social/legenda-final";
+import { direitosDoAsset, licencaPendente } from "@/lib/server/visual/direitos";
 import type { Tarefa, TarefasStore } from "../tarefas-store";
 import { errosRecentesDaEtapa } from "@/lib/server/aprovacao/memoria-de-reprovacao";
 
@@ -39,8 +41,36 @@ export type CandidataDeFoto = {
   credito: string;
   /** A legenda da agência, quando a foto vem do banco. */
   legenda?: string;
+  /** A página onde a foto está publicada, a medida do arquivo, a agência e o estado da licença (16/12/2026). */
+  pagina?: string;
+  largura?: number;
+  altura?: number;
+  agencia?: string;
+  fotografo?: string;
+  creditoOriginal?: string;
+  licenca?: string;
+  licencaPendente?: boolean;
   asset: AssetVisual;
 };
+
+/** Pura: o que a revisão mostra de cada candidata, lido do asset. */
+export function fichaDaFoto(a: AssetVisual): Pick<CandidataDeFoto, "pagina" | "largura" | "altura" | "agencia" | "fotografo" | "creditoOriginal" | "licenca" | "licencaPendente"> {
+  const m = (a.metadata ?? {}) as Record<string, unknown>;
+  // O banco conceitual (Pexels, Unsplash) grava 1200x800 fixo, que não é a medida da foto.
+  const medida = !m.provedor && a.width && a.height ? { largura: a.width, altura: a.height } : {};
+  const agencia = String(m.agencia ?? m.banco_nome ?? "");
+  const creditoOriginal = String(m.creditoOriginal ?? "") || a.attribution || "";
+  const fotografo = autorDaFoto(a);
+  return {
+    ...(a.sourcePageUrl ? { pagina: a.sourcePageUrl } : {}),
+    ...medida,
+    ...(agencia ? { agencia } : {}),
+    ...(fotografo && fotografo !== agencia ? { fotografo } : {}),
+    ...(creditoOriginal ? { creditoOriginal } : {}),
+    ...(a.license ? { licenca: a.license } : {}),
+    licencaPendente: licencaPendente(direitosDoAsset(a)),
+  };
+}
 
 /** O conferente que anota e não decide. */
 export function conferenteQueAnota(): { conferente: Conferente; anotadas: Array<{ asset: AssetVisual; papel: string }> } {
@@ -103,6 +133,7 @@ export async function candidatasDaFoto(
     previa: paraConferir(asset.imageUrl),
     fonte: String(asset.source),
     credito: asset.attribution ?? "",
+    ...fichaDaFoto(asset),
     // A legenda da agência diz o que a foto mostra e quando: é ela que separa o depoimento do retrato antigo.
     ...(typeof (asset.metadata as Record<string, unknown> | null)?.legenda === "string" && (asset.metadata as Record<string, string>).legenda
       ? { legenda: (asset.metadata as Record<string, string>).legenda.slice(0, 400) }
@@ -160,7 +191,15 @@ export const EscolhaDaFotoSchema = z.object({
 });
 
 /** Uma foto de slide já resolvida: o que a arte do carrossel desenha e o crédito da legenda. */
-export type FotoDoSlide = { imageUrl: string; attribution: string; foco?: { x: number; y: number } };
+export type FotoDoSlide = {
+  imageUrl: string;
+  attribution: string;
+  foco?: { x: number; y: number };
+  /** Os direitos da foto, para a pendência aparecer na revisão (16/12/2026). */
+  rightsStatus?: string;
+  agencia?: string;
+  creditoOriginal?: string;
+};
 
 /*
  * O texto do slide ocupa a metade de baixo da peça (04/12/2026): rosto abaixo
@@ -233,7 +272,9 @@ export async function abrirFoto(projeto: Project, data: string, material: Materi
   const lista = material.candidatas
     .map(
       (c) =>
-        `[${c.indice}] ${c.papel === "cena" ? "CONTEXTO" : "ASSUNTO"} · ${c.fonte} · ${c.credito || "sem crédito"}` +
+        `[${c.indice}] ${c.papel === "cena" ? "CONTEXTO" : "ASSUNTO"} · ${c.agencia ?? c.fonte} · ${c.credito || "sem crédito"}` +
+        (c.largura && c.altura ? ` · ${c.largura}x${c.altura}` : "") +
+        (c.licencaPendente ? " · licença pendente (o dono decide na revisão; não é motivo para recusar)" : "") +
         (c.legenda ? `\n    legenda: ${c.legenda}` : ""),
     )
     .join("\n");
@@ -380,7 +421,15 @@ export async function fotosDosSlides(
       continue;
     }
     vistas.add(asset.imageUrl);
-    fotos.push({ imageUrl: asset.imageUrl, attribution: asset.attribution ?? "", foco: e.foco });
+    const m = asset.metadata ?? {};
+    fotos.push({
+      imageUrl: asset.imageUrl,
+      attribution: asset.attribution ?? "",
+      foco: e.foco,
+      ...(licencaPendente(direitosDoAsset(asset)) ? { rightsStatus: asset.rightsStatus } : {}),
+      ...(m.agencia ? { agencia: String(m.agencia) } : {}),
+      ...(m.creditoOriginal ? { creditoOriginal: String(m.creditoOriginal) } : {}),
+    });
   }
   return { fotos, recusas };
 }

@@ -128,7 +128,7 @@ export type DepsDoPost = {
   marca: (projeto: Project) => Promise<MarcaSocial>;
   comInstrucoes: <T>(projeto: Project, fn: () => Promise<T>) => Promise<T>;
   candidata: (projectIdDaFonte: string, storyId: string) => Promise<CandidataPersistida | null>;
-  material: (projeto: Project, storyId: string, data: string) => Promise<{ ok: true; material: MaterialDoPost } | { ok: false; motivo: string }>;
+  material: (projeto: Project, storyId: string, data: string, opcoes?: { semFoto?: boolean }) => Promise<{ ok: true; material: MaterialDoPost } | { ok: false; motivo: string }>;
   env?: Record<string, string | undefined>;
   agora?: () => Date;
   /**
@@ -170,10 +170,10 @@ function erro(mensagem: string) {
 /** Abre a escrita de um post. Pauta que já tem escrita no dia devolve a tarefa que existe. */
 export async function iniciarPost(
   projeto: Project,
-  pedido: { storyId: string; data: string; carrossel?: boolean; angulo?: Angulo; antiexemplos?: string },
+  pedido: { storyId: string; data: string; carrossel?: boolean; angulo?: Angulo; antiexemplos?: string; semFoto?: boolean },
   deps: DepsDoPost,
 ): Promise<{ ok: true; tarefa: Tarefa } | { ok: false; error: string }> {
-  const m = await deps.material(projeto, pedido.storyId, pedido.data);
+  const m = await deps.material(projeto, pedido.storyId, pedido.data, pedido.semFoto ? { semFoto: true } : undefined);
   if (!m.ok) return erro(m.motivo);
 
   const candidata = await deps.candidata(m.material.origem.projectId, pedido.storyId);

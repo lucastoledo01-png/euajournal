@@ -146,7 +146,7 @@ export function creditoDoAsset(
   if (!asset?.imageUrl) return null;
   if (asset.source === "acervo_worker") {
     return {
-      autor: creditoDeAgencia(asset.author),
+      autor: creditoDeAgencia(asset.author, String(asset.metadata?.agencia ?? "") || undefined),
       licenca: "",
       origem: "",
       href: httpOuVazio(asset.sourcePageUrl) || httpOuVazio(asset.imageUrl),

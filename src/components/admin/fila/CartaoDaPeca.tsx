@@ -186,6 +186,7 @@ function Acoes({
   modo,
   confira,
   mudou,
+  faltaFoto,
   ocupado,
   agir,
 }: {
@@ -195,6 +196,8 @@ function Acoes({
   confira: AvisoLegivel[];
   /** A versão na tabela não é a que entrou na fila: o servidor recusaria a aprovação. */
   mudou: boolean;
+  /** Rascunho que espera a foto: só se cancela. */
+  faltaFoto: boolean;
   ocupado: boolean;
   agir: Agir;
 }) {
@@ -203,7 +206,7 @@ function Acoes({
   const [motivo, setMotivo] = useState("");
   const [alvo, setAlvo] = useState<string | null>(null);
   const [antiexemplo, setAntiexemplo] = useState(false);
-  const permitidas = acoesDaPeca(a, situacao, modo);
+  const permitidas = acoesDaPeca(a, situacao, modo, faltaFoto);
   const acoes = mudou ? { ...permitidas, aprovar: false } : permitidas;
   const pautasDaEdicao = a.ramo === "newsletter" ? (a.resumo.contexto?.pautas ?? []) : [];
   const precisaDeAlvo = a.ramo === "newsletter" && etapa === "selecao" && pautasDaEdicao.length > 0;
@@ -395,6 +398,7 @@ export function CartaoDaPeca({
   agoraIso,
   ocupado,
   agir,
+  aoTrocar,
 }: {
   a: Aprovacao;
   previa: PreviaDaPeca | undefined;
@@ -403,10 +407,13 @@ export function CartaoDaPeca({
   agoraIso: string;
   ocupado: boolean;
   agir: Agir;
+  /** A foto mudou pelo painel: a fila é relida. */
+  aoTrocar: () => void;
 }) {
   const real = previa && !("ausente" in previa) ? previa : null;
   const situacao = situacaoDaPeca(a, Boolean(real?.noAr));
-  const acoes = acoesDaPeca(a, situacao, modo);
+  const faltaFoto = real?.ramo === "post" && real.faltaFoto;
+  const acoes = acoesDaPeca(a, situacao, modo, faltaFoto);
   const { confira, resolvidos } = agruparAvisos(a.avisos, a.ramo);
   const mudou = Boolean(real && !real.hashConfere && (acoes.aprovar || acoes.editar || acoes.reprovar));
   const resumo = resumoDaSituacao(a, situacao, previa, agoraIso);
@@ -436,15 +443,15 @@ export function CartaoDaPeca({
   ) : real.ramo === "newsletter" ? (
     <CorpoDaNewsletter a={a} previa={real} slug={slug} edicao={edicao} />
   ) : real.ramo === "artigo" ? (
-    <CorpoDoArtigo a={a} previa={real} slug={slug} edicao={edicao} />
+    <CorpoDoArtigo a={a} previa={real} slug={slug} edicao={edicao} aoTrocar={aoTrocar} />
   ) : real.ramo === "plano" ? (
     <CorpoDoPlano previa={real} edicao={edicao} />
   ) : (
-    <CorpoDoPost a={a} previa={real} edicao={edicao} />
+    <CorpoDoPost a={a} previa={real} slug={slug} edicao={edicao} aoTrocar={aoTrocar} />
   );
 
   const detalhesDoPost =
-    real?.ramo === "post" ? real.formato === "reel" ? "Reel" : real.formato === "carrossel" ? `Carrossel, ${real.telas.length} telas` : "Post único" : null;
+    real?.ramo === "post" ? real.faltaFoto ? "Rascunho, falta a foto" : real.formato === "reel" ? "Reel" : real.formato === "carrossel" ? `Carrossel, ${real.telas.length} telas` : "Post único" : null;
 
   const identidade = !real
     ? { titulo: a.resumo.texto?.split("\n")[0] || NOME_DO_CANAL[a.ramo], linha: "" }
@@ -527,7 +534,7 @@ export function CartaoDaPeca({
           {real?.ramo === "post" && real.mensagem && situacao !== "publicada" ? (
             <p className="text-[12px] text-slate-500">Na linha do post: {real.mensagem}</p>
           ) : null}
-          <Acoes a={a} situacao={situacao} modo={modo} confira={confira} mudou={mudou} ocupado={ocupado} agir={agir} />
+          <Acoes a={a} situacao={situacao} modo={modo} confira={confira} mudou={mudou} faltaFoto={faltaFoto} ocupado={ocupado} agir={agir} />
       </aside>
     </article>
   );

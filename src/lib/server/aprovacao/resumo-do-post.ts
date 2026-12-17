@@ -1,3 +1,4 @@
+import { avisosDeLicenca, type FotoComDireitos } from "@/lib/server/visual/direitos";
 import type { AvisoDaPeca, ContextoDeProducao, ResumoDaPeca } from "./contrato";
 
 /**
@@ -10,6 +11,12 @@ import type { AvisoDaPeca, ContextoDeProducao, ResumoDaPeca } from "./contrato";
 
 type Linha = Record<string, unknown>;
 
+/** As fotos do post sem licença cadastrada: a da capa e a de cada slide (16/12/2026). */
+export function avisosDeLicencaDoPost(contentJson: unknown): AvisoDaPeca[] {
+  const cj = (contentJson ?? {}) as { visual?: FotoComDireitos; carrossel?: { fotos?: FotoComDireitos[] } };
+  return avisosDeLicenca([{ onde: "capa", foto: cj.visual }, ...(cj.carrossel?.fotos ?? []).map((foto, i) => ({ onde: `slide ${i + 2}`, foto }))]);
+}
+
 /** Os avisos de um post do V2, lidos do veredito gravado pela guarda social. */
 export function avisosDoPost(linha: Linha): AvisoDaPeca[] {
   const avisos: AvisoDaPeca[] = [];
@@ -20,6 +27,7 @@ export function avisosDoPost(linha: Linha): AvisoDaPeca[] {
   for (const i of razoes.issues ?? []) {
     avisos.push({ codigo: String(i.motivo ?? "SOCIAL_ISSUE"), detalhe: String(i.detalhe ?? "") });
   }
+  avisos.push(...avisosDeLicencaDoPost(linha.content_json));
   return avisos;
 }
 

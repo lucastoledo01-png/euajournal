@@ -1,3 +1,4 @@
+import { registroDaFoto } from "../visual/direitos";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { creditoDoAsset, htmlDoCredito, legendaNeutra } from "@/lib/credito-da-capa";
 import { enderecoLimpoDaImagem } from "@/lib/imagem-da-capa";
@@ -404,10 +405,15 @@ export function criarGanchosDeProducao(mundo: MundoDosGanchos): GanchosDeRefazer
      * remontada do asset novo; no carrossel as outras telas têm fotos
      * próprias, e a linha fica como estava.
      */
-    const creditoNovo = linhaDeCredito([r.asset ?? null]);
+    /*
+     * No carrossel a linha junta a capa nova e as fotos dos slides (16/12/2026):
+     * antes ela ficava como estava, com o fotógrafo da capa velha.
+     */
+    const dosSlides = ehCarrossel(l) ? (((cj.carrossel ?? {}) as { fotos?: Array<{ attribution?: string } | null> }).fotos ?? []) : [];
+    const creditoNovo = linhaDeCredito([r.asset ?? null, ...dosSlides.map((f) => (f ? { attribution: f.attribution ?? "" } : null))]);
     const legendaAtual = typeof l.caption === "string" ? l.caption : "";
     const legendaNova =
-      legendaAtual && !ehCarrossel(l) ? legendaDoInstagram(legendaAtual, { hashtags: "manter", credito: creditoNovo }) : null;
+      legendaAtual ? legendaDoInstagram(legendaAtual, { hashtags: "manter", credito: creditoNovo }) : null;
 
     const { error } = await client
       .from("social_posts")
@@ -437,13 +443,17 @@ export function criarGanchosDeProducao(mundo: MundoDosGanchos): GanchosDeRefazer
                   author: r.asset.author,
                   license: r.asset.license,
                   licenseUrl: r.asset.licenseUrl,
+                  rightsStatement: r.asset.rightsStatement,
+                  rightsStatus: r.asset.rightsStatus,
+                  rightsCheckedAt: r.asset.rightsCheckedAt,
+                  ...registroDaFoto(r.asset),
                   imageContextType: r.asset.imageContextType,
                   conferenciaVisual: r.asset.conferenciaVisual ?? null,
                   caminho: r.caminho ?? null,
                   degrau: r.degrau ?? null,
                   protagonista: r.protagonista ?? null,
                   verificacao: (r.asset.metadata?.verificacao as Record<string, unknown> | undefined) ?? null,
-                  ...(legendaNova !== null ? { creditoNaLegenda: creditoNovo || null, creditosDasFotos: r.asset.attribution ? [r.asset.attribution] : [] } : {}),
+                  ...(legendaNova !== null ? { creditoNaLegenda: creditoNovo || null, creditosDasFotos: [r.asset.attribution, ...dosSlides.map((f) => f?.attribution)].filter(Boolean) } : {}),
                 }
               : {}),
           },

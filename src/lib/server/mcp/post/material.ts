@@ -143,8 +143,8 @@ export function visualDoMaterial(material: MaterialDoPost): ResultadoVisual {
     rightsStatus: (texto("rightsStatus") || "unknown") as AssetVisual["rightsStatus"],
     rightsCheckedAt: texto("rightsCheckedAt"),
     sourceLastCheckedAt: texto("rightsCheckedAt"),
-    width: 0,
-    height: 0,
+    width: Number(v.largura) || 0,
+    height: Number(v.altura) || 0,
     mimeType: "",
     storagePath: null,
     perceptualHash: null,
@@ -152,6 +152,8 @@ export function visualDoMaterial(material: MaterialDoPost): ResultadoVisual {
     imageContextType: (texto("imageContextType") || "conceitual") as AssetVisual["imageContextType"],
     metadata: {
       reaproveitada_de: material.origem.postId,
+      ...(v.agencia ? { agencia: v.agencia } : {}),
+      ...(v.creditoOriginal ? { creditoOriginal: v.creditoOriginal } : {}),
       ...(v.verificacao && typeof v.verificacao === "object" ? { verificacao: v.verificacao } : {}),
     },
   } as unknown as AssetVisual;

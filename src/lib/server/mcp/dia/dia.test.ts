@@ -473,6 +473,40 @@ describe("o diretor do dia", () => {
     expect(passo.avisos?.join(" ")).toContain("sem foto aprovada");
   });
 
+  it("recusadas todas as fotos, o texto é escrito e o rascunho espera a foto (16/12/2026)", async () => {
+    const { d, tarefas, planos, fotos } = deps();
+    const plano = await planos.doDia("p1", "2026-11-07");
+    await planos.atualizar(plano.id, { estado: "aprovado", etapa: "producao", itens: { ...PLANO_VAZIO, posts: ["s1"] } });
+    (candidata as { factualPackage: unknown }).factualPackage = { verified_facts: ["x"] };
+    fotos.set("s1", { status: "NO_VALID_IMAGE" });
+    const foto = await tarefas.abrir({ projectId: "p1", editionDate: "2026-11-07", tipo: "escolher_foto", chave: "s1", instrucao: {}, material: {}, esquema: {} });
+    await tarefas.entregar(foto.id, { escolha: null }, "claude");
+    await tarefas.pedirReparo(foto.id, {}, ["procure na web"], "plataforma");
+    await tarefas.entregar(foto.id, { escolha: null }, "claude");
+
+    let guardado = false;
+    const pedidos: unknown[] = [];
+    const comRascunho: DepsDoDiretor = {
+      ...d,
+      rascunhoSemFoto: async () => guardado,
+      iniciarPost: async (_p, data, id, opcoes) => {
+        pedidos.push(opcoes);
+        return tarefas.abrir({ projectId: "p1", editionDate: data, tipo: "escrever_post", chave: id, instrucao: {}, material: {}, esquema: {} });
+      },
+      agendarPost: async () => ((guardado = true), { ok: true }),
+    };
+    let passo = await proximoPassoDoDia(projeto, "2026-11-07", comRascunho);
+    expect(passo.tipo === "tarefa" && passo.tarefa.tipo).toBe("escrever_post");
+    expect(pedidos).toEqual([{ semFoto: true }]);
+    if (passo.tipo === "tarefa") await tarefas.entregar(passo.tarefa.id, { pronto: { em: "agora" } }, "claude");
+    for (let i = 0; i < 2; i += 1) {
+      passo = await proximoPassoDoDia(projeto, "2026-11-07", comRascunho);
+      expect(passo.tipo).toBe("pronto");
+      expect(passo.avisos?.join(" ")).toContain("FALTA A FOTO");
+    }
+    expect(guardado).toBe(true);
+  });
+
   it("a newsletter que falha não para o dia: vira aviso", async () => {
     const { d, planos, fotos } = deps();
     d.avancarNewsletter = async () => {

@@ -17,6 +17,9 @@ import { restricaoExplicita, tamanhoServe } from "@/lib/server/visual/direitos";
  * EasyPanel; o token dele nunca sai do servidor web.
  */
 
+/** O nome com que o próprio servidor lê a fila quando o computador está desligado (`fotos-online.ts`). */
+export const NOME_DO_SERVIDOR = "servidor (fotos livres)";
+
 export type RegistroDoWorker = {
   hash_url: string;
   caminho_relativo?: string;
@@ -163,7 +166,9 @@ export function textoDosNiveis(termo: string, estado: EstadoDosNiveis | { erro: 
   const p = c.pauta;
   const coletor = !c.online
     ? `OFFLINE${c.segundos_desde_o_ultimo_sinal !== undefined ? ` (último sinal há ${c.segundos_desde_o_ultimo_sinal} s)` : " (nunca deu sinal)"}`
-    : `online (${c.nome ?? "coletor"})`;
+    : c.nome === NOME_DO_SERVIDOR
+      ? "DESLIGADO; o servidor atende a fila com foto livre (Commons e bancos oficiais), e foto nova da Reuters não chega"
+      : `online (${c.nome ?? "coletor"})`;
   const pauta = p ? `pauta ${p.estado}${p.fotos ? `, ${p.fotos} foto(s)` : ""}${p.motivo ? `, motivo: ${p.motivo}` : ""}` : "pauta fora da fila";
   const b = estado.nivel2_banco;
   const a = estado.nivel3_apify;

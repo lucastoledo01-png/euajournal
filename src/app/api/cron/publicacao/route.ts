@@ -2,7 +2,8 @@ import { NextResponse, after } from "next/server";
 import type { NextRequest } from "next/server";
 import { requireCron } from "@/lib/server/api-auth";
 import { publicarOQueVenceu } from "@/lib/server/publicacao-agendada";
-import { listProjects } from "@/lib/server/projects";
+import { DEFAULT_PROJECT_SLUG, listProjects } from "@/lib/server/projects";
+import { atenderFilaDeFotos } from "@/lib/server/acervo-externo/fotos-online";
 import { getSupabaseAdminClient } from "@/lib/server/supabase-admin";
 import { rodadaAgendadaDosCanais } from "@/lib/server/social/reels/rodada-dos-canais";
 
@@ -28,9 +29,19 @@ async function handle(req: NextRequest) {
 
   after(async () => {
     try {
-      for (const projeto of await listProjects(true)) await rodadaAgendadaDosCanais(projeto, getSupabaseAdminClient());
+      const client = getSupabaseAdminClient();
+      const projetos = await listProjects(true);
+      // O acervo é um só, do projeto principal: a fila de fotos anda com o computador desligado (17/12/2026).
+      const principal = projetos.find((p) => p.slug === DEFAULT_PROJECT_SLUG);
+      if (principal) {
+        const desfecho = await atenderFilaDeFotos(principal);
+        if (desfecho.situacao === "atendida" || desfecho.situacao === "falhou") {
+          await client.from("platform_events").insert({ event_type: "fotos_online", project_id: principal.id, payload: desfecho });
+        }
+      }
+      for (const projeto of projetos) await rodadaAgendadaDosCanais(projeto, client);
     } catch (err) {
-      console.error("[CRON PUBLICACAO] rodada dos canais:", err instanceof Error ? err.message : err);
+      console.error("[CRON PUBLICACAO] coleta online:", err instanceof Error ? err.message : err);
     }
   });
 

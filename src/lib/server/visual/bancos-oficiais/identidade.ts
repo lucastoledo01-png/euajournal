@@ -57,9 +57,14 @@ export function semTrechosDeAssunto(texto: string): string {
   );
 }
 
+/** "President Donald J. Trump" é Donald Trump: a Casa Branca escreve a inicial do meio, e toda foto dele era recusada (17/12/2026). */
+export function semInicialDoMeio(texto: string): string {
+  return texto.replace(/(\p{Lu}\p{Ll}+)\s+\p{Lu}\.\s+(?=\p{Lu}\p{Ll})/gu, "$1 ");
+}
+
 /** A legenda cita a entidade por algum dos nomes dela, com fronteira de palavra? */
 export function legendaCita(foto: Pick<FotoDoBanco, "titulo" | "descricao">, nomes: string[]): boolean {
-  const bruto = semTrechosDeAssunto(`${foto.titulo} ${foto.descricao}`);
+  const bruto = semInicialDoMeio(semTrechosDeAssunto(`${foto.titulo} ${foto.descricao}`));
   const texto = ` ${normalizarEntidade(bruto)} `;
   const completo = new Set(normalizarEntidade(nomes[0] ?? "").split(" "));
   const porNome = nomes.some((n) => {
@@ -114,8 +119,9 @@ export function fotoDeGrupo(foto: Pick<FotoDoBanco, "titulo" | "descricao">): bo
   return pessoas.length >= 3;
 }
 
-export function protagonistaDaLegenda(foto: Pick<FotoDoBanco, "titulo" | "descricao">, nomes: string[]): boolean {
+export function protagonistaDaLegenda(fotoDoBanco: Pick<FotoDoBanco, "titulo" | "descricao">, nomes: string[]): boolean {
   if (nomes.length === 0) return false;
+  const foto = { titulo: semInicialDoMeio(fotoDoBanco.titulo), descricao: semInicialDoMeio(fotoDoBanco.descricao) };
   if (fotoDeGrupo(foto)) return false;
   const pessoas = pessoasDeclaradasNaImagem({ sourceAssetId: "", metadata: { descricao: semTrechosDeAssunto(foto.descricao) } });
   const primeira =

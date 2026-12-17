@@ -1,4 +1,5 @@
 import { assetDoRegistro } from "@/lib/server/visual/acervo/worker-remoto";
+import { fotoLivre } from "@/lib/server/acervo-externo/foto-livre";
 import { previaParaOClaude } from "./previa";
 import { apifyNoWorker, bancoDoWorker, niveisDoWorker, registroPublicavel, textoDosNiveis, workerConfigurado, type RegistroDoWorker } from "@/lib/server/acervo-externo/worker";
 import { createHmac, timingSafeEqual } from "node:crypto";
@@ -888,13 +889,14 @@ export async function fotosDoAcervo(
     const img = await previaDoWorker(reg.hash_url);
     if (!img) continue;
     imagens.push(img);
-    const agencia = agenciaDaFoto({ credito: reg.credito, fonte: reg.fonte, pagina: reg.url_materia }) || "Reuters";
+    const livre = fotoLivre(reg);
+    const agencia = livre?.origem ?? (agenciaDaFoto({ credito: reg.credito, fonte: reg.fonte, pagina: reg.url_materia }) || "Reuters");
     lista.push({
       indice: lista.length,
       id: idDoWorker(reg, termo),
       fonte: `${agencia} (acervo)`,
       autor: reg.credito || agencia,
-      licenca: agenciaLicenciada(agencia) ? "contratada" : "pendente: o dono decide na revisão",
+      licenca: livre?.aceita ? livre.licenca : agenciaLicenciada(agencia) ? "contratada" : "pendente: o dono decide na revisão",
       pagina: reg.url_materia,
       legenda: (reg.legenda_completa ?? "").slice(0, 240),
       data: reg.data_coleta,

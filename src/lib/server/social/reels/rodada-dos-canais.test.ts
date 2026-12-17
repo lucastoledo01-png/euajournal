@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Project } from "@/lib/server/projects";
-import { chaveDoTitulo, deveRodar, rodadaAgendadaDosCanais, semRepetidos, vagaDaRodada } from "./rodada-dos-canais";
+import { canaisDaRodada, chaveDoTitulo, deveRodar, rodadaAgendadaDosCanais, semRepetidos, vagaDaRodada } from "./rodada-dos-canais";
 import type { VideoOrdenado } from "./ordem";
 
 const AGORA = Date.parse("2026-12-17T13:20:00Z");
@@ -40,6 +40,11 @@ describe("o mesmo vídeo no site e no YouTube", () => {
     expect(r.novos.map((v) => v.titulo)).toEqual(["Nvidia cuts Huang's pay to $1", "Outro fato"]);
     expect(r.repetidos).toBe(1);
   });
+});
+
+it("a AP fica com o coletor da VPS, que lê o site dela", () => {
+  const canal = (credito: string) => ({ id: null, handle: "@x", nome: credito, idioma: "en" as const, credito });
+  expect(canaisDaRodada([canal("AP"), canal("Reuters")]).map((c) => c.credito)).toEqual(["Reuters"]);
 });
 
 /** O banco de mentira guarda os eventos, como o de verdade. */

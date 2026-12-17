@@ -4089,3 +4089,18 @@ ampliada 2,41x, com o rosto borrado. A régua mora em `social/foto-do-carrossel.
   nenhuma das 62 fotos deles dos dez dias anteriores enchia o slide. Quem só olha a foto recebe 1280 px.
 - **A foto da web guardada por nós** era reduzida a 2160 de largura, o que deixava a 16:9 com 1215 de
   altura; agora a redução respeita também 1440 de altura.
+
+## O vídeo não depende mais de computador ligado (17/12/2026)
+
+O dono quer poder desligar o Mac. Os sites da Reuters, da CNBC e da C-SPAN recusam o servidor
+(401 e 403, medidos em conexão direta), e recusa não se contorna. O vídeo das três passou a vir dos
+canais oficiais delas no YouTube, lidos pela API oficial numa rodada de 3 em 3 horas
+(`social/reels/rodada-dos-canais.ts`), pendurada no relógio da publicação. Isto muda, para quem
+produz sem o coletor do computador, "o vídeo vem do site; o YouTube é reserva" (09/12/2026).
+
+- A AP fica de fora da rodada: o coletor da VPS lê o site dela. Com o coletor do computador ligado,
+  o vídeo do site continua entrando, e o mesmo título do mesmo veículo não entra duas vezes.
+- O desfecho fica em `platform_events` (`reels_rodada_agendada`), uma linha por vaga. A linha é
+  gravada antes da leitura, então um deploy no meio não perde nem repete a rodada.
+- **As fotos e as pautas da Reuters continuam no computador.** O robots.txt dela proíbe a coleta
+  automática sem autorização por escrito: o caminho online é licença da Reuters.

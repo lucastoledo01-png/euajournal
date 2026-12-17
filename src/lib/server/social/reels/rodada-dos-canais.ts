@@ -1,7 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Project } from "@/lib/server/projects";
 import { modoDosReels, configDosReels, escolherComPrioridade } from "./descoberta";
-import { canalDoCandidato, videosDosCanais } from "./canais";
+import { canalDoCandidato, videosDosCanais, type CanalDoYoutube } from "./canais";
 import { ordenarVideos, type VideoOrdenado } from "./ordem";
 import { depsDeProducao, rankingGravado } from "./producao";
 
@@ -30,6 +30,8 @@ const TENTATIVAS = 3;
 const MS_PARA_REPETIR = 10 * 60_000;
 const HORAS_DE_JANELA = 24;
 const MAXIMO_POR_RODADA = 100;
+/** A AP o coletor da VPS lê no site dela, em maior qualidade: o canal repetiria o mesmo vídeo. */
+const LIDOS_NO_SITE = new Set(["AP"]);
 
 export type LinhaDaRodada = { created_at: string; payload: { vaga?: string; estado?: string } | null };
 
@@ -69,6 +71,10 @@ export function semRepetidos(videos: VideoOrdenado[], existentes: Set<string>): 
   return { novos, repetidos: videos.length - novos.length };
 }
 
+export function canaisDaRodada(canais: CanalDoYoutube[]): CanalDoYoutube[] {
+  return canais.filter((c) => !LIDOS_NO_SITE.has(c.credito));
+}
+
 /** Os títulos dos candidatos dos últimos três dias, menos os do próprio YouTube (esses, o id já reconhece). */
 export async function titulosGravados(client: SupabaseClient, projectId: string, agoraMs: number): Promise<Set<string>> {
   const chaves = new Set<string>();
@@ -95,7 +101,7 @@ export async function rodarCanais(projeto: Project, client: SupabaseClient, agor
   if (!deps.chaveDoYoutube) throw new Error("YOUTUBE_API_KEY ausente");
   const avisos = [...config.avisosDosCanais];
   const ranking = await rankingGravado(client, projeto.id).catch((e: unknown) => (avisos.push(`termômetro ilegível: ${(e as Error).message}`), []));
-  const leitura = await videosDosCanais(config.canaisYoutube, deps.chaveDoYoutube, {
+  const leitura = await videosDosCanais(canaisDaRodada(config.canaisYoutube), deps.chaveDoYoutube, {
     agoraMs,
     janelaHoras: HORAS_DE_JANELA,
     duracaoMaxima: config.duracaoMaximaDoCanal,

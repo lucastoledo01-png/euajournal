@@ -4156,3 +4156,20 @@ rodada, e "aprovação automática da newsletter e conteúdo". Quem produz é o 
   (`aprovarPelosRevisores`): só sem aviso que peça o dono (o já resolvido, como assunto descartado, não retém) e com o revisor de arte (ou de vídeo) tendo aprovado
   ESTA versão. Foto sem licença, notícia velha e arte reprovada ficam retidas, com um aviso no Telegram.
 - **Para voltar ao manual:** trocar o ramo no painel da fila.
+
+## Aviso não segura a peça no automático (21/12/2026)
+
+Decisão do dono no recesso de férias, depois de nove peças paradas de 18 a 21/12
+esperando alguém olhar: com o ramo em automático, foto de agência sem licença
+(`LICENCA_PENDENTE`), notícia velha (`NOTICIA_VELHA`) e arte reprovada três vezes
+(`REVISAO_DA_ARTE`) deixaram de segurar a peça. Ela é aprovada com o aviso gravado
+na linha da fila, para o dono ler depois. Isto desfaz, para o modo automático, a
+regra de 17/12 ("com aviso, o dono decide").
+
+- A prova dos revisores continua: sem revisão de arte entregue, a peça espera.
+  A exceção é a arte reprovada três vezes, que já foi mandada ao dono e não terá
+  outra revisão.
+- A trava de notícia velha na hora de publicar continua acrescentando o aviso;
+  com o aviso na linha, a aprovação automática aprova de novo e a peça sai.
+- O risco aceito pelo dono: foto de agência sem licença vai ao ar.
+- Para voltar a segurar, basta pôr o ramo em `manual` em `settings.aprovacao`.

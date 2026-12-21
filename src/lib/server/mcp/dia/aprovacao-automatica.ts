@@ -15,9 +15,13 @@ import { TIPO_DA_REVISAO_DO_REEL } from "../reels/revisor";
  * Aprova sozinha a peça que não tem aviso a conferir e que o revisor aprovou NESTA
  * versão. A peça entra na fila antes de o revisor olhar, então aprovar na
  * entrada publicaria arte sem revisão. Sem prova, espera: revisão aberta,
- * versão trocada depois da revisão, leitura que falhou. Com aviso (foto sem
- * licença, notícia velha, arte reprovada três vezes), o dono decide, e recebe
- * um aviso no Telegram por peça.
+ * versão trocada depois da revisão, leitura que falhou.
+ *
+ * Aviso não segura mais (21/12/2026, decisão do dono no recesso de férias): foto
+ * sem licença, notícia velha e arte reprovada três vezes ficavam esperando o
+ * dono, e nove peças se perderam em quatro dias. A peça sai com o aviso gravado
+ * na linha da fila, para o dono ler depois. A arte reprovada três vezes sai sem
+ * a prova do revisor, porque a terceira reprovação já é o fim da refação.
  */
 
 /** O que falta para aprovar, ou null quando a peça está provada. */
@@ -92,6 +96,11 @@ export function avisoRetem(v: Aprovacao["avisos"][number], ramo: Aprovacao["ramo
   return traduzirAviso(v, ramo).gravidade === "confira";
 }
 
+/** Pura: o revisor de arte já reprovou a peça três vezes e a mandou ao dono. */
+export function artePassouDoLimite(a: Pick<Aprovacao, "avisos">): boolean {
+  return a.avisos.some((v) => v.codigo === "REVISAO_DA_ARTE");
+}
+
 export type DesfechoAutomatico = { aprovadas: string[]; esperando: Array<{ id: string; motivo: string }> };
 
 export async function aprovarPelosRevisores(projeto: ProjetoDaFila, deps: DepsDaFila, prova: ProvaDosRevisores): Promise<DesfechoAutomatico> {
@@ -111,13 +120,8 @@ export async function aprovarPelosRevisores(projeto: ProjetoDaFila, deps: DepsDa
     if (a.estado !== "aguardando" || modoDoRamo(projeto, a.ramo) !== "automatico" || !(Date.parse(a.createdAt) >= desde)) continue;
     // Sem prova o Claude ainda pode estar revisando: só vira aviso quando a hora de sair chegou.
     const naHora = Boolean(a.publicarEm) && Date.parse(a.publicarEm!) <= agora;
-    const retem = a.avisos.filter((v) => avisoRetem(v, a.ramo));
-    if (retem.length > 0) {
-      await reter(a, retem.map((v) => traduzirAviso(v, a.ramo).frase).join(" "), true);
-      continue;
-    }
     try {
-      const falta = await prova(a);
+      const falta = artePassouDoLimite(a) ? null : await prova(a);
       if (falta) {
         await reter(a, falta, naHora);
         continue;

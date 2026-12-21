@@ -36,13 +36,28 @@ describe("aprovação automática no motor Claude (17/12/2026)", () => {
     expect(await m.estado()).toBe("aprovada");
   });
 
-  it("peça com aviso fica retida e avisa uma vez só", async () => {
+  it("aviso não segura mais: licença pendente e notícia velha saem com a prova (21/12/2026)", async () => {
+    for (const codigo of ["LICENCA_PENDENTE", "NOTICIA_VELHA"]) {
+      const m = mundo();
+      await m.por(projeto(LIGADO), [{ codigo, detalhe: "x" }]);
+      await aprovarPelosRevisores(projeto(LIGADO), m.deps, async () => null);
+      expect(await m.estado()).toBe("aprovada");
+      expect(m.alertar).not.toHaveBeenCalled();
+    }
+  });
+
+  it("arte reprovada três vezes sai sem a prova do revisor", async () => {
     const m = mundo();
-    await m.por(projeto(LIGADO), [{ codigo: "LICENCA_PENDENTE", detalhe: "foto da Reuters" }]);
-    await aprovarPelosRevisores(projeto(LIGADO), m.deps, async () => null);
-    await aprovarPelosRevisores(projeto(LIGADO), m.deps, async () => null);
+    await m.por(projeto(LIGADO), [{ codigo: "REVISAO_DA_ARTE", detalhe: "terceira reprovação" }]);
+    await aprovarPelosRevisores(projeto(LIGADO), m.deps, async () => "o revisor de arte reprovou");
+    expect(await m.estado()).toBe("aprovada");
+  });
+
+  it("sem aviso de arte, a reprovação do revisor continua segurando", async () => {
+    const m = mundo();
+    await m.por(projeto(LIGADO), [{ codigo: "LICENCA_PENDENTE", detalhe: "x" }]);
+    await aprovarPelosRevisores(projeto(LIGADO), m.deps, async () => "o revisor de arte reprovou");
     expect(await m.estado()).toBe("aguardando");
-    expect(m.alertar).toHaveBeenCalledTimes(1);
   });
 
   it("não toca peça anterior à data, nem com a data ausente, nem ramo manual", async () => {
